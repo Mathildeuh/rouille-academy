@@ -81,7 +81,7 @@ cargo rouille lang en    # passer en anglais
 cargo rouille lang fr    # revenir en français
 ```
 
-Les exercices que tu n'as pas encore commencés changent de langue ; ceux que tu as modifiés ne bougent pas. Sur le site, le choix de la langue est en bas de page. Les noms des fonctions et des variables restent en français dans les deux versions : le code est le même pour tout le monde.
+Les exercices que tu n'as pas encore commencés changent de langue ; ceux que tu as modifiés ne bougent pas. Sur le site, le bouton de langue est en haut à droite de chaque page. Les noms des fonctions et des variables restent en français dans les deux versions : le code est le même pour tout le monde.
 
 ---
 

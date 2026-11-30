@@ -1,5 +1,7 @@
 # Comptes GitHub et Discord (version en ligne)
 
+🇬🇧 *English version: [ACCOUNTS.md](ACCOUNTS.md).*
+
 La version en ligne du site (GitHub Pages) et l'extension VS Code peuvent proposer une connexion **GitHub** ou **Discord**. Une fois connecté, la progression (exercices réussis, quiz, records des défis, jours joués) est sauvegardée dans le compte et retrouvée sur tous les appareils : on peut faire les exercices dans VS Code et retrouver sa progression sur le site en ligne, sans lancer `cargo rouille site`.
 
 Tant que rien n'est configuré, le site marche exactement comme avant : la progression reste dans le navigateur et le bouton « Connexion » n'apparaît pas.

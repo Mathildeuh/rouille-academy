@@ -1,6 +1,6 @@
 # 🦀 Rouille Academy
 
-**Learn Rust by playing.** 👉 **[Try it online, nothing to install](https://mathildeuh.github.io/rouille-academy/)** (pick *English* at the bottom of the page)
+**Learn Rust by playing.** 👉 **[Try it online, nothing to install](https://mathildeuh.github.io/rouille-academy/)** (press *English* at the top right)
 
 🇫🇷 *Version française : [README.md](README.md).*
 
@@ -56,7 +56,7 @@ The site opens in your browser, locally only. The path is shown as a **game map*
 
 The same site is published on **GitHub Pages** (CI takes care of it) so you can learn **without installing anything**: lessons, quizzes, exercises and challenges. Code is checked by the [official Rust Playground](https://play.rust-lang.org). Exercise tests are shown but locked, so they can't be bypassed. Your progress (XP, level, streak, stars) is saved in the browser. Mini-projects and badges need the local version.
 
-- **Account, optional**: a GitHub or Discord sign-in saves your progress and shares it with the VS Code extension. You pick a username the first time you sign in, and you can delete your account at any time from your profile. Details (in French): [docs/COMPTES.md](docs/COMPTES.md).
+- **Account, optional**: a GitHub or Discord sign-in saves your progress and shares it with the VS Code extension. You pick a username the first time you sign in, and you can delete your account at any time from your profile. Details: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 - **Move to VS Code**: an exercise's "Open in VS Code" button fetches the project and opens it at the right place. The extension can be downloaded from the site (`.vsix` file).
 
 ### 3. In the terminal
@@ -82,7 +82,7 @@ cargo rouille lang en    # switch to English
 cargo rouille lang fr    # back to French
 ```
 
-Exercises you haven't started yet switch language; the ones you've edited don't change. On the website, the language picker is at the bottom of the page.
+Exercises you haven't started yet switch language; the ones you've edited don't change. On the website, the language button is at the top right of every page.
 
 ---
 
@@ -131,7 +131,7 @@ vscode-extension/   the VS Code extension (JavaScript, no dependencies)
 
 ## 🤝 Contributing
 
-Adding an exercise, a challenge, an error explanation or a translation is described (in French) in [CONTRIBUTING.md](CONTRIBUTING.md). One command checks that everything is consistent:
+Adding an exercise, a challenge, an error explanation or a translation is described in [CONTRIBUTING.en.md](CONTRIBUTING.en.md). One command checks that everything is consistent:
 
 ```
 cargo rouille selftest

@@ -518,12 +518,14 @@ function staticStats(always) {
   let streak = 0;
   while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
   const all = allExercises();
-  const next = all.find((e) => e.kind !== 'step' && !done[e.id]);
+  const playable = all.filter((e) => e.kind !== 'step');
+  const next = playable.find((e) => !done[e.id]);
   const total = {};
   for (const ch of S.course.chapters) total[ch.id] = (ch.quiz || []).length;
   return {
     xp, level, level_title: t('level.' + level), level_xp: LEVELS[level], next_xp: LEVELS[level + 1],
-    done: ids.length, total: all.length, streak, next: next && next.id, badges: [],
+    // En ligne, les étapes des mini-projets ne se font pas : elles ne comptent pas dans le total.
+    done: playable.filter((e) => done[e.id] !== undefined).length, total: playable.length, streak, next: next && next.id, badges: [],
     progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
   };
 }
@@ -700,6 +702,10 @@ async function boot() {
   ]);
   document.documentElement.lang = S.lang;
   document.title = t('site.doc_title');
+  for (const [sel, key] of [['meta[name=description]', 'site.doc_desc'], ['meta[property="og:title"]', 'site.doc_title'], ['meta[property="og:description"]', 'site.doc_desc']]) {
+    const m = document.querySelector(sel);
+    if (m) m.setAttribute('content', t(key));
+  }
   $('.skip').textContent = t('site.skip');
   $('.brand').setAttribute('aria-label', t('site.brand_home'));
   renderFooter();

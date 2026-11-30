@@ -1,5 +1,7 @@
 # Contribuer à Rouille Academy
 
+🇬🇧 *English version: [CONTRIBUTING.en.md](CONTRIBUTING.en.md).*
+
 Merci ! 🦀 Toutes les contributions sont bienvenues : coquilles, nouveaux exercices, meilleures explications, traductions.
 
 ## La règle d'or
@@ -15,6 +17,7 @@ Le selftest vérifie que :
 - chaque exercice, leçon, indice, quiz et défi référencé dans `course.json` existe et est valide ;
 - les `Cargo.toml` générés sont à jour (sinon, lance `cargo rouille sync`) ;
 - chaque clé de texte utilisée par la CLI, le site ou l'extension existe dans `ui.json` ;
+- chaque traduction correspond au cours en français (voir [Traduire](#traduire)) ;
 - **toutes les solutions passent leurs tests** ;
 - **aucun exercice ne passe déjà dans son état initial**.
 
@@ -30,12 +33,13 @@ La CI lance la même commande sous Linux, macOS et Windows.
    - Mets les tests dans `#[cfg(test)] mod tests`.
    - Ne fais jamais boucler un exercice indéfiniment dans son état initial, car les tests ont un délai de 30 s.
 2. **Écris la solution** dans `solutions/NN_chapitre/nom.rs` (même chemin, sans le préfixe `exercises/`), avec exactement les mêmes tests.
-3. **Déclare l'exercice** dans `course/fr/course.json`, dans la liste `exercises` du chapitre :
+3. **Déclare l'exercice** dans `course/fr/course.json` (et `course/en/course.json`), dans la liste `exercises` du chapitre :
    ```json
    { "id": "nom", "title": "Titre court", "file": "exercises/NN_chapitre/nom.rs", "difficulty": 2, "hint": "Un indice qui débloque sans tout donner." }
    ```
    La difficulté va de 1 à 5 et l'XP gagnée vaut difficulté × 10.
-4. **Lance `cargo rouille sync`**, puis **`cargo rouille selftest`**.
+4. **Ajoute la copie anglaise** dans `course/en/exercises/NN_chapitre/nom.rs` : le même fichier, avec seulement les commentaires `//` traduits.
+5. **Lance `cargo rouille sync`**, puis **`cargo rouille selftest`**.
 
 ## Ajouter une étape de mini-projet
 
@@ -52,9 +56,10 @@ Le squelette `src/lib.rs` doit compiler : utilise `todo!()`. La solution complè
 
 ## Ajouter un défi
 
-1. Écris `course/fr/defis/<id>.rs` : un squelette avec `todo!()` et ses tests.
-2. Écris la solution, `solutions/defis/<id>.rs`.
-3. Déclare le défi dans la liste `defis` de `course.json` :
+1. Écris `course/fr/defis/<id>.rs` : un squelette avec `todo!()` et ses tests, précédé de son énoncé en commentaires (`## Énoncé`, `## Exemples`, `## Piste`).
+2. Écris `course/en/defis/<id>.rs` : le même code, avec l'énoncé en anglais (`## Task`, `## Examples`, `## Hint`).
+3. Écris la solution, `solutions/defis/<id>.rs`.
+4. Déclare le défi dans la liste `defis` de chaque `course.json` :
    ```json
    { "id": "<id>", "title": "…", "file": "defis/<id>.rs", "time": 300, "difficulty": 2, "description": "…" }
    ```
@@ -95,7 +100,7 @@ Tout le texte est dans `course/<langue>/`. Le français (`fr`) est la référenc
    - les mêmes chapitres, exercices, quiz et défis qu'en français, et que les leçons existent ;
    - que le code des défis et des exercices traduits est exactement celui de l'original, commentaires et lignes vides mis à part.
 
-Pour changer de langue : `cargo rouille lang <langue>` (ou la variable d'environnement `ROUILLE_LANG`). Les exercices encore intacts sont remplacés par leur version dans la nouvelle langue ; un fichier modifié, même d'un seul commentaire, n'est jamais touché. `cargo rouille reset <id>` remet la version de la langue choisie. Sur le site, la langue se choisit en bas de page et se retrouve dans la liste `LANGS` de `site/app.js`.
+Pour changer de langue : `cargo rouille lang <langue>` (ou la variable d'environnement `ROUILLE_LANG`). Les exercices encore intacts sont remplacés par leur version dans la nouvelle langue ; un fichier modifié, même d'un seul commentaire, n'est jamais touché. `cargo rouille reset <id>` remet la version de la langue choisie. Sur le site, la langue se choisit dans l'en-tête ou en bas de page et se retrouve dans la liste `LANGS` de `site/app.js`.
 
 ## Travailler sur les outils
 
@@ -109,6 +114,6 @@ Pour construire le `.vsix` sans l'installer : `cargo rouille vscode --no-install
 
 ## Style
 
-- `cargo fmt` pour le Rust.
+- `cargo fmt -p rouille` pour le Rust (pas un simple `cargo fmt` : il reformaterait aussi les exercices, cassés exprès).
 - Des messages bienveillants : on s'adresse à des débutants, en les tutoyant.
 - Des exercices courts, avec une seule notion nouvelle à la fois.
