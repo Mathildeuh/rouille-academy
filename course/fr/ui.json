@@ -350,6 +350,7 @@
   "site.v_map": "Voir la carte",
   "site.v_stay": "Rester ici",
   "site.tests_locked": "Tests de l'exercice (non modifiables)",
+  "site.tests_tamper_escape": "Ce code sort du cadre des tests (process::exit, écriture directe sur la sortie, fichiers, unsafe…). Les exercices n'en ont jamais besoin.",
   "site.tests_tamper_macro": "Interdit de redéfinir assert!, assert_eq!, panic!… : ça fausserait les tests.",
   "site.tests_tamper_attr": "Pas d'attribut de crate (#![…]) ici : il pourrait désactiver les tests.",
   "site.tests_tamper_mod": "Pas de module tests à toi ici : les tests de l'exercice sont ajoutés automatiquement.",

@@ -32,9 +32,15 @@ export function splitTests(code: string): [string, string] {
   return m ? [code.slice(0, m.index).replace(/\s+$/, '') + '\n', code.slice(m.index)] : [code, ''];
 }
 
-/** Ce qui permettrait de contourner les tests : redéfinir assert!, ajouter des attributs de crate, remplacer le module de tests. */
+/**
+ * Ce qui permettrait de contourner les tests : redéfinir ou renommer assert! (y compris `r#assert_eq` ou un nom
+ * passé à une macro), ajouter des attributs de crate, remplacer le module de tests, ou sortir du banc de test
+ * (process::exit, écrire un faux résumé sur stdout, fichiers, unsafe…). Aucune solution du cours n'en a besoin.
+ */
 export function tamperReason(code: string): string {
   if (/macro_rules\s*!\s*(assert\w*|debug_assert\w*|panic|unreachable|todo|unimplemented)\b/.test(code)) return 'macro';
+  if (/\b(assert\w*|debug_assert\w*)\b(?!\s*!)/.test(code)) return 'macro';
+  if (/\b(exit|abort|process|stdout|stderr|Stdout|Stderr|unsafe|extern|backtrace|Backtrace)\b|\bstd\s*::\s*(fs|env|os|net)\b|\b(include_str|include_bytes|include|env|option_env|file|asm|global_asm)\s*!|#\s*\[\s*(no_mangle|export_name|link_section|used)\b/.test(code)) return 'escape';
   if (/#!\s*\[/.test(code)) return 'attr';
   if (/\bmod\s+(tests|etape\d+)\b/.test(code)) return 'mod';
   return '';

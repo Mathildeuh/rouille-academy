@@ -98,7 +98,7 @@ function accountEnabled() {
 async function accountInit() {
   if (!accountEnabled()) return;
   try {
-    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.120.0');
     const c = window.ROUILLE_CONFIG;
     Account.sb = createClient(c.supabaseUrl, c.supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
     const { data } = await Account.sb.auth.getSession();
@@ -261,7 +261,7 @@ async function verifyOnServer(body) {
 
 /** Le serveur n'a pas compté la réussite : on le dit, pour ne pas laisser croire qu'elle compte au classement. */
 function serverRefusedHtml(reason) {
-  return '<div class="result warn server-no">' + esc(t(reason === 'tamper' ? 'site.server_tamper' : 'site.server_refused')) + '</div>';
+  return '<div class="result warn server-no">' + esc(t(reason === 'tamper' || reason === 'macro' || reason === 'escape' ? 'site.server_tamper' : 'site.server_refused')) + '</div>';
 }
 
 /** Les réussites faites avant le classement vérifié : on renvoie au serveur le code gardé dans ce navigateur. */
@@ -1920,6 +1920,8 @@ function splitTests(code) {
 /** Code envoyé à la vérification : on refuse ce qui permettrait de contourner les tests. */
 function tamperReason(code) {
   if (/macro_rules\s*!\s*(assert\w*|debug_assert\w*|panic|unreachable|todo|unimplemented)\b/.test(code)) return t('site.tests_tamper_macro');
+  if (/\b(assert\w*|debug_assert\w*)\b(?!\s*!)/.test(code)) return t('site.tests_tamper_macro');
+  if (/\b(exit|abort|process|stdout|stderr|Stdout|Stderr|unsafe|extern|backtrace|Backtrace)\b|\bstd\s*::\s*(fs|env|os|net)\b|\b(include_str|include_bytes|include|env|option_env|file|asm|global_asm)\s*!|#\s*\[\s*(no_mangle|export_name|link_section|used)\b/.test(code)) return t('site.tests_tamper_escape');
   if (/#!\s*\[/.test(code)) return t('site.tests_tamper_attr');
   if (/\bmod\s+(tests|etape\d+)\b/.test(code)) return t('site.tests_tamper_mod');
   return '';

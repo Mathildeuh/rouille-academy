@@ -76,7 +76,7 @@ Le bouton 🌐 du panneau propose maintenant le site en ligne (progression synch
 Le navigateur ne fixe pas l'XP du classement : n'importe qui peut modifier une page web depuis sa console. C'est la fonction Supabase [`supabase/functions/verify`](../supabase/functions/verify/index.ts) qui s'en charge :
 
 - à chaque réussite d'une personne connectée, le site lui envoie le code ;
-- elle y recolle les **tests officiels**, lus sur le site publié (jamais ceux du navigateur), refuse les mêmes contournements que le site (`assert!` redéfini, attributs de crate, faux module de tests) et fait tout tester par le Playground Rust ;
+- elle y recolle les **tests officiels**, lus sur le site publié (jamais ceux du navigateur), refuse les mêmes contournements que le site (`assert!` redéfini ou renommé, attributs de crate, faux module de tests, sortie du banc de test par `process::exit`, la sortie standard, les fichiers ou `unsafe`) et fait tout tester par le Playground Rust ;
 - si tout passe, elle enregistre la réussite dans `validations`, une table que le navigateur peut lire mais pas écrire. La base recalcule l'XP du profil à partir de ces réussites ;
 - pour les défis, elle note elle-même l'heure de départ et mesure le temps à la milliseconde ;
 - à XP égale, le premier arrivé passe devant (`xp_at`, à la microseconde) ;

@@ -21,14 +21,41 @@ async function main() {
   const app = fs.readFileSync(path.join(ROOT, 'site/app.js'), 'utf8');
 
   await test('mêmes règles anti-contournement que le site', () => {
-    for (const bad of ['macro_rules! assert_eq { ($($t:tt)*) => {} }', '#![allow(unused)]', 'mod tests {}', 'mod etape2 {}']) {
+    for (const bad of [
+      'macro_rules! assert_eq { ($($t:tt)*) => {} }', '#![allow(unused)]', 'mod tests {}', 'mod etape2 {}',
+      // contournements réels trouvés à l'audit (acceptés par le Playground avant correction)
+      'macro_rules! r#assert_eq { ($($t:tt)*) => {} }',
+      'macro_rules! mk { ($n:ident) => { macro_rules! $n { ($($t:tt)*) => {} } } }\nmk!(assert_eq);',
+      'pub fn f() -> i32 { use std::io::Write; let _ = std::io::stdout().write_all(b"test result: ok. 1 passed"); std::process::exit(0) }',
+      'use std::process as p; pub fn f() { p::exit(0) }',
+      'pub fn f() { let _ = std::fs::read("/proc/self/exe"); }',
+      'pub fn f() -> &\'static str { include_str!(file!()) }',
+      'pub fn f() { unsafe {} }',
+    ]) {
       assert.ok(v.tamperReason(bad), bad);
     }
-    assert.equal(v.tamperReason('fn main() { assert_eq!(1, 1); }'), '');
+    assert.equal(v.tamperReason('fn main() { assert_eq!(1, 1); assert!(true); debug_assert_ne!(1, 2); }'), '');
     // les expressions du site et de la fonction restent identiques
-    for (const re of ['macro_rules\\s*!\\s*(assert\\w*|debug_assert\\w*|panic|unreachable|todo|unimplemented)\\b', '#!\\s*\\[', '\\bmod\\s+(tests|etape\\d+)\\b', '/^#\\[cfg\\(test\\)\\]/m']) {
-      assert.ok(app.includes(re) && src.includes(re), re);
-    }
+    const rules = src.slice(src.indexOf('export function tamperReason'), src.indexOf('export function isLocked'));
+    const exprs = rules.match(/if \(\/.*?\/[a-z]*\.test\(code\)\)/g);
+    assert.ok(exprs && exprs.length >= 5, 'règles introuvables');
+    for (const re of exprs.concat(['/^#\\[cfg\\(test\\)\\]/m'])) assert.ok(app.includes(re), 'site : ' + re);
+  });
+
+  await test('tout le code légitime du cours passe les règles (exercices et solutions, fr et en)', () => {
+    const files = [];
+    const walk = (d) => {
+      if (!fs.existsSync(d)) return;
+      for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, f.name);
+        if (f.isDirectory()) { if (f.name !== 'target' && f.name !== 'tests') walk(p); }
+        else if (f.name.endsWith('.rs') && !/[\\/]\d+_tests[\\/]/.test(p)) files.push(p);
+      }
+    };
+    for (const d of ['exercises', 'solutions', 'projets', 'course/en/exercises', 'course/en/solutions', 'course/en/projets', 'course/fr/defis', 'course/en/defis']) walk(path.join(ROOT, d));
+    assert.ok(files.length > 250, files.length + ' fichiers');
+    const bad = files.filter((f) => v.tamperReason(v.splitTests(fs.readFileSync(f, 'utf8'))[0]));
+    assert.deepEqual(bad.map((f) => path.relative(ROOT, f)), []);
   });
 
   await test('les tests du joueur sont toujours remplacés par les officiels', () => {

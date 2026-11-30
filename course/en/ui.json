@@ -350,6 +350,7 @@
   "site.v_map": "See the map",
   "site.v_stay": "Stay here",
   "site.tests_locked": "Exercise tests (read-only)",
+  "site.tests_tamper_escape": "This code steps outside the tests (process::exit, writing straight to the output, files, unsafe…). The exercises never need it.",
   "site.tests_tamper_macro": "You can't redefine assert!, assert_eq!, panic!…: it would fool the tests.",
   "site.tests_tamper_attr": "No crate attribute (#![…]) here: it could turn the tests off.",
   "site.tests_tamper_mod": "No tests module of your own here: the exercise's tests are added automatically.",

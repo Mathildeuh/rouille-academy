@@ -187,4 +187,10 @@ test("classement : le plafond d'XP du serveur reste au-dessus du maximum du cour
   assert.match(sql, /in_ranking boolean not null default false/);
 });
 
+test('module tiers (connexion) : version exacte, jamais « la dernière 2.x »', () => {
+  const imports = app.match(/import\('https:\/\/esm\.sh\/[^']+'\)/g) || [];
+  assert.ok(imports.length > 0, 'import esm.sh introuvable');
+  for (const i of imports) assert.match(i, /@\d+\.\d+\.\d+'\)$/, i);
+});
+
 console.log(n + ' tests de sécurité OK');

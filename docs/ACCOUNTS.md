@@ -76,7 +76,7 @@ The panel's 🌐 button now offers the online site (synced progress) or the loca
 The browser does not set leaderboard XP: anyone can change a web page from their console. The Supabase function [`supabase/functions/verify`](../supabase/functions/verify/index.ts) does:
 
 - each time a signed-in person succeeds, the site sends it the code;
-- it adds the **official tests**, read from the published site (never the browser's), rejects the same workarounds as the site (redefined `assert!`, crate attributes, fake test module), and has everything tested by the Rust Playground;
+- it adds the **official tests**, read from the published site (never the browser's), rejects the same workarounds as the site (redefined or renamed `assert!`, crate attributes, fake test module, escaping the test harness through `process::exit`, standard output, files or `unsafe`), and has everything tested by the Rust Playground;
 - if everything passes, it records the success in `validations`, a table the browser can read but not write. The database recomputes the profile's XP from those successes;
 - for challenges, it records the start time itself and measures the time to the millisecond;
 - on equal XP, whoever got there first ranks higher (`xp_at`, to the microsecond);
