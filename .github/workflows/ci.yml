@@ -70,6 +70,11 @@ jobs:
           cp -r site/* _site/
           cp -r course exercises projets _site/
           touch _site/.nojekyll
+          # Numéro de version sur les fichiers du site : un visiteur ne garde jamais un vieil app.js en cache.
+          v=$(git rev-parse --short HEAD)
+          sed -i -E "s#(href|src)=\"(style\.css|app\.js|config\.js)\"#\1=\"\2?v=$v\"#g" _site/index.html
+          sed -i -E "s#url\(\"\./(tokens|base)\.css\"\)#url(\"./\1.css?v=$v\")#g" _site/style.css
+          grep -c "?v=$v" _site/index.html
       - name: Configurer les comptes (si les variables du dépôt existent)
         if: vars.SUPABASE_URL != '' && vars.SUPABASE_ANON_KEY != ''
         env:
