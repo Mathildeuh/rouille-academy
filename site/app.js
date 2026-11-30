@@ -369,11 +369,12 @@ function pageHome() {
   const nxCh = nx && S.course.chapters.find((c) => c.id === nx.chapter);
   const defis = (S.course.defis || []).length;
   app.innerHTML =
-    '<section class="hero"><div class="container">' +
-    '<h1>' + esc(t('site.hero_title')) + '</h1>' +
-    '<div class="hero-in"><p class="lead">' + esc(t('site.hero_lead')) + '</p>' +
+    '<section class="hero"><div class="container hero-grid">' +
+    '<div class="hero-text"><h1>' + esc(t('site.hero_title')) + '</h1>' +
+    '<p class="lead">' + esc(t('site.hero_lead')) + '</p>' +
     '<div class="actions"><a class="btn primary" href="#/parcours">' + esc(t('site.start')) + '</a>' +
-    '<a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div></div></section>' +
+    '<a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div>' +
+    replayHtml() + '</div></section>' +
 
     '<section class="live" aria-labelledby="live-h"><div class="container live-in">' +
     '<div class="live-text"><h2 id="live-h">' + esc(t('site.home_next_title')) + '</h2>' +
@@ -399,9 +400,72 @@ function pageHome() {
     '<section class="section band" aria-labelledby="lo-h"><div class="container home-local">' +
     '<div class="head"><h2 id="lo-h">' + esc(t('site.home_local_title')) + '</h2><p class="lead">' + esc(t('site.home_local_line')) + '</p>' +
     '<pre class="code"><code>' + esc('git clone ' + REPO + '.git\ncd rouille-academy\ncargo rouille site') + '</code></pre></div>' +
-    '<ul>' + [['site.local_cli', 'site.local_cli_line'], ['site.local_vscode', 'site.local_vscode_line'], ['site.local_site', 'site.local_site_line']]
-      .map(([a, b]) => '<li><b>' + esc(t(a)) + '</b>' + esc(t(b)) + '</li>').join('') + '</ul></div></section>';
+    compareHtml() + '</div></section>';
   if (nx) $('#live-ex').appendChild(exerciseCard(nx, true));
+  playReplay();
+}
+
+/** Deux joueurs : la version en ligne et la version installée, ligne à ligne. */
+function compareHtml() {
+  const rows = [
+    ['site.cmp_check', 'site.cmp_check_online', 'site.cmp_check_home'],
+    ['site.cmp_progress', 'site.cmp_progress_online', 'site.cmp_progress_home'],
+    ['site.cmp_projects', 'site.cmp_projects_online', 'site.cmp_projects_home'],
+    ['site.cmp_badges', 'site.cmp_no', 'site.cmp_yes'],
+    ['site.cmp_editor', 'site.cmp_no', 'site.local_vscode_line'],
+  ];
+  const side = (key, col, cls) => '<div class="player ' + cls + '"><h3>' + esc(t(key)) + '</h3><dl>' +
+    rows.map((r) => '<div><dt>' + esc(t(r[0])) + '</dt><dd>' + esc(t(r[col])) + '</dd></div>').join('') + '</dl></div>';
+  return '<div class="players">' + side('site.cmp_online', 1, 'p1') + side('site.cmp_home', 2, 'p2') + '</div>';
+}
+
+// ------------------------------------------------------------------ démo du hero
+
+/** Une vraie boucle d'apprentissage, rejouée : l'erreur de variables1, l'explication de Ferris, la correction. */
+function replayHtml() {
+  const e = S.errors.E0425;
+  const k = (s) => '<span class="k">' + s + '</span>';
+  const lines = [
+    ['code', '<span class="ln">9</span>' + k('fn') + ' la_reponse() -&gt; <span class="t">i32</span> {'],
+    ['code bad', '<span class="ln">10</span>    x = <span class="n">40</span>;'],
+    ['code', '<span class="ln">11</span>    x + <span class="n">2</span>'],
+    ['note', esc(t('site.replay_watch'))],
+    ['err', 'error[E0425]: cannot find value `x` in this scope'],
+    e ? ['ferris', '<b>[E0425] ' + esc(e.title) + '</b>' + inline(e.fix)] : null,
+    ['note', esc(t('site.replay_fixed'))],
+    ['code good', '<span class="ln">10</span>    ' + k('let') + ' x = <span class="n">40</span>;'],
+    ['win', '<span>' + esc(t('res.success', { id: 'variables1' })) + '</span><span class="figure">+10 XP</span>'],
+  ].filter(Boolean);
+  return '<figure class="replay" aria-label="' + esc(t('site.replay_label')) + '">' +
+    '<figcaption class="replay-bar"><span>exercises/01_variables/variables1.rs</span>' +
+    '<button class="btn small" type="button" id="replay-btn">' + esc(t('site.replay')) + '</button></figcaption>' +
+    '<ol class="replay-lines" id="replay-lines">' + lines.map(([c, html], i) => '<li class="' + c + '" style="--i:' + i + '">' + html + '</li>').join('') + '</ol></figure>';
+}
+
+function playReplay() {
+  const list = $('#replay-lines');
+  if (!list) return;
+  const items = [...list.children];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let pending = [];
+  const run = () => {
+    pending.forEach(clearTimeout);
+    pending = [];
+    if (still) { items.forEach((li) => li.classList.add('on')); list.classList.add('fixed'); return; }
+    list.classList.remove('fixed');
+    items.forEach((li) => li.classList.remove('on'));
+    const delays = [0, 250, 500, 1300, 2100, 2900, 4300, 5100, 5900];
+    items.forEach((li, i) => {
+      pending.push(setTimeout(() => {
+        if (!list.isConnected) return;
+        li.classList.add('on');
+        if (li.classList.contains('good')) list.classList.add('fixed');
+      }, delays[i] ?? i * 700));
+    });
+  };
+  list.classList.add('armed');
+  $('#replay-btn').onclick = run;
+  run();
 }
 
 function badgesHtml() {

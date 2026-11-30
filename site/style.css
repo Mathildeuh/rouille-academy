@@ -1,12 +1,14 @@
 /* Hallmark · shape: Workbench (draw: Stat-Led, swapped: no proof figure, the product is the material) · genre: playful · theme: Arcade (deal 2/3, seed plateforme-gratuite-pour-apprendre-2b21·a34f71b9·2026-11-30·r0) · redesign: full · draw: 055853 · job: try
- * hero: Banner · nav: slab (draw: search-led bar, swapped: the site has no search to lead with) · footer: mast · imagery: the product (the live exercise editor) · signature: your next exercise, live and checkable, right under the hero · arcade: ember/grille
+ * hero: Stage (head on 1 to 7, the replay on 8 to 12) · nav: slab (draw: search-led bar, swapped: the site has no search to lead with) · footer: mast · imagery: the product (the live exercise editor) · signature: the replay, a real variables1 error explained by Ferris then fixed for +10 XP, beside the head; the next exercise live right under it · arcade: ember/grille
  * axes: dark/pixel/chromatic-ember · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, a learning site argues little by itself; the hero hands over a broken exercise instead of describing one */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: P, a learning site argues little by itself; the hero plays the whole loop instead of describing it */
 /* Hallmark · waive 37 · Rust code needs a monospace beside Bungee, Chivo and Silkscreen · every exercise, lesson and défi on this site is Rust source */
 /* Hallmark · waive 39b · .ex-head is a disclosure row holding title, XP and tags; .btn.small has a 46px hit target via ::after · app UI controls inside the workbench, not marketing buttons */
 /* Hallmark · waive 59 · every other section gap is 120px or more · the live exercise is the hero's own object, set right under it on purpose */
 /* Hallmark · waive 78 · the 60px head is the lesson title, the h2s are its reading heads · a long-form lesson, not a landing page */
 /* Hallmark · waive 77 · index.html is an empty shell filled by app.js · the rendered home has seven sections */
+/* Hallmark · waive 44c · the home hero fills the first screen (min-height 100svh less the nav) · chapter, défis and playground are app screens with no hero */
+/* Hallmark · waive 79 · the hero block is centred, about 170px above and below it at 1440x900 · the head is at 104px and the replay fills its column; more height would only be empty space */
 /* Hallmark · dropped home badges grid · badges stay on the profile page, the home keeps the score line */
 /* Hallmark · dropped #/profil · shown only once there is progress: the profile page only redirected home then; the header chip links to it as soon as there is progress */
 @import url("./tokens.css");
@@ -114,12 +116,40 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-2xl) var(--gap-columns); }
 
 /* ---------- home: banner hero ---------- */
-.hero { padding-block: var(--space-2xl) var(--space-3xl); }
-.hero h1 { font-size: var(--text-display); max-width: 14ch; }
+.hero { padding-block: var(--space-2xl); min-height: min(calc(100svh - var(--nav-h)), 60rem); display: grid; align-items: center; }
+.hero h1 { font-size: clamp(3rem, 7.2vw, 7.5rem); max-width: 9ch; }
 .hero .lead { margin-top: var(--space-lg); max-width: 40ch; }
 .hero .actions { margin-top: var(--space-xl); }
-.hero-in { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--gap-columns); align-items: end; }
-.hero-in .actions { margin-top: 0; justify-content: flex-end; }
+.hero h1 { overflow-wrap: break-word; min-width: 0; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl) var(--gap-columns); align-items: center; }
+
+/* ---------- hero: the replay (a real error, Ferris, the fix) ---------- */
+.replay { margin: 0; background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 8px 8px 0 var(--color-accent); min-width: 0; }
+.replay-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md); border-bottom: var(--rule-bar) solid var(--color-ink); background: var(--color-accent); color: var(--color-accent-ink); font: 700 var(--text-sm)/1.3 var(--font-code); }
+.replay-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.replay-bar .btn { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-accent-ink); box-shadow: 3px 3px 0 var(--color-accent-ink); min-height: 34px; }
+.replay-bar .btn:hover { color: var(--color-ink); box-shadow: 4px 4px 0 var(--color-accent-ink); }
+.replay-bar .btn:active { box-shadow: 1px 1px 0 var(--color-accent-ink); }
+.replay-bar .btn:focus-visible { outline-color: var(--color-accent-ink); }
+.replay-lines { list-style: none; margin: 0; padding: var(--space-md); display: grid; gap: var(--space-2xs); font: 0.8125rem/1.55 var(--font-code); min-height: 22rem; align-content: start; }
+@media (min-width: 60.01rem) { .replay-lines { min-height: 28rem; } }
+.replay-lines li { min-width: 0; overflow-wrap: anywhere; }
+.replay-lines .ln { display: inline-block; width: 2.2em; color: var(--color-muted); user-select: none; }
+.replay-lines .code { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.replay-lines .note { font-family: var(--font-body); color: var(--color-muted); margin-top: var(--space-xs); }
+.replay-lines .err { color: var(--color-error); font-weight: 700; }
+.replay-lines .ferris { font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.45; padding: var(--space-xs) var(--space-sm); border: var(--rule-bar) solid var(--color-accent); border-radius: var(--radius-card); background: var(--color-paper-3); color: var(--color-ink-2); }
+.replay-lines .ferris b { display: block; color: var(--color-accent); }
+.replay-lines .good { background: color-mix(in oklab, var(--color-success) 14%, transparent); }
+.replay-lines .win { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-xs); padding: var(--space-lg); background: var(--color-accent-2); color: var(--color-accent-ink); font: 700 var(--text-md)/1.2 var(--font-body); }
+.replay-lines .win .figure { font-variant-numeric: tabular-nums; font-size: var(--text-3xl); color: var(--color-accent-ink); }
+.replay-lines .bad { text-decoration: underline wavy var(--color-error) 1px; text-underline-offset: 4px; }
+.replay-lines.fixed .bad { text-decoration: line-through; color: var(--color-muted); }
+.replay-lines.fixed .bad .n { color: inherit; }
+.js .replay-lines.armed li { opacity: 0; transform: translateY(var(--space-2xs)); transition: opacity var(--dur-micro) steps(1), transform var(--dur-short) var(--ease-out); }
+.js .replay-lines.armed li.on { opacity: 1; transform: none; }
+.replay-lines .note.on:not(:has(~ li.on))::after, .menu a.item.cursor h3::after { content: ""; display: inline-block; width: 0.55em; height: 0.9em; margin-left: 0.25em; vertical-align: -0.1em; background: currentColor; animation: blink 1.06s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
 
 /* ---------- home: the live exercise (signature) ---------- */
 .live { padding-bottom: var(--section-gap-s); }
@@ -175,7 +205,19 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .side-rows .head { margin-bottom: 0; }
 
 /* ---------- chez toi ---------- */
-.home-local { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--gap-columns); align-items: center; }
+.home-local { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--gap-columns); align-items: start; }
+.home-local .head { margin-bottom: 0; }
+
+/* ---------- two players: online and at home ---------- */
+.players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); }
+.player { background: var(--color-paper); border: var(--rule-bar) solid var(--color-rule); border-top: 8px solid var(--color-accent); border-radius: var(--radius-card); padding: var(--space-lg); }
+.player.p2 { border-top-color: var(--color-accent-2); }
+.player h3 { font-size: var(--text-title); color: var(--color-accent); margin-bottom: var(--space-md); }
+.player.p2 h3 { color: var(--color-accent-2); }
+.player dl { margin: 0; display: grid; }
+.player dl > div { padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.player dt { font-weight: 700; font-size: var(--text-sm); color: var(--color-muted); }
+.player dd { margin: var(--space-3xs) 0 0; color: var(--color-ink); }
 .home-local pre.code { font-size: var(--text-md); margin: 0; }
 .home-local ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-sm); }
 .home-local li { padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
@@ -330,8 +372,7 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 @media (max-width: 60rem) {
   :root { --nav-h: 104px; --editor-h: 360px; }
   .hero { padding-block: var(--space-2xl) var(--space-xl); }
-  .hero-in .actions { justify-content: flex-start; }
-  .hero-in, .live-in, .side-rows, .home-local, .chapter, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero-grid, .live-in, .side-rows, .home-local, .chapter, .split { grid-template-columns: minmax(0, 1fr); }
   .live-text { position: static; }
   .side { position: static; max-height: none; overflow: visible; padding: 0; }
   .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -349,6 +390,9 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
   .me .chip.lvl, .me .chip.mode { display: none; }
   nav#nav a { padding-inline: var(--space-xs); }
   .ember-in .btn { width: 100%; }
+  .players { grid-template-columns: minmax(0, 1fr); }
+  .replay-lines { min-height: 0; }
+  .replay { box-shadow: 5px 5px 0 var(--color-accent); }
   .pager { grid-template-columns: minmax(0, 1fr); }
   .pager a.next { grid-column: 1; }
   .quiz { padding: var(--space-md); }
@@ -357,6 +401,8 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loading svg { animation: none; }
+  .replay-lines .note.on:not(:has(~ li.on))::after, .menu a.item.cursor h3::after { animation: none; }
+  .js .replay-lines.armed li { transition: none; transform: none; }
   .btn, .btn:hover, .btn:active { transition: none; transform: none; }
   .confetti { display: none; }
 }
