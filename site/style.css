@@ -140,8 +140,8 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 @keyframes replay-fill { to { transform: scaleX(1); } }
 .replay-panels { display: grid; padding: var(--space-lg); }
 .replay-panel { grid-area: 1 / 1; min-width: 0; display: grid; gap: var(--space-md); align-content: start; }
-.js .replay.live .replay-panel { visibility: hidden; opacity: 0; transition: opacity var(--dur-short) var(--ease-out), visibility 0s linear var(--dur-short); }
-.js .replay.live .replay-panel.on { visibility: visible; opacity: 1; transition: opacity var(--dur-short) var(--ease-out); }
+.js .replay.live .replay-panel { visibility: hidden; }
+.js .replay.live .replay-panel.on { visibility: visible; }
 .replay-code { margin: 0; padding: var(--space-md) 0; background: var(--color-paper); border: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); font: 0.9375rem/1.75 var(--font-code); color: var(--color-ink); overflow-x: auto; }
 .replay-code code { display: block; padding-inline: var(--space-md); width: max-content; min-width: 100%; box-sizing: border-box; }
 .replay-code .hl { display: inline-block; margin-inline: calc(-1 * var(--space-md)); padding-inline: var(--space-md); width: calc(100% + 2 * var(--space-md)); }
