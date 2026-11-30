@@ -318,7 +318,7 @@ function levelCard() {
   const s = S.stats;
   if (!s) {
     return '<div class="card levelcard"><div class="lvl">' + esc(t('site.get_started')) + '</div><pre class="code"><code>' +
-      esc('git clone <url-du-repo>\ncd rouille-academy\ncargo rouille site\ncargo rouille vscode') + '</code></pre></div>';
+      esc('git clone https://github.com/Mathildeuh/rouille-academy.git\ncd rouille-academy\ncargo rouille site\ncargo rouille vscode') + '</code></pre></div>';
   }
   const span = (s.next_xp || s.xp) - s.level_xp;
   const pct = s.next_xp ? Math.round(((s.xp - s.level_xp) / Math.max(1, span)) * 100) : 100;

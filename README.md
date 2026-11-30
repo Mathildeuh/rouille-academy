@@ -3,7 +3,7 @@
 **Apprendre Rust en jouant.** Un parcours complet de 20 chapitres et 3 mini-projets, avec des défis chronométrés, des quiz, de l'XP, des niveaux et des badges. Ferris, ton coach, t'explique chaque erreur du compilateur en français, directement dans VS Code.
 
 ```
-git clone <url-du-dépôt> rouille-academy
+git clone https://github.com/Mathildeuh/rouille-academy.git
 cd rouille-academy
 cargo rouille watch
 ```
