@@ -80,7 +80,7 @@ const local = {
 // synchronisée à chaque changement.
 
 const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
-const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true };
+const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true, ranking: null, xpSent: -1, ready: null };
 const PSEUDO = /^[A-Za-z0-9_-]{3,20}$/;
 
 function accountEnabled() {
@@ -103,7 +103,7 @@ async function accountInit() {
       const user = session ? session.user : null;
       const changed = (user && user.id) !== (Account.user && Account.user.id);
       Account.user = user;
-      if (changed) Account.pseudo = '';
+      if (changed) { Account.pseudo = ''; Account.ranking = null; Account.xpSent = -1; }
       if (changed && user) syncDown().then(loadProfile);
       if (changed) renderHeader();
     });
@@ -202,7 +202,7 @@ function guestCount(mine, remote) {
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
   const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: cleanProgress(localProgress()), updated_at: new Date().toISOString() });
-  if (!error) return;
+  if (!error) return pushXp();
   // Compte supprimé entre-temps (23503 : la ligne pointe vers un compte qui n'existe plus) → déconnexion.
   const alive = await accountAlive();
   if (alive && error.code !== '23503') toast(esc(t('site.sync_error', { msg: error.message })));
@@ -237,6 +237,28 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Account.user && Date.now() - lastAliveCheck > 60000) accountAlive();
 });
 
+/** L'XP du compte, recopiée dans son profil : c'est elle que montre le classement. */
+async function pushXp(force) {
+  if (!Account.sb || !Account.user || !Account.pseudo || Account.ranking === null) return;
+  const xp = Math.min(10000, staticStats(true).xp);
+  if (!force && xp === Account.xpSent) return;
+  const { error } = await Account.sb.from('profiles').update({ xp }).eq('user_id', Account.user.id);
+  if (!error) Account.xpSent = xp;
+}
+
+/** Rejoindre ou quitter le classement (le pseudo et l'XP deviennent visibles, ou plus du tout). */
+async function setRanking(on) {
+  if (!Account.sb || !Account.user) return;
+  if (!Account.pseudo) return openPseudo(false);
+  const xp = Math.min(10000, staticStats(true).xp);
+  const { error } = await Account.sb.from('profiles').update({ in_ranking: on, xp }).eq('user_id', Account.user.id);
+  if (error) return toast(esc(t('site.sync_error', { msg: error.message })));
+  Account.ranking = on;
+  Account.xpSent = xp;
+  toast(esc(t(on ? 'site.rank_joined' : 'site.rank_left')));
+  if (location.hash === '#/profil' || location.hash === '#/classement') route();
+}
+
 function scheduleSync() {
   if (!Account.user) return;
   clearTimeout(Account.timer);
@@ -261,15 +283,19 @@ function pseudoSuggestion(u) {
 
 async function loadProfile() {
   if (!Account.sb || !Account.user) return;
-  const { data, error } = await Account.sb.from('profiles').select('pseudo').eq('user_id', Account.user.id).maybeSingle();
+  const { data, error } = await Account.sb.from('profiles').select('*').eq('user_id', Account.user.id).maybeSingle();
   if (error) {
     Account.profiles = false;
     return;
   }
   Account.profiles = true;
   Account.pseudo = (data && typeof data.pseudo === 'string' && PSEUDO.test(data.pseudo)) ? data.pseudo : '';
+  // null : la colonne n'existe pas encore (schéma pas mis à jour), le classement reste caché
+  Account.ranking = data && typeof data.in_ranking === 'boolean' ? data.in_ranking : data ? null : false;
+  Account.xpSent = data && typeof data.xp === 'number' ? data.xp : -1;
+  pushXp();
   renderHeader();
-  if (location.hash === '#/profil') route();
+  if (location.hash === '#/profil' || location.hash === '#/classement') route();
   if (!Account.pseudo) openPseudo(true);
 }
 
@@ -457,6 +483,9 @@ function accountSection() {
     '<div class="account-actions">' +
     (Account.profiles ? '<button class="btn small" type="button" data-pseudo>' + esc(t('site.pseudo_change')) + '</button>' : '') +
     '<button class="btn small" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>' +
+    (Account.ranking !== null && Account.pseudo ? '<div class="account-rank"><p>' + esc(t(Account.ranking ? 'site.rank_profile_on' : 'site.rank_profile_off')) + '</p>' +
+      '<button class="btn small" type="button" data-rank="' + (Account.ranking ? 'off' : 'on') + '">' + esc(t(Account.ranking ? 'site.rank_leave' : 'site.rank_join')) + '</button>' +
+      '<a class="btn small" href="#/classement">' + esc(t('site.rank_see')) + '</a></div>' : '') +
     '<details class="account-danger"><summary>' + esc(t('site.delete_section')) + '</summary>' +
     '<p>' + esc(t('site.delete_intro')) + '</p>' +
     '<button class="btn small danger" type="button" data-delete-account>' + esc(t('site.delete_open')) + '</button></details></div>';
@@ -515,6 +544,7 @@ document.addEventListener('click', (e) => {
   } else if (e.target.closest('[data-login]')) openLogin();
   else if (e.target.closest('[data-logout]')) logout();
   else if (e.target.closest('[data-pseudo]')) openPseudo(false);
+  else if (e.target.closest('[data-rank]')) setRanking(e.target.closest('[data-rank]').dataset.rank === 'on');
   else if (e.target.closest('[data-delete-account]')) openDeleteAccount();
   else if (e.target.closest('[data-vscode]')) openVscodeHelp();
   else if (e.target.closest('[data-export]')) exportProgress();
@@ -806,7 +836,7 @@ async function boot() {
   renderFooter();
   window.addEventListener('hashchange', route);
   route();
-  accountInit();
+  Account.ready = accountInit();
 }
 
 async function refreshStats() {
@@ -836,6 +866,7 @@ const NAV = [
   ['#/defis', 'site.nav.defis'],
   ['#/playground', 'site.nav.playground'],
   ['#/erreurs', 'site.nav.errors'],
+  ['#/classement', 'site.nav.ranking'],
 ];
 
 let lastXp = null;
@@ -850,19 +881,22 @@ function renderHeader() {
   const cur = location.hash || '#/';
   const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
   $('#nav').innerHTML = NAV
+    .filter(([href]) => href !== '#/classement' || accountEnabled())
     .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
   const s = S.stats;
   const user = Account.user;
   const guest = S.mode === 'static' && !user;
   const canLogin = accountEnabled() && Account.sb && !user;
-  $('#me').innerHTML = (user ? '<span class="chip who">' + esc(accountName(user)) + '</span>' : '') +
-    (guest ? '<span class="chip guest">' + esc(t('site.guest')) + '</span>' : '') +
-    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : '') + '">' + s.xp + ' XP</span>' : '');
+  const prof = s || S.mode === 'static' ? ' href="#/profil"' : '';
+  // tip : l'infobulle ; pour l'XP elle sert aussi de nom accessible (elle contient le texte visible)
+  const chip = (cls, href, tip, text, named) => '<a class="chip ' + cls + '"' + href + (tip ? ' title="' + esc(tip) + '"' : '') +
+    (named ? ' aria-label="' + esc(tip) + '"' : '') + '>' + text + '</a>';
+  $('#me').innerHTML = (user ? chip('who', prof, t('site.profile'), esc(accountName(user))) : '') +
+    (guest ? chip('guest', prof, t('site.profile'), esc(t('site.guest'))) : '') +
+    (s ? chip('xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : ''), accountEnabled() ? ' href="#/classement"' : prof,
+        t('level') + ' ' + s.level + ', ' + s.xp + ' XP' + (accountEnabled() ? ', ' + t('site.rank_title') : ''), s.xp + ' XP', true) : '');
   lastXp = s ? s.xp : null;
-  $('#me').setAttribute('aria-label', t('site.profile'));
-  if (s || S.mode === 'static') $('#me').setAttribute('href', '#/profil');
-  else $('#me').removeAttribute('href');
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
   if (lang && !lang.firstChild) {
@@ -896,6 +930,7 @@ function route() {
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
   if (page === 'profil') return pageProfile();
+  if (page === 'classement') return pageRanking();
   if (page === 'fin') return pageEnd();
   return pageHome();
 }
@@ -1475,6 +1510,75 @@ function pageProfile() {
     }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
+}
+
+// ------------------------------------------------------------------ classement
+
+function levelOf(xp) {
+  let level = 0;
+  while (level + 1 < LEVELS.length && xp >= LEVELS[level + 1]) level++;
+  return level;
+}
+
+async function pageRanking() {
+  const head = pageHead(t('site.rank_title'), esc(t('site.rank_lead')));
+  if (!accountEnabled()) {
+    app.innerHTML = '<div class="container page">' + head + '<p class="lead">' + esc(t('site.rank_offline')) + '</p></div>';
+    return;
+  }
+  app.innerHTML = '<div class="container page rank-page">' + head + loadingHtml() + '</div>';
+  const here = location.hash;
+  await Account.ready;
+  if (location.hash !== here) return;
+  const box = $('.rank-page');
+  const fail = () => { box.innerHTML = head + '<p class="lead">' + esc(t('site.rank_error')) + '</p>'; };
+  if (!Account.sb) return fail();
+  if (Account.user && Account.ranking) await pushXp();
+  const [top, mine] = await Promise.all([
+    Account.sb.rpc('leaderboard', { lim: 50 }),
+    Account.user && Account.ranking ? Account.sb.rpc('my_rank') : Promise.resolve({ data: null }),
+  ]);
+  if (location.hash !== here) return;
+  if (top.error || !Array.isArray(top.data)) return fail();
+  const rows = top.data.filter((r) => r && typeof r.pseudo === 'string' && Number.isFinite(r.xp));
+  const me = Array.isArray(mine.data) && mine.data[0] ? mine.data[0] : null;
+
+  // Ta place, ou comment entrer dans le classement
+  let card;
+  if (!Account.user) {
+    card = '<p>' + esc(t('site.rank_guest')) + '</p><div class="rank-actions"><button class="btn primary" type="button" data-login>' + esc(t('site.rank_login')) + '</button></div>';
+  } else if (Account.ranking === null) {
+    card = '<p>' + esc(t('site.rank_error')) + '</p>';
+  } else if (!Account.pseudo) {
+    card = '<p>' + esc(t('site.rank_no_pseudo')) + '</p><div class="rank-actions"><button class="btn primary" type="button" data-pseudo>' + esc(t('site.rank_pseudo_btn')) + '</button></div>';
+  } else if (!Account.ranking) {
+    card = '<p>' + esc(t('site.rank_join_line')) + '</p><div class="rank-actions"><button class="btn primary" type="button" data-rank="on">' + esc(t('site.rank_join')) + '</button></div>';
+  } else if (me) {
+    const seen = local.get('rank_seen', 0);
+    local.set('rank_seen', me.rang);
+    const gap = me.devant ? me.devant_xp - me.xp + 1 : 0;
+    card = '<p class="rank-place"><span class="figure">' + me.rang + '</span><small>' + esc(t('site.rank_of', { total: me.inscrits })) + '</small></p>' +
+      '<div class="rank-text"><p class="rank-goal">' + esc(me.devant ? t('site.rank_gap', { n: gap, pseudo: me.devant }) : t('site.rank_top')) + '</p>' +
+      (seen && seen !== me.rang ? '<p class="muted">' + esc(t('site.rank_last', { n: seen })) + '</p>' : '') +
+      '<div class="rank-actions"><a class="btn primary" href="#/parcours">' + esc(t('site.rank_play')) + '</a><a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div>';
+  } else {
+    card = '<p>' + esc(t('site.rank_zero')) + '</p><div class="rank-actions"><a class="btn primary" href="#/parcours">' + esc(t('site.rank_play')) + '</a></div>';
+  }
+
+  const row = (r, i) => '<li class="rank-row' + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
+    '<span class="rank-n">' + Number(r.rang) + '</span>' +
+    '<span class="rank-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? ' <span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span>' +
+    '<span class="rank-lvl">' + esc(t('level')) + ' ' + levelOf(r.xp) + '</span>' +
+    '<span class="rank-xp">' + r.xp + ' XP</span></li>';
+  const podium = rows.slice(0, 3);
+  const order = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium;
+  box.innerHTML = head +
+    '<section class="well rank-me" aria-label="' + esc(t('site.rank_mine')) + '">' + card + '</section>' +
+    (rows.length ? '<ol class="podium" aria-label="' + esc(t('site.rank_podium')) + '">' + order.map((r) =>
+      '<li class="step p' + Number(r.rang) + (r.moi ? ' me' : '') + '"><span class="step-who"><b>' + esc(r.pseudo) + '</b><small>' + r.xp + ' XP</small></span>' +
+      '<span class="step-block"><span class="step-n">' + Number(r.rang) + '</span></span></li>').join('') + '</ol>' +
+      (rows.length > 3 ? '<ol class="rank-list" start="4">' + rows.slice(3).map(row).join('') + '</ol>' : '')
+      : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>');
 }
 
 // ------------------------------------------------------------------ chapitre

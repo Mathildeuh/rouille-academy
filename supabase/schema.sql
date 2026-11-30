@@ -51,7 +51,7 @@ create trigger progress_updated_at before insert or update on public.progress
   for each row execute function public.touch_updated_at();
 
 -- Pseudos : un par compte, choisi à la première connexion, modifiable ensuite.
--- Unique sans tenir compte des majuscules. Personne ne peut lire le pseudo des autres.
+-- Unique sans tenir compte des majuscules. Personne ne peut lire le pseudo des autres, sauf celles et ceux qui rejoignent le classement (plus bas).
 create table if not exists public.profiles (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   pseudo     text not null,
@@ -83,6 +83,58 @@ create policy "créer son profil" on public.profiles
 drop policy if exists "modifier son profil" on public.profiles;
 create policy "modifier son profil" on public.profiles
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Classement : seulement les personnes qui l'ont demandé (case dans le profil, décochée par défaut).
+-- L'XP est envoyée par le site à chaque synchronisation ; plafond large au-dessus du maximum du cours
+-- (site/test/security.js vérifie qu'il reste au-dessus).
+alter table public.profiles add column if not exists in_ranking boolean not null default false;
+alter table public.profiles add column if not exists xp integer not null default 0;
+alter table public.profiles drop constraint if exists xp_borne;
+alter table public.profiles add constraint xp_borne check (xp between 0 and 10000);
+
+-- Le haut du classement : pseudo et XP, rien d'autre. Lisible par tout le monde, même sans compte.
+create or replace function public.leaderboard(lim integer default 50)
+returns table (rang bigint, pseudo text, xp integer, moi boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select rank() over (order by f.xp desc), f.pseudo, f.xp, f.user_id = auth.uid()
+  from public.profiles f
+  where f.in_ranking and f.xp > 0
+  order by f.xp desc, f.updated_at asc
+  limit least(greatest(coalesce(lim, 50), 1), 100);
+$$;
+
+-- Sa propre place, même hors du haut du classement, et la personne juste devant.
+create or replace function public.my_rank()
+returns table (rang bigint, xp integer, inscrits bigint, devant text, devant_xp integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    (select count(*) + 1 from public.profiles o where o.in_ranking and o.xp > f.xp),
+    f.xp,
+    (select count(*) from public.profiles o where o.in_ranking and o.xp > 0),
+    r.pseudo,
+    r.xp
+  from public.profiles f
+  left join lateral (
+    select o.pseudo, o.xp from public.profiles o
+    where o.in_ranking and o.xp > f.xp
+    order by o.xp asc, o.updated_at desc
+    limit 1
+  ) r on true
+  where f.user_id = auth.uid() and f.in_ranking;
+$$;
+
+revoke all on function public.leaderboard(integer) from public;
+grant execute on function public.leaderboard(integer) to anon, authenticated;
+revoke all on function public.my_rank() from public, anon;
+grant execute on function public.my_rank() to authenticated;
 
 -- Supprimer son compte : efface la personne connectée, et elle seule.
 -- La progression et le profil partent avec (on delete cascade).

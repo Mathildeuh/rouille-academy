@@ -160,4 +160,24 @@ test('aucun secret dans le dépôt', () => {
   assert.ok(!files.includes('.mcp.json') && !files.some((f) => /(^|\/)\.env(\.|$)/.test(f)), '.mcp.json et .env restent hors du dépôt');
 });
 
+test("classement : le plafond d'XP du serveur reste au-dessus du maximum du cours", () => {
+  const sql = read('supabase/schema.sql');
+  const cap = Number((sql.match(/check \(xp between 0 and (\d+)\)/) || [])[1]);
+  assert.ok(cap > 0, 'plafond xp_borne introuvable dans schema.sql');
+  assert.ok(app.includes('Math.min(' + cap + ','), "app.js plafonne l'XP envoyée à la même valeur");
+  for (const lang of ['fr', 'en']) {
+    const c = JSON.parse(read('course/' + lang + '/course.json'));
+    let max = 0;
+    for (const ch of c.chapters) {
+      for (const e of ch.exercises || []) max += (e.difficulty || 1) * 10;
+      max += (ch.quiz || []).length * 5;
+    }
+    for (const d of c.defis || []) max += (d.difficulty || 1) * 15;
+    assert.ok(max <= cap, lang + ' : ' + max + ' XP possibles, plafond ' + cap);
+  }
+  // le classement ne montre que pseudo et XP, et seulement aux personnes inscrites
+  assert.match(sql, /where f\.in_ranking and f\.xp > 0/);
+  assert.match(sql, /in_ranking boolean not null default false/);
+});
+
 console.log(n + ' tests de sécurité OK');
