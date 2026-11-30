@@ -142,6 +142,13 @@ async function main() {
     assert.ok(!v.golfWeekOk(5, Date.UTC(2026, 11, 10, 12)));
   });
 
+  await test("XP du classement pour le Bug du jour et le golf", () => {
+    assert.equal(v.bugXp(45000), 30);
+    assert.equal(v.bugXp(60000), 30);
+    assert.equal(v.bugXp(200000), 20);
+    assert.equal(v.GOLF_XP, 15);
+  });
+
   console.log(n + ' tests de la fonction verify OK');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

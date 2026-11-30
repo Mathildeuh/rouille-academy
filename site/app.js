@@ -296,15 +296,26 @@ function serverRefusedHtml(reason) {
 }
 
 /** Les réussites faites avant le classement vérifié : on renvoie au serveur le code gardé dans ce navigateur. */
+async function pastTodo() {
+  const { data, error } = await Account.sb.from('validations').select('item');
+  if (error) return [];
+  const have = new Set((data || []).map((r) => r.item));
+  const done = local.get('done', {});
+  return allExercises().filter((e) => done[e.id] !== undefined && !have.has('ex:' + e.id));
+}
+/** Le bouton n'apparaît que s'il reste des réussites de ce navigateur que le serveur n'a pas comptées. */
+async function showPastSync() {
+  const box = $('.rank-sync');
+  if (!box || !Account.sb || !Account.user) return;
+  const todo = await pastTodo();
+  if (todo.length && $('.rank-sync')) box.hidden = false;
+}
 async function verifyPast(btn) {
   if (!Account.sb || !Account.user) return;
   const msg = $('.rank-sync-msg');
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
-  const { data } = await Account.sb.from('validations').select('item');
-  const have = new Set((data || []).map((r) => r.item));
-  const done = local.get('done', {});
-  const todo = allExercises().filter((e) => done[e.id] !== undefined && !have.has('ex:' + e.id));
+  const todo = await pastTodo();
   let ok = 0;
   let redo = 0;
   for (const [i, e] of todo.entries()) {
@@ -2386,10 +2397,11 @@ async function pageRanking() {
   box.innerHTML = head +
     '<section class="well rank-me" aria-label="' + esc(t('site.rank_mine')) + '">' + card + '</section>' +
     (Account.user && Account.ranking && Account.pseudo
-      ? '<div class="rank-sync"><p class="muted">' + esc(t('site.rank_verified')) + '</p><p class="row"><button class="btn small" type="button" data-rank-sync>' + esc(t('site.rank_sync')) + '</button><span class="rank-sync-msg muted" aria-live="polite"></span></p></div>'
+      ? '<div class="rank-sync" hidden><p class="muted">' + esc(t('site.rank_verified')) + '</p><p class="row"><button class="btn small" type="button" data-rank-sync>' + esc(t('site.rank_sync')) + '</button><span class="rank-sync-msg muted" aria-live="polite"></span></p></div>'
       : '') +
     (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>') +
     '<section class="season" id="season" aria-live="polite"></section>';
+  showPastSync();
   seasonSection();
 }
 

@@ -93,7 +93,7 @@ alter table public.profiles add column if not exists in_ranking boolean not null
 alter table public.profiles add column if not exists xp integer not null default 0;
 alter table public.profiles add column if not exists xp_at timestamptz not null default now();
 alter table public.profiles drop constraint if exists xp_borne;
-alter table public.profiles add constraint xp_borne check (xp between 0 and 10000);
+alter table public.profiles add constraint xp_borne check (xp between 0 and 1000000);
 
 -- Le navigateur ne peut écrire que son pseudo et son choix de classement, jamais son XP.
 revoke insert, update on public.profiles from authenticated;
@@ -110,6 +110,10 @@ create table if not exists public.validations (
   at      timestamptz not null default now(),
   primary key (user_id, item)
 );
+-- Le Bug du jour (bug:AAAA-MM-JJ) et le golf (golf:<semaine>) rapportent aussi de l'XP, une fois chacun.
+alter table public.validations drop constraint if exists validations_item_check;
+alter table public.validations add constraint validations_item_check
+  check (item ~ '^(ex|defi):[a-z0-9_]{1,40}$' or item ~ '^bug:[0-9]{4}-[0-9]{2}-[0-9]{2}$' or item ~ '^golf:[0-9]{1,5}$');
 alter table public.validations enable row level security;
 revoke all on public.validations from anon, authenticated;
 grant select on public.validations to authenticated;
@@ -171,7 +175,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select least(coalesce(sum(v.xp), 0), 10000)::integer from public.validations v where v.user_id = uid;
+  select least(coalesce(sum(v.xp), 0), 1000000)::integer from public.validations v where v.user_id = uid;
 $$;
 revoke all on function public.validated_xp(uuid) from public, anon, authenticated;
 

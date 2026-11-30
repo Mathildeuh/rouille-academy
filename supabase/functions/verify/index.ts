@@ -81,6 +81,11 @@ export function defiXp(d: Defi, ms: number | null): number {
 // Bug du jour : le même tirage que le site (site/app.js, bugOrder et bugDayNumber ; site/test/verify.js vérifie).
 const BUG_EPOCH = Date.UTC(2026, 11, 1);
 export const BUG_LIMIT_MS = 300_000 + 30_000; // cinq minutes, plus une marge pour le réseau
+/** XP du classement : 20 pour un bug réparé, 30 en moins d'une minute ; 15 par semaine de golf. */
+export function bugXp(ms: number): number {
+  return ms <= 60000 ? 30 : 20;
+}
+export const GOLF_XP = 15;
 
 /** Ordre de tirage des bugs : un mélange à graine fixe, toujours le même. */
 export function bugOrder(len: number): number[] {
@@ -319,7 +324,9 @@ async function handle(req: Request): Promise<Response> {
     if (!old || chars < old.chars) {
       await db.from('golf_entries').upsert({ user_id: user.id, week, defi: id, chars, code: mine, at: new Date().toISOString() });
     }
-    return verdict(what, 'ok', { chars, best: old ? Math.min(old.chars, chars) : chars });
+    // l'XP du classement : la première fois que les tests passent dans la semaine
+    await db.from('validations').upsert({ user_id: user.id, item: 'golf:' + week, xp: GOLF_XP, ms: null }, { onConflict: 'user_id,item', ignoreDuplicates: true });
+    return verdict(what, 'ok', { chars, best: old ? Math.min(old.chars, chars) : chars, xp: old ? 0 : GOLF_XP });
   }
 
   if (kind === 'bug') {
@@ -353,7 +360,10 @@ async function handle(req: Request): Promise<Response> {
     if (!(await passes(program))) return verdict(what, 'tests', { ms });
     if (ms > BUG_LIMIT_MS) return verdict(what, 'late');
     await db.from('bug_runs').update({ ms }).eq('user_id', user.id).eq('day', day).is('ms', null);
-    return verdict(what, 'ok', { ms });
+    // l'XP du classement : une fois par jour, plus si c'est réparé en moins d'une minute
+    const xp = bugXp(ms);
+    await db.from('validations').upsert({ user_id: user.id, item: 'bug:' + day, xp, ms }, { onConflict: 'user_id,item', ignoreDuplicates: true });
+    return verdict(what, 'ok', { ms, xp });
   }
 
   if (kind === 'defi') {
