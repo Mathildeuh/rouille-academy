@@ -862,15 +862,19 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .menu-all { margin-top: var(--space-lg); }
 .v-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin: var(--space-md) 0 0; padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent); border-radius: var(--radius-card); text-align: left; }
 .v-nudge p { flex: 1 1 16rem; margin: 0; color: var(--color-ink-2); }
-/* fin d'un défi réussi */
+/* fin d'un défi réussi : le panneau de sortie devient la carte de fin */
 .timer.done { color: var(--color-success); }
-.defi-end { display: grid; gap: var(--space-md); padding: var(--space-lg); border: var(--rule-bar) solid var(--color-success); border-radius: var(--radius-card); background: var(--color-paper-2); animation: res-ok 0.5s var(--ease-out); }
-.defi-end.late { border-color: var(--color-accent-2); }
-.defi-end h2 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-2xl); color: var(--color-success); overflow-wrap: break-word; min-width: 0; }
+.out.won { display: grid; place-items: center; border-color: var(--color-success); white-space: normal; font: inherit; color: var(--color-ink); }
+.defi-end { display: grid; justify-items: center; gap: var(--space-md); width: min(100%, 26rem); text-align: center; animation: res-ok 0.5s var(--ease-out); }
+.out.won:has(.defi-end.late) { border-color: var(--color-accent-2); }
+.defi-end h2 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-2xl); line-height: 1.1; color: var(--color-success); overflow-wrap: break-word; min-width: 0; }
 .defi-end.late h2 { color: var(--color-accent-2); }
-.defi-end-time { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-sm); margin: 0; }
-.defi-end-time .figure { font-family: var(--font-outlier); font-size: var(--text-3xl); line-height: 1; color: var(--color-ink); font-variant-numeric: tabular-nums; }
-.defi-end-rec { margin: 0; font-weight: 700; color: var(--color-accent-2); }
 .defi-end p { margin: 0; }
-.defi-end .row { margin-top: var(--space-xs); }
+.defi-end-time { display: grid; justify-items: center; gap: var(--space-2xs); }
+.defi-end-time .figure { font-family: var(--font-outlier); font-size: var(--text-display-s); line-height: 1; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.defi-end-time small { font-size: var(--text-sm); }
+.defi-end-rec { font-weight: 700; color: var(--color-accent-2); }
+.defi-end-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md) var(--space-sm); width: 100%; margin-top: var(--space-sm); }
+.defi-end-actions .btn { padding-inline: var(--space-sm); }
+.defi-end-actions .btn.primary { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .defi-end { animation: none; } }

@@ -2615,7 +2615,7 @@ async function pageDefi(id) {
       const rest = list.slice(i + 1).concat(list.slice(0, i));
       const next = rest.find((x) => defiBest(x.id) === undefined) || rest[0];
       const actions = () => {
-        const row = h('<div class="row"></div>');
+        const row = h('<div class="defi-end-actions"></div>');
         if (next) row.appendChild(h('<a class="btn primary" href="#/defi/' + esc(next.id) + '">' + esc(t('site.defi_next', { title: next.title })) + '</a>'));
         const again = h('<button class="btn" type="button">' + esc(t('site.retry')) + '</button>');
         again.onclick = () => { pageDefi(id); window.scrollTo(0, 0); };
@@ -2623,6 +2623,7 @@ async function pageDefi(id) {
         return row;
       };
       $('#dbar').replaceChildren();
+      out.classList.add('won');
       out.innerHTML = '<div class="defi-end' + (inTime ? '' : ' late') + '"><h2>' + esc(t(inTime ? 'site.defi_done' : 'site.defi_done_late')) + '</h2>' +
         '<p class="defi-end-time"><span class="figure">' + fmtTime(el) + '</span><small class="muted">' + esc(t('site.defi_out_of', { time: fmtTime(d.time) })) + '</small></p>' +
         (record ? '<p class="defi-end-rec">' + esc(t('site.defi_record')) + '</p>' : '') +
