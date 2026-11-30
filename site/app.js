@@ -542,6 +542,14 @@ function staticBadges(done, quiz, defis, streak) {
   return rules.map(([id, unlocked]) => ({ id, unlocked, name: t('badge.' + id + '.name'), desc: t('badge.' + id + '.desc') }));
 }
 
+/** XP des défis en ligne, calculée depuis les meilleurs temps (mêmes règles que la CLI). */
+function defiXp(best) {
+  return (S.course.defis || []).reduce((sum, d) => {
+    if (best[d.id] === undefined) return sum;
+    return sum + (d.difficulty || 1) * (best[d.id] <= d.time ? 15 : 5);
+  }, 0);
+}
+
 /** Les badges débloqués entre deux états des stats (pour les annoncer). */
 function newBadges(before, after) {
   const had = new Set(((before && before.badges) || []).filter((b) => b.unlocked).map((b) => b.id));
@@ -554,7 +562,8 @@ function staticStats(always) {
   const quiz = local.get('quiz', {});
   const ids = Object.keys(done);
   if (!always && !ids.length && !Object.keys(quiz).length) return null;
-  const xp = ids.reduce((s, id) => s + (done[id] || 0), 0) + Object.values(quiz).reduce((s, n) => s + n * 5, 0);
+  const xp = ids.reduce((s, id) => s + (done[id] || 0), 0) + Object.values(quiz).reduce((s, n) => s + n * 5, 0) +
+    defiXp(local.get('defis', {}));
   let level = 0;
   while (level + 1 < LEVELS.length && xp >= LEVELS[level + 1]) level++;
   const days = new Set(local.get('days', []));
@@ -574,11 +583,12 @@ function staticStats(always) {
     progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
   };
 }
-function staticDone(e, hintUsed) {
+function staticDone(e, hintUsed, solutionSeen) {
   const prev = S.stats || staticStats(true);
   const done = local.get('done', {});
   if (done[e.id] !== undefined) return 0;
-  const xp = Math.round((e.difficulty || 1) * 10 * (hintUsed ? 0.75 : 1));
+  const base = (e.difficulty || 1) * 10;
+  const xp = solutionSeen ? 2 : hintUsed ? Math.floor((base * 3) / 4) : base;
   done[e.id] = xp;
   local.set('done', done);
   const days = new Set(local.get('days', []));
@@ -1433,6 +1443,11 @@ async function stepTests(e) {
   return [shown, run];
 }
 
+/** Où est la solution d'un exercice (comme Course::solution_rel dans la CLI). */
+function solutionPath(file) {
+  return 'solutions/' + file.replace(/^exercises\//, '');
+}
+
 function staticExercise(e, el, body, actions, res, markDone) {
   const step = e.kind === 'step';
   // Les étapes d'un projet partagent le même fichier, donc le même brouillon.
@@ -1444,7 +1459,9 @@ function staticExercise(e, el, body, actions, res, markDone) {
   let ed = null;
   let hintUsed = !!local.get('hint.' + e.id, false);
   const pre = $('pre.code', body);
-  const mount = async () => {
+  let mounting = null;
+  const mount = () => (mounting ||= mountOnce().finally(() => { if (!ed) mounting = null; }));
+  const mountOnce = async () => {
     if (ed) return;
     try {
       original = await exerciseSource(e.file);
@@ -1483,7 +1500,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
       if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
-        const gained = staticDone(e, hintUsed);
+        const gained = staticDone(e, hintUsed, !!local.get('solution.' + e.id, false));
         markDone();
         if (gained) { rewards(gained, true); victory(e, gained); }
       } else {
@@ -1511,7 +1528,21 @@ function staticExercise(e, el, body, actions, res, markDone) {
     ed.setValue(original);
     res.innerHTML = '';
   };
-  actions.append(bCheck, bHint, bReset);
+  const bSol = h('<button class="btn small" type="button">' + esc(t('site.solution')) + '</button>');
+  bSol.onclick = async () => {
+    if (!isDone(e.id) && !confirm(t('vs.solution_confirm'))) return;
+    const file = solutionPath(e.file);
+    try {
+      const r = await fetch(file, FRESH);
+      if (!r.ok) throw new Error(file + ' : ' + r.status);
+      const code = await r.text();
+      if (!isDone(e.id)) local.set('solution.' + e.id, true);
+      res.innerHTML = '<div class="result warn"><b>' + esc(file) + '</b><pre class="code"><code>' + highlight(code) + '</code></pre></div>';
+    } catch (err) {
+      res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
+    }
+  };
+  actions.append(bCheck, bHint, bSol, bReset);
   // Remplace l'aperçu par l'éditeur dès que la carte s'ouvre.
   $('.ex-head', el).addEventListener('click', () => {
     if (!el.classList.contains('open')) return;
@@ -1567,8 +1598,13 @@ function quizBox(ch) {
         const gained = Math.max(0, score - (best[ch.id] || 0)) * 5;
         best[ch.id] = Math.max(best[ch.id] || 0, score);
         local.set('quiz', best);
+        if (gained > 0) {
+          const days = new Set(local.get('days', []));
+          days.add(dayKey(new Date()));
+          local.set('days', [...days]);
+        }
         S.stats = staticStats();
-        rewards({ xp_gained: gained, new_badges: newBadges(prev, S.stats) });
+        rewards({ xp_gained: gained, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
       }
       return;
     }
@@ -1826,7 +1862,7 @@ async function pageDefi(id) {
             days.add(dayKey(new Date()));
             local.set('days', [...days]);
             S.stats = staticStats();
-            rewards({ new_badges: newBadges(prev, S.stats) });
+            rewards({ xp_gained: S.stats.xp - prev.xp, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
             out.innerHTML = '<div class="result ok"><b>' + esc(t(el <= d.time ? 'defi.win' : 'defi.late', { time: fmtTime(el) })) + '</b>' + (rec ? '<br>' + esc(t('defi.record')) : '') + '</div>';
             confetti();
           } else {

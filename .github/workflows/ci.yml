@@ -73,7 +73,7 @@ jobs:
         run: |
           mkdir _site
           cp -r site/* _site/
-          cp -r course exercises projets _site/
+          cp -r course exercises projets solutions _site/
           touch _site/.nojekyll
           # Extension VS Code, téléchargeable depuis le site (bouton « Continuer dans VS Code »).
           cargo rouille vscode --no-install
