@@ -851,3 +851,4 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   .ex.open .ex-body, .ex.open .ex-body > *, .ex.open .ex-body .row .btn, .result, .result.ok, .result.ko, .ex-stop-label, .ex-stop:has(.ex.current) .ex-stop-label,
   .lesson.flow > h2, .lesson.flow > pre, .lesson.flow > blockquote, .ex-stop .ex { animation: none; }
 }
+.menu-all { margin-top: var(--space-lg); }

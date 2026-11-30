@@ -1,0 +1,46 @@
+# Privacy and legal notice
+
+Rouille Academy is a personal, free and non-commercial project, released under the MIT licence. No ads, no analytics, no tracking cookies.
+
+## Publisher and hosting
+
+- **Publisher**: Mathildeuh, as a private individual, not a business. Contact: the [project's GitHub repository](https://github.com/Mathildeuh/rouille-academy) (public issues, or a private report through *Security → Report a vulnerability*).
+- **Site hosting**: GitHub Pages, provided by GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, United States.
+- **Accounts (optional)**: Supabase, which stores accounts and synced progress.
+
+## Without an account
+
+Your progress, settings and code stay in your browser (local storage). Nothing is sent to Rouille Academy. You can export them from **My profile**, and erase them by clearing the site's data in your browser.
+
+## With an account
+
+An account is optional and lets you find your progress on several devices. We keep:
+
+- the account id, and the name and avatar provided by GitHub or Discord;
+- the username you choose;
+- your progress (levels passed, quizzes, challenges).
+
+Nothing is posted on your GitHub or Discord account. This data is only used to run the service you asked for by signing in.
+
+**Leaderboard.** You only appear in it if you join. It then shows your username and your XP to everyone. You can leave at any time from **My profile** or the leaderboard page.
+
+**Retention.** An account with no activity for 2 years is deleted automatically, with all its data.
+
+## Third-party services
+
+The site relies on a few outside services. As with any web page, they receive your IP address when your browser contacts them:
+
+- **Rust Playground** (play.rust-lang.org): the code you check is sent there to be compiled and run;
+- **Google Fonts**: the site's typefaces;
+- **esm.sh**: the module used to sign in to an account;
+- **GitHub or Discord**: only if you sign in with them, and to show your avatar.
+
+## Your rights
+
+Under the GDPR you can access, correct, export or erase your data:
+
+- **My profile** shows your data and lets you change your username, export your progress and **delete your account** (everything goes with it);
+- the permission given to the app can also be revoked in your GitHub or Discord settings;
+- for anything else, use the project's GitHub repository.
+
+If you think your rights are not respected, you can lodge a complaint with your data protection authority (in France, the CNIL: cnil.fr).

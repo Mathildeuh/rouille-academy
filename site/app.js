@@ -484,6 +484,7 @@ function accountSection() {
     '<div><h2>' + esc(accountName(u)) + '</h2><p>' + esc(t('site.account_as', { provider: accountProvider(u) })) + '</p></div>' +
     '<div class="account-actions">' +
     (Account.profiles ? '<button class="btn small" type="button" data-pseudo>' + esc(t('site.pseudo_change')) + '</button>' : '') +
+    '<button class="btn small" type="button" data-export>' + esc(t('site.guest_export')) + '</button>' +
     '<button class="btn small" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>' +
     (Account.ranking !== null && Account.pseudo ? '<div class="account-rank"><p>' + esc(t(Account.ranking ? 'site.rank_profile_on' : 'site.rank_profile_off')) + '</p>' +
       '<button class="btn small" type="button" data-rank="' + (Account.ranking ? 'off' : 'on') + '">' + esc(t(Account.ranking ? 'site.rank_leave' : 'site.rank_join')) + '</button>' +
@@ -938,7 +939,8 @@ function renderFooter() {
     '<p class="mast" aria-hidden="true">Rouille<b>Academy</b></p>' +
     '<nav class="foot-links" aria-label="' + esc(t('site.foot_nav')) + '">' +
     navItems().map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
-    '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a></nav>' +
+    '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a>' +
+    '<a href="#/confidentialite">' + esc(t('site.foot_privacy')) + '</a></nav>' +
     '<div class="lang-pick" role="group" aria-label="' + esc(t('site.lang_label')) + '">' +
     LANGS.map(([code, name]) => '<button type="button" class="btn small" lang="' + code + '" data-lang="' + code + '" aria-pressed="' + (code === S.lang) + '">' + esc(name) + '</button>').join('') + '</div>' +
     '<p class="legal">' + esc(t('site.foot_legal')) + '</p></div>';
@@ -1000,6 +1002,7 @@ function route() {
   if (page === 'profil') return pageProfile();
   if (page === 'classement') return pageRanking();
   if (page === 'fin') return pageEnd();
+  if (page === 'confidentialite') return pageLegal();
   return pageHome();
 }
 
@@ -1065,24 +1068,6 @@ function pendingQuiz() {
     if ((ch.quiz || []).length && !quizStars(ch) && (ch.exercises || []).every((x) => isDone(x.id))) return ch;
   }
   return null;
-}
-
-/** Une ligne du menu (chapitre ou projet). */
-function chapterRow(ch, idx, cursor) {
-  const exs = ch.exercises || [];
-  const done = exs.filter((e) => isDone(e.id)).length;
-  const all = exs.length && done === exs.length;
-  const meta = S.stats
-    ? (all ? '<span class="done-tag">' + esc(t('site.done_tag')) + '</span>' : '<span class="figure">' + done + '/' + exs.length + '</span>')
-    : '<span class="figure">' + exs.length + '</span>' + esc(t('site.exercises'));
-  return '<li><a class="item' + (cursor ? ' cursor' : '') + '" href="#/c/' + esc(ch.id) + '"' + (cursor ? ' aria-current="step"' : '') + '>' +
-    '<span class="num" aria-hidden="true">' + pad2(idx + 1) + '</span>' +
-    '<span class="t"><h3>' + esc(ch.title) + '</h3><p>' + esc(ch.summary || '') + '</p></span>' +
-    '<span class="meta">' + meta + '</span></a></li>';
-}
-function chapterMenu(list) {
-  const nx = nextExercise();
-  return '<ol class="menu">' + list.map((c, i) => chapterRow(c, i, nx && nx.chapter === c.id)).join('') + '</ol>';
 }
 
 /** Nombre de défis du cours réussis au moins une fois. */
@@ -1252,15 +1237,26 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-function pathMap(list) {
+/**
+ * La carte du parcours. Avec `around` (l'accueil), seulement trois zones : celle en cours, la précédente
+ * et la suivante (1-2-3 au début, les trois dernières à la fin), toutes repliées.
+ */
+function pathMap(list, around) {
   const nx = nextExercise();
   let offset = 0;
   // Seule la zone du prochain niveau est ouverte : les autres tiennent sur une ligne.
   const pq = pendingQuiz();
   const here = pq || (nx ? list.find((ch) => (ch.exercises || []).some((e) => e.id === nx.id)) : null);
-  const openId = here ? here.id : '';
+  const openId = here && !around ? here.id : '';
+  let from = 0;
+  let to = list.length;
+  if (around) {
+    const cur = here ? list.indexOf(here) : nx ? 0 : list.length - 1;
+    from = Math.max(0, Math.min(Math.max(cur, 0) - 1, list.length - 3));
+    to = Math.min(list.length, from + 3);
+  }
   return '<div class="map">' + list.map((ch, i) => {
-    const html = zoneHtml(ch, i, nx, offset, ch.id === openId, pq);
+    const html = i >= from && i < to ? zoneHtml(ch, i, nx, offset, ch.id === openId, pq) : '';
     offset += zoneLevels(ch).length;
     return html;
   }).join('') + '</div>';
@@ -1432,7 +1428,8 @@ function pageHome() {
 
     '<section class="section" aria-labelledby="ch-h"><div class="container">' +
     '<div class="head"><h2 id="ch-h">' + esc(t('site.chapters')) + '</h2><p class="lead">' + esc(t('site.path_lead')) + '</p></div>' +
-    chapterMenu(lessons()) + '</div></section>' +
+    pathMap(lessons(), true) +
+    '<p class="menu-all"><a class="btn" href="#/parcours">' + esc(t('site.chapters_all', { n: lessons().length })) + '</a></p></div></section>' +
 
     (defis ? '<section class="ember section tight"><div class="container ember-in">' +
       '<p class="display">' + esc(t('site.defis_band', { n: defis })) + '</p>' +
@@ -1440,7 +1437,7 @@ function pageHome() {
 
     (projects().length ? '<section class="section" aria-labelledby="pj-h"><div class="container side-rows">' +
       '<div class="head"><h2 id="pj-h">' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
-      chapterMenu(projects()) + '</div></section>' : '') +
+      pathMap(projects(), true) + '</div></section>' : '') +
 
     '<section class="section band" aria-labelledby="lo-h"><div class="container home-local">' +
     '<div class="head"><h2 id="lo-h">' + esc(t('site.home_local_title')) + '</h2><p class="lead">' + esc(t('site.home_local_line')) + '</p>' +
@@ -2616,6 +2613,18 @@ async function pageDefi(id) {
 }
 
 // ------------------------------------------------------------------ dictionnaire des erreurs
+
+/** Confidentialité et mentions légales : un texte par langue, dans course/<langue>/legal.md. */
+async function pageLegal() {
+  app.innerHTML = '<div class="container page"><article class="lesson legal-page" id="legal">' + loadingHtml() + '</article></div>';
+  let md = '';
+  try {
+    const r = await fetch('course/' + S.lang + '/legal.md', FRESH);
+    md = r.ok ? await r.text() : '';
+  } catch (_) { /* rien */ }
+  const box = $('#legal');
+  if (box) box.innerHTML = markdown(md || '# ' + t('site.foot_privacy'));
+}
 
 function pageErrors() {
   const entries = Object.entries(S.errors);
