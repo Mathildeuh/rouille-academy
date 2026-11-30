@@ -6,6 +6,8 @@
 const S = { mode: 'static', lang: 'fr', course: null, ui: {}, errors: {}, lints: [], stats: null, root: '' };
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = $('#app');
+// Les fichiers du cours sont revalidés à chaque chargement : jamais de vieux textes après une mise à jour.
+const FRESH = { cache: 'no-cache' };
 const REPO = 'https://github.com/Mathildeuh/rouille-academy';
 const CRAB = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7c-4.4 0-7.5 2.6-7.5 5.6 0 1.2.5 2.3 1.4 3.2L4 18.3l1.2.9 1.9-2.4c1.3.7 3 1.2 4.9 1.2s3.6-.5 4.9-1.2l1.9 2.4 1.2-.9-1.9-2.5c.9-.9 1.4-2 1.4-3.2C19.5 9.6 16.4 7 12 7zm-2.5 4a1 1 0 110 2 1 1 0 010-2zm5 0a1 1 0 110 2 1 1 0 010-2zM3.5 4.5C2 5.6 1.6 7.8 2.7 9.3L4.3 8C3.8 7.4 3.9 6.4 4.5 5.9l1 1.3L6.6 6 4.7 3.6zm17 0L19.3 3.6 17.4 6l1.1 1.2 1-1.3c.6.5.7 1.5.2 2.1l1.6 1.3c1.1-1.5.7-3.7-.8-4.8zM2 13h2.3v1.4H2zm17.7 0H22v1.4h-2.3z"/></svg>';
 const PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
@@ -27,7 +29,7 @@ function h(html) {
   return d.firstElementChild;
 }
 async function getJSON(url, opts) {
-  const r = await fetch(url, opts);
+  const r = await fetch(url, Object.assign(opts && opts.method && opts.method !== 'GET' ? {} : FRESH, opts));
   if (!r.ok) {
     let msg = r.status + '';
     try { msg = (await r.json()).error || msg; } catch (_) { /* rien */ }
@@ -745,7 +747,7 @@ async function pageChapter(id) {
   renderSide(ch);
   let md = '';
   try {
-    const r = await fetch('course/' + S.lang + '/' + ch.lesson);
+    const r = await fetch('course/' + S.lang + '/' + ch.lesson, FRESH);
     md = r.ok ? await r.text() : '';
   } catch (_) { /* rien */ }
   const lesson = $('#lesson');
@@ -809,7 +811,7 @@ function exerciseCard(e, current) {
         code = r.code;
         abs = r.abs_file;
       } else {
-        code = await (await fetch(e.file)).text();
+        code = await (await fetch(e.file, FRESH)).text();
       }
       $('pre code', body).innerHTML = highlight(code);
       if (abs) actions.append(h('<a class="btn small" href="vscode://file/' + encodeURI(abs) + '">' + esc(t('site.open_vscode')) + '</a>'));
@@ -872,7 +874,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
   const mount = async () => {
     if (ed) return;
     try {
-      original = await (await fetch(e.file)).text();
+      original = await (await fetch(e.file, FRESH)).text();
     } catch (err) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
       return;
@@ -1161,7 +1163,7 @@ async function pageDefi(id) {
         code = r.code;
         start = r.start * 1000;
       } else {
-        code = await (await fetch('course/' + S.lang + '/' + d.file)).text();
+        code = await (await fetch('course/' + S.lang + '/' + d.file, FRESH)).text();
         start = Date.now();
       }
     } catch (e) {
