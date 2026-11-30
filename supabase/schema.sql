@@ -30,6 +30,26 @@ create policy "supprimer sa progression" on public.progress
 alter table public.progress drop constraint if exists progress_taille;
 alter table public.progress add constraint progress_taille check (pg_column_size(data) < 262144);
 
+-- La progression est toujours un objet JSON (jamais un tableau, un texte ou null).
+alter table public.progress drop constraint if exists progress_objet;
+alter table public.progress add constraint progress_objet check (jsonb_typeof(data) = 'object');
+
+-- La date de mise à jour vient du serveur, pas du navigateur : elle sert à repérer les comptes inactifs.
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists progress_updated_at on public.progress;
+create trigger progress_updated_at before insert or update on public.progress
+  for each row execute function public.touch_updated_at();
+
 -- Pseudos : un par compte, choisi à la première connexion, modifiable ensuite.
 -- Unique sans tenir compte des majuscules. Personne ne peut lire le pseudo des autres.
 create table if not exists public.profiles (
@@ -44,6 +64,13 @@ alter table public.profiles add constraint pseudo_format check (pseudo ~ '^[A-Za
 create unique index if not exists profiles_pseudo_unique on public.profiles (lower(pseudo));
 
 alter table public.profiles enable row level security;
+
+drop trigger if exists profiles_updated_at on public.profiles;
+create trigger profiles_updated_at before insert or update on public.profiles
+  for each row execute function public.touch_updated_at();
+
+-- Les visiteurs non connectés n'ont rien à faire dans ces tables (en plus des règles RLS).
+revoke all on public.progress, public.profiles from anon;
 
 drop policy if exists "lire son profil" on public.profiles;
 create policy "lire son profil" on public.profiles

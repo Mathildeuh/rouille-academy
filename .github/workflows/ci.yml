@@ -19,10 +19,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+        with:
+          persist-credentials: false
+      # Actions tierces épinglées sur un commit précis (une étiquette peut être déplacée).
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
             .
@@ -44,6 +47,9 @@ jobs:
         run: |
           node --check site/app.js
           node --check vscode-extension/extension.js
+      - name: Sécurité du site (échappement, import, CSP, secrets)
+        if: matrix.os == 'ubuntu-latest'
+        run: node site/test/security.js
       - name: Extension VS Code (faux vscode + vraie CLI)
         if: matrix.os == 'ubuntu-latest'
         run: node vscode-extension/test/harness.js
@@ -69,6 +75,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Assembler le site statique
         run: |
           mkdir _site
@@ -89,7 +97,7 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: |
-          node -e 'const c={supabaseUrl:process.env.SUPABASE_URL,supabaseAnonKey:process.env.SUPABASE_ANON_KEY};require("fs").writeFileSync("_site/config.js","window.ROUILLE_CONFIG = "+JSON.stringify(c)+";\n")'
+          node -e 'const fs=require("fs");const site=(fs.readFileSync("site/config.js","utf8").match(/siteUrl:\s*\x27([^\x27]+)\x27/)||[])[1];const c={supabaseUrl:process.env.SUPABASE_URL,supabaseAnonKey:process.env.SUPABASE_ANON_KEY,siteUrl:site};fs.writeFileSync("_site/config.js","window.ROUILLE_CONFIG = "+JSON.stringify(c)+";\n")'
       - uses: actions/configure-pages@v6
         continue-on-error: true
       - uses: actions/upload-pages-artifact@v5

@@ -7,7 +7,7 @@ use crate::json::Json;
 use crate::progress::{self, Progress};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -74,17 +74,33 @@ impl Req {
     }
 }
 
-fn read_req(stream: &TcpStream) -> Option<Req> {
+/// Taille maximale d'une ligne (requête ou en-tête).
+const MAX_LINE: u64 = 8 * 1024;
+/// Taille maximale d'un corps de requête (le code d'un exercice).
+const MAX_BODY: usize = 2_000_000;
+/// Nombre maximal d'en-têtes.
+const MAX_HEADERS: usize = 100;
+
+/// Lit une ligne d'au plus `MAX_LINE` octets ; `None` si elle est trop longue ou illisible.
+fn read_line_capped(r: &mut impl BufRead) -> Option<String> {
+    let mut buf = vec![];
+    r.take(MAX_LINE + 1).read_until(b'\n', &mut buf).ok()?;
+    if buf.len() as u64 > MAX_LINE {
+        return None;
+    }
+    String::from_utf8(buf).ok()
+}
+
+fn read_req(stream: impl Read) -> Option<Req> {
     let mut r = BufReader::new(stream);
-    let mut line = String::new();
-    r.read_line(&mut line).ok()?;
+    let line = read_line_capped(&mut r)?;
     let mut parts = line.split_whitespace();
     let method = parts.next()?.to_string();
     let path = parts.next()?.to_string();
     let mut headers = vec![];
     loop {
-        let mut h = String::new();
-        if r.read_line(&mut h).ok()? == 0 {
+        let h = read_line_capped(&mut r)?;
+        if h.is_empty() {
             break;
         }
         let h = h.trim_end();
@@ -94,16 +110,15 @@ fn read_req(stream: &TcpStream) -> Option<Req> {
         if let Some((k, v)) = h.split_once(':') {
             headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
         }
-        if headers.len() > 100 {
+        if headers.len() > MAX_HEADERS {
             return None;
         }
     }
-    let len: usize = headers
-        .iter()
-        .find(|(k, _)| k == "content-length")
-        .and_then(|(_, v)| v.parse().ok())
-        .unwrap_or(0);
-    if len > 2_000_000 {
+    let len: usize = match headers.iter().find(|(k, _)| k == "content-length") {
+        Some((_, v)) => v.parse().ok()?,
+        None => 0,
+    };
+    if len > MAX_BODY {
         return None;
     }
     let mut body = vec![0; len];
@@ -112,15 +127,28 @@ fn read_req(stream: &TcpStream) -> Option<Req> {
         method,
         path,
         headers,
-        body: String::from_utf8_lossy(&body).into_owned(),
+        body: String::from_utf8(body).ok()?,
     })
 }
 
+/// Politique de sécurité du contenu : le site ne charge que ses propres fichiers.
+/// Le site local n'appelle que sa propre API : le code est vérifié par cargo sur la machine.
+/// Le hash autorise le seul script en ligne d'index.html (il ajoute la classe `js`).
+pub const CSP: &str = "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; \
+style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; \
+img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+fn head(status: &str, ctype: &str, len: usize) -> String {
+    format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {len}\r\nCache-Control: no-store\r\n\
+X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n\
+Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n\
+Content-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n"
+    )
+}
+
 fn respond(mut s: &TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
-    let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
+    let head = head(status, ctype, body.len());
     s.write_all(head.as_bytes())?;
     s.write_all(body)?;
     s.flush()
@@ -160,16 +188,24 @@ fn content_type(p: &Path) -> &'static str {
     }
 }
 
+/// Le chemin relatif d'un fichier statique, ou `None` s'il pourrait sortir du dossier
+/// (`..`, chemin absolu, lecteur Windows, octet nul, barre oblique inverse).
+fn safe_rel(rel: &str) -> Option<PathBuf> {
+    let rel = percent_decode(rel);
+    if rel.contains(['\0', '\\', ':']) {
+        return None;
+    }
+    let p = PathBuf::from(rel.trim_start_matches('/'));
+    p.components()
+        .all(|c| matches!(c, Component::Normal(_)))
+        .then_some(p)
+}
+
 /// Sert un fichier statique en empêchant toute sortie du dossier autorisé.
 fn serve_file(s: &TcpStream, base: &Path, rel: &str) -> std::io::Result<()> {
-    let rel = percent_decode(rel);
-    let rel_path = Path::new(rel.trim_start_matches('/'));
-    if rel_path
-        .components()
-        .any(|c| !matches!(c, Component::Normal(_)))
-    {
+    let Some(rel_path) = safe_rel(rel) else {
         return err_resp(s, "403 Forbidden", "chemin interdit");
-    }
+    };
     let mut p = base.join(rel_path);
     if p.is_dir() {
         p = p.join("index.html");
@@ -211,6 +247,18 @@ fn origin_ok(req: &Req, port: u16) -> bool {
     host_ok && origin_ok
 }
 
+/// Une requête POST doit porter du JSON : un simple formulaire HTML ne le peut pas.
+fn content_ok(req: &Req) -> bool {
+    req.method != "POST"
+        || req.header("content-type").is_some_and(|t| {
+            t.split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case("application/json")
+        })
+}
+
 fn handle(stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(15)))?;
     let Some(req) = read_req(&stream) else {
@@ -218,6 +266,9 @@ fn handle(stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
     };
     if !origin_ok(&req, ctx.port) {
         return err_resp(&stream, "403 Forbidden", "origine refusée");
+    }
+    if !content_ok(&req) {
+        return err_resp(&stream, "415 Unsupported Media Type", "JSON attendu");
     }
     // Le cours est rechargé à chaque requête : on peut éditer le contenu sans relancer.
     let c = match Course::load() {
@@ -269,10 +320,14 @@ fn handle(stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
             Some(ex) => json_resp(&stream, &engine::solution(&c, ex)),
             None => err_resp(&stream, "404 Not Found", "exercice inconnu"),
         },
-        ("POST", ["api", "quiz", ch]) => {
-            let j = engine::quiz(&c, ch, body["score"].u64_or(0), body["total"].u64_or(0));
-            json_resp(&stream, &j)
-        }
+        ("POST", ["api", "quiz", ch]) => match c.chapter(ch).filter(|x| x.quiz_len > 0) {
+            Some(x) => {
+                let total = x.quiz_len as u64;
+                let j = engine::quiz(&c, ch, body["score"].u64_or(0).min(total), total);
+                json_resp(&stream, &j)
+            }
+            None => err_resp(&stream, "404 Not Found", "quiz inconnu"),
+        },
         ("POST", ["api", "run"]) => {
             let _g = ctx.cargo.lock();
             let j = engine::playground(
@@ -311,5 +366,158 @@ fn handle(stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
         }
         ("GET", _) => serve_file(&stream, &c.root.join("site"), &path),
         _ => err_resp(&stream, "404 Not Found", "route inconnue"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(method: &str, headers: &[(&str, &str)]) -> Req {
+        Req {
+            method: method.into(),
+            path: "/".into(),
+            headers: headers
+                .iter()
+                .map(|(k, v)| (k.to_ascii_lowercase(), v.to_string()))
+                .collect(),
+            body: String::new(),
+        }
+    }
+
+    #[test]
+    fn origine_hote_attendu_seulement() {
+        let port = 8080;
+        assert!(origin_ok(&req("GET", &[("Host", "localhost:8080")]), port));
+        assert!(origin_ok(&req("GET", &[("Host", "127.0.0.1:8080")]), port));
+        assert!(origin_ok(
+            &req(
+                "POST",
+                &[
+                    ("Host", "localhost:8080"),
+                    ("Origin", "http://localhost:8080")
+                ]
+            ),
+            port
+        ));
+        // DNS rebinding : un autre nom d'hôte qui pointe vers 127.0.0.1.
+        assert!(!origin_ok(
+            &req("GET", &[("Host", "evil.example:8080")]),
+            port
+        ));
+        assert!(!origin_ok(&req("GET", &[("Host", "localhost:9999")]), port));
+        assert!(!origin_ok(&req("GET", &[]), port));
+        // Requête d'un autre site (CSRF), d'un cadre isolé ou d'un fichier local.
+        for o in [
+            "https://evil.example",
+            "http://localhost:8080.evil.example",
+            "null",
+            "http://localhost:9999",
+        ] {
+            assert!(
+                !origin_ok(
+                    &req("POST", &[("Host", "localhost:8080"), ("Origin", o)]),
+                    port
+                ),
+                "{o}"
+            );
+        }
+    }
+
+    #[test]
+    fn post_exige_du_json() {
+        assert!(content_ok(&req("GET", &[])));
+        assert!(content_ok(&req(
+            "POST",
+            &[("Content-Type", "application/json")]
+        )));
+        assert!(content_ok(&req(
+            "POST",
+            &[("Content-Type", "Application/JSON; charset=utf-8")]
+        )));
+        for t in [
+            "text/plain",
+            "application/x-www-form-urlencoded",
+            "multipart/form-data",
+            "application/jsonp",
+        ] {
+            assert!(!content_ok(&req("POST", &[("Content-Type", t)])), "{t}");
+        }
+        assert!(!content_ok(&req("POST", &[])));
+    }
+
+    #[test]
+    fn chemins_statiques_confines() {
+        assert_eq!(safe_rel("/app.js"), Some(PathBuf::from("app.js")));
+        assert_eq!(
+            safe_rel("/fr/ui.json"),
+            Some(PathBuf::from("fr").join("ui.json"))
+        );
+        assert_eq!(safe_rel("/"), Some(PathBuf::new()));
+        for bad in [
+            "/../Cargo.toml",
+            "/fr/../../secret",
+            "/%2e%2e/Cargo.toml",
+            "/%2E%2E%2fCargo.toml",
+            "/..%5c..%5cwindows",
+            "/..\\..\\windows",
+            "/C:/Windows/win.ini",
+            "/c:%5cwindows",
+            "/app.js%00.png",
+            "/./app.js",
+        ] {
+            assert_eq!(safe_rel(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn decodage_pourcent() {
+        assert_eq!(percent_decode("a%20b"), "a b");
+        assert_eq!(percent_decode("%2e%2E"), "..");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz"), "%zz");
+        assert_eq!(percent_decode("%e9t%C3%A9"), "\u{fffd}t\u{e9}");
+    }
+
+    #[test]
+    fn requetes_bornees() {
+        let ok = "POST /api/run HTTP/1.1\r\nHost: localhost:1\r\nContent-Length: 4\r\n\r\n{\"a\"";
+        let r = read_req(ok.as_bytes()).expect("requête valide");
+        assert_eq!(
+            (r.method.as_str(), r.path.as_str(), r.body.as_str()),
+            ("POST", "/api/run", "{\"a\"")
+        );
+
+        let long_line = format!("GET /{} HTTP/1.1\r\n\r\n", "a".repeat(10_000));
+        assert!(read_req(long_line.as_bytes()).is_none());
+        let long_header = format!("GET / HTTP/1.1\r\nX: {}\r\n\r\n", "a".repeat(10_000));
+        assert!(read_req(long_header.as_bytes()).is_none());
+        let many = format!("GET / HTTP/1.1\r\n{}\r\n", "X: y\r\n".repeat(200));
+        assert!(read_req(many.as_bytes()).is_none());
+        let big = "POST / HTTP/1.1\r\nContent-Length: 999999999\r\n\r\n";
+        assert!(read_req(big.as_bytes()).is_none());
+        let bad_len = "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n";
+        assert!(read_req(bad_len.as_bytes()).is_none());
+        let short = "POST / HTTP/1.1\r\nContent-Length: 50\r\n\r\nabc";
+        assert!(read_req(short.as_bytes()).is_none());
+    }
+
+    #[test]
+    fn entetes_de_securite() {
+        let h = head("200 OK", "text/html", 3);
+        for want in [
+            "X-Frame-Options: DENY",
+            "X-Content-Type-Options: nosniff",
+            "Referrer-Policy: no-referrer",
+            "frame-ancestors 'none'",
+            "object-src 'none'",
+            "Cache-Control: no-store",
+        ] {
+            assert!(h.contains(want), "{want}");
+        }
+        assert!(!CSP.contains("unsafe-eval"));
+        // Une seule ligne d'en-tête, sans retour à la ligne caché dans la politique.
+        assert!(!CSP.contains(['\r', '\n']));
+        assert!(!CSP.contains("script-src 'self' 'unsafe-inline'"));
     }
 }

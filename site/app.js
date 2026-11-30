@@ -119,8 +119,45 @@ function localProgress() {
   return { done: local.get('done', {}), quiz: local.get('quiz', {}), defis: local.get('defis', {}), days: local.get('days', []) };
 }
 
+/**
+ * Une progression venue d'ailleurs (fichier importé, compte) : seulement des niveaux qui existent
+ * et des valeurs possibles. XP d'un exercice ≤ difficulté × 10, score de quiz ≤ nombre de questions,
+ * temps de défi entre 1 s et une semaine, jours au format AAAA-MM-JJ et pas dans le futur.
+ */
+function cleanProgress(p) {
+  const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+  p = obj(p);
+  const keep = (o, known, ok) => {
+    const out = {};
+    for (const [k, v] of Object.entries(obj(o))) {
+      if (known.has(k) && typeof v === 'number' && Number.isFinite(v) && ok(v, known.get(k))) out[k] = v;
+    }
+    return out;
+  };
+  const ex = new Map(allExercises().map((e) => [e.id, e]));
+  const ch = new Map(S.course.chapters.map((c) => [c.id, c]));
+  const df = new Map((S.course.defis || []).map((d) => [d.id, d]));
+  const tomorrow = dayKey(new Date(Date.now() + 864e5));
+  const days = Array.isArray(p.days) ? p.days : [];
+  return {
+    done: keep(p.done, ex, (v, e) => v >= 0 && v <= (e.difficulty || 1) * 10),
+    quiz: keep(p.quiz, ch, (v, c) => Number.isInteger(v) && v >= 0 && v <= (c.quiz || []).length),
+    defis: keep(p.defis, df, (v) => v >= 1 && v <= 7 * 86400),
+    days: [...new Set(days.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= tomorrow))].sort().slice(-5000),
+  };
+}
+
+/** Les clés d'un fichier importé qu'on peut reprendre en plus de la progression, avec leur forme attendue. */
+const IMPORT_EXTRA = [
+  [/^draft\.[\w./-]{1,200}$/, (v) => typeof v === 'string' && v.length <= 200000],
+  [/^(hint|solution)\.[\w-]{1,80}$/, (v) => v === true],
+  [/^end_seen$/, (v) => typeof v === 'boolean'],
+];
+
 /** Fusionne deux progressions sans rien perdre : meilleure XP et meilleur quiz, meilleur temps aux défis, tous les jours joués. */
 function mergeProgress(a, b) {
+  a = cleanProgress(a);
+  b = cleanProgress(b);
   const pick = (x, y, better) => {
     const out = Object.assign({}, x);
     for (const [k, v] of Object.entries(y || {})) if (typeof v === 'number') out[k] = out[k] === undefined ? v : better(out[k], v);
@@ -130,7 +167,7 @@ function mergeProgress(a, b) {
     done: pick(a.done, b.done, Math.max),
     quiz: pick(a.quiz, b.quiz, Math.max),
     defis: pick(a.defis, b.defis, Math.min),
-    days: [...new Set([...(a.days || []), ...(b.days || [])])].sort(),
+    days: [...new Set([...a.days, ...b.days])].sort(),
   };
 }
 
@@ -164,7 +201,7 @@ function guestCount(mine, remote) {
 
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
-  const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: localProgress(), updated_at: new Date().toISOString() });
+  const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: cleanProgress(localProgress()), updated_at: new Date().toISOString() });
   if (!error) return;
   // Compte supprimé entre-temps (23503 : la ligne pointe vers un compte qui n'existe plus) → déconnexion.
   const alive = await accountAlive();
@@ -455,7 +492,7 @@ async function importProgress(file) {
   });
   for (const k of SYNC_KEYS) local.set(k, merged[k]);
   for (const [k, v] of Object.entries(save.data)) {
-    if (!SYNC_KEYS.includes(k) && k !== 'guest' && /^[\w.-]+$/.test(k) && local.get(k, undefined) === undefined) local.set(k, v);
+    if (IMPORT_EXTRA.some(([re, ok]) => re.test(k) && ok(v)) && local.get(k, undefined) === undefined) local.set(k, v);
   }
   S.stats = staticStats();
   toast(esc(t('site.guest_imported')));
