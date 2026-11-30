@@ -1,6 +1,6 @@
 /* Hallmark · shape: Workbench (draw: Stat-Led, swapped: no proof figure, the product is the material) · genre: playful · theme: Arcade (deal 2/3, seed plateforme-gratuite-pour-apprendre-2b21·a34f71b9·2026-11-30·r0) · redesign: full · draw: 055853 · job: try
  * hero: Stage (head on 1 to 7, the replay on 8 to 12) · nav: slab (draw: search-led bar, swapped: the site has no search to lead with) · footer: mast · imagery: the product (the live exercise editor) · signature: the replay, three tabs on the real variables1 exercise (it blocks, Ferris explains, you fix it for +10 XP), beside the head; the next exercise live right under it · arcade: ember/grille
- * axes: dark/pixel/chromatic-ember (calmed: accents desaturated, no large neon fills) · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
+ * axes: dark/pixel/chromatic-ember (calmed: accents desaturated, teal primary with gold, no large neon fills) · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: P, a learning site argues little by itself; the hero plays the whole loop instead of describing it */
 /* Hallmark · waive 37 · Rust code needs a monospace beside Bungee, Chivo and Silkscreen · every exercise, lesson and défi on this site is Rust source */
 /* Hallmark · waive 39b · .ex-head is a disclosure row holding title, XP and tags; .btn.small has a 46px hit target via ::after · app UI controls inside the workbench, not marketing buttons */
@@ -22,7 +22,7 @@
   --syn-keyword: var(--color-accent);
   --syn-string: oklch(82% 0.12 140);
   --syn-number: var(--color-accent-2);
-  --syn-type: var(--color-crt-c);
+  --syn-type: oklch(80% 0.09 300);
   --syn-comment: var(--color-muted);
   --syn-life: oklch(80% 0.11 75);
   --nav-h: 64px;
