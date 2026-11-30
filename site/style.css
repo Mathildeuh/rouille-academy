@@ -294,8 +294,6 @@ html:has(.top-in.stack) { --nav-h: 104px; }
 .foot .mast b { font-weight: 400; color: var(--color-accent); }
 .foot-links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); margin-top: var(--space-xl); }
 .foot-links a { font-weight: 700; }
-.lang-pick { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xl); }
-.lang-pick .btn[aria-pressed="true"] { --btn-face: var(--color-accent-2); --btn-ink: var(--color-accent-ink); --btn-rim: color-mix(in oklab, var(--color-accent-2), var(--color-deep) 40%); }
 .foot .legal { margin-top: var(--space-xl); color: var(--color-muted); font-size: var(--text-sm); }
 
 /* ---------- app pages ---------- */

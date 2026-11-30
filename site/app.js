@@ -1197,13 +1197,10 @@ function renderFooter() {
   $('#foot').innerHTML = '<div class="container">' +
     '<p class="mast" aria-hidden="true">Rouille<b>Academy</b></p>' +
     '<nav class="foot-links" aria-label="' + esc(t('site.foot_nav')) + '">' +
-    navItems().map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
+    // le menu et la langue sont déjà dans l'en-tête : ici, seulement ce qui n'est nulle part ailleurs
     '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a>' +
     '<a href="#/confidentialite">' + esc(t('site.foot_privacy')) + '</a></nav>' +
-    '<div class="lang-pick" role="group" aria-label="' + esc(t('site.lang_label')) + '">' +
-    LANGS.map(([code, name]) => '<button type="button" class="btn small" lang="' + code + '" data-lang="' + code + '" aria-pressed="' + (code === S.lang) + '">' + esc(name) + '</button>').join('') + '</div>' +
     '<p class="legal">' + esc(t('site.foot_legal')) + '</p></div>';
-  $('#foot').querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
 }
 
 /**
