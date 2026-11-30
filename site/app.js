@@ -661,9 +661,10 @@ async function refreshStats() {
   renderHeader();
 }
 
-function rewards(r) {
-  if (r.xp_gained) toast('<b>+' + r.xp_gained + ' XP</b>');
-  if (r.level_up && r.stats) {
+function rewards(r, quiet) {
+  // quiet : l'écran de victoire affiche déjà l'XP et le passage de niveau.
+  if (r.xp_gained && !quiet) toast('<b>+' + r.xp_gained + ' XP</b>');
+  if (r.level_up && r.stats && !quiet) {
     toast(esc(t('level_up', { n: r.stats.level, title: r.stats.level_title })), 6000);
     confetti();
   }
@@ -681,6 +682,7 @@ const NAV = [
   ['#/erreurs', 'site.nav.errors'],
 ];
 
+let lastXp = null;
 function renderHeader() {
   const cur = location.hash || '#/';
   const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
@@ -693,7 +695,8 @@ function renderHeader() {
   const canLogin = accountEnabled() && Account.sb && !user;
   $('#me').innerHTML = (user ? '<span class="chip who">' + esc(accountName(user)) + '</span>' : '') +
     (guest ? '<span class="chip guest">' + esc(t('site.guest')) + '</span>' : '') +
-    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>' : '');
+    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : '') + '">' + s.xp + ' XP</span>' : '');
+  lastXp = s ? s.xp : null;
   $('#me').setAttribute('aria-label', t('site.profile'));
   if (s || S.mode === 'static') $('#me').setAttribute('href', '#/profil');
   else $('#me').removeAttribute('href');
@@ -715,7 +718,7 @@ function route() {
   window.scrollTo(0, 0);
   stopTimers();
   const [page, arg] = parts;
-  if (page === 'c' && arg) return pageChapter(arg);
+  if (page === 'c' && arg) return pageChapter(arg, parts[2]);
   if (page === 'parcours') return pagePath();
   if (page === 'defis') return pageDefis();
   if (page === 'defi' && arg) return pageDefi(arg);
@@ -811,6 +814,168 @@ function scoreHtml() {
     '<span class="muted">' + s.xp + (s.next_xp ? ' / ' + s.next_xp : '') + ' XP</span></div>' +
     '<div class="levelbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="transform:scaleX(' + pct / 100 + ')"></i></div>' +
     '<div class="score">' + fig(s.level, 'site.fig.level') + fig(s.xp, 'site.fig.xp') + fig(s.done + '/' + s.total, 'site.fig.done') + fig(s.streak, 'site.fig.streak') + '</div>';
+}
+
+// ------------------------------------------------------------------ jeu : carte du parcours, étoiles, victoire
+//
+// Chaque exercice est un niveau sur un chemin qui serpente. On gagne 3 étoiles sans indice, 2 avec.
+// Le quiz du chapitre est le dernier niveau de la zone (étoiles selon le score).
+
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function doneMap() {
+  if (S.mode === 'static') return local.get('done', {});
+  return (S.stats && S.stats.progress && S.stats.progress.done) || {};
+}
+
+/** Étoiles d'un exercice : 0 (pas fait), 2 (réussi avec un indice), 3 (réussi sans aide). */
+function starsFor(e) {
+  const v = doneMap()[e.id];
+  if (v === undefined || v === null || v === false) return 0;
+  const xp = typeof v === 'number' ? v : (v && v.xp) || 0;
+  return xp >= (e.difficulty || 1) * 10 ? 3 : 2;
+}
+
+/** Étoiles du quiz d'un chapitre, selon le meilleur score. */
+function quizStars(ch) {
+  const total = (ch.quiz || []).length;
+  if (!total) return 0;
+  const q = S.mode === 'static' ? local.get('quiz', {})[ch.id] : ((S.stats && S.stats.progress && S.stats.progress.quiz) || {})[ch.id];
+  const best = typeof q === 'number' ? q : (q && q.best) || 0;
+  if (!best) return 0;
+  return best >= total ? 3 : best / total >= 0.6 ? 2 : 1;
+}
+
+function starsHtml(n, cls) {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += '<i class="' + (i < n ? 'on' : '') + '" style="--i:' + i + '"></i>';
+  return '<span class="stars ' + (cls || '') + '" role="img" aria-label="' + esc(t('site.stars_label', { n })) + '">' + s + '</span>';
+}
+
+// Positions des niveaux sur le chemin (en % de la largeur), répétées de zone en zone.
+const TRAIL_X = [50, 74, 82, 64, 38, 20, 26, 48];
+const TRAIL_ROW = 132;
+
+function zoneLevels(ch) {
+  const out = (ch.exercises || []).map((e) => ({ kind: 'ex', e, id: e.id, title: e.title || e.id, stars: starsFor(Object.assign({ chapter: ch.id }, e)) }));
+  if ((ch.quiz || []).length) out.push({ kind: 'quiz', id: 'quiz', title: t('site.map_quiz'), stars: quizStars(ch) });
+  return out;
+}
+
+function trailPath(points, upto) {
+  let d = '';
+  for (let i = 0; i <= upto && i < points.length; i++) {
+    const [x, y] = points[i];
+    if (i === 0) d += 'M' + x + ' ' + y;
+    else {
+      const [px, py] = points[i - 1];
+      d += ' C' + px + ' ' + (py + TRAIL_ROW / 2) + ' ' + x + ' ' + (y - TRAIL_ROW / 2) + ' ' + x + ' ' + y;
+    }
+  }
+  return d;
+}
+
+function zoneHtml(ch, idx, nx, offset) {
+  const levels = zoneLevels(ch);
+  const got = levels.reduce((s, l) => s + l.stars, 0);
+  const max = levels.length * 3;
+  const complete = levels.length && levels.every((l) => l.stars > 0);
+  const project = ch.kind === 'project';
+  const points = levels.map((_, i) => [TRAIL_X[(i + offset) % TRAIL_X.length], i * TRAIL_ROW + TRAIL_ROW / 2]);
+  let lastDone = -1;
+  levels.forEach((l, i) => { if (l.stars > 0) lastDone = i; });
+  const height = levels.length * TRAIL_ROW;
+  const nodes = levels.map((l, i) => {
+    const current = nx && l.kind === 'ex' && nx.id === l.id;
+    const state = l.stars ? 'done' : current ? 'current' : 'todo';
+    const href = '#/c/' + ch.id + '/' + l.id;
+    const label = t('site.node_label', { title: l.title, state: (state === 'done' ? t('site.node_done') : state === 'current' ? t('site.node_current') : t('site.node_todo')) });
+    return '<li><a class="node ' + state + (l.kind === 'quiz' ? ' quiz' : '') + (project ? ' step' : '') + '" href="' + esc(href) + '" style="--x:' + points[i][0] + '%;--y:' + points[i][1] + 'px" aria-label="' + esc(label) + '"' + (current ? ' aria-current="step" id="here"' : '') + '>' +
+      (current ? '<span class="node-you' + (points[i][0] > 55 ? ' left' : '') + '" aria-hidden="true">' + CRAB + '<b>' + esc(t('site.map_here')) + '</b></span>' : '') +
+      '<span class="node-disc" aria-hidden="true">' + (l.kind === 'quiz' ? '<b>?</b>' : i + 1) + '</span>' +
+      ((l.kind === 'ex' && !project) || l.kind === 'quiz' ? starsHtml(l.stars, 'node-stars') : '') +
+      '<span class="node-label" aria-hidden="true">' + esc(l.title) + '</span></a></li>';
+  }).join('');
+  return '<section class="zone' + (complete ? ' complete' : '') + (project ? ' project' : '') + '" id="zone-' + esc(ch.id) + '" aria-labelledby="zh-' + esc(ch.id) + '">' +
+    '<header class="zone-head"><span class="zone-num" aria-hidden="true">' + pad2(idx + 1) + '</span>' +
+    '<div class="zone-t"><h2 id="zh-' + esc(ch.id) + '">' + esc(ch.title) + '</h2><p>' + esc(ch.summary || '') + '</p></div>' +
+    '<div class="zone-meta">' + (complete ? '<span class="zone-stamp">' + esc(t('site.zone_done')) + '</span>' : '') +
+    (project ? '' : '<span class="zone-stars">' + starsHtml(1, 'mini') + esc(t('site.zone_stars', { n: got, total: max })) + '</span>') +
+    '<a class="btn small" href="#/c/' + esc(ch.id) + '">' + esc(t('site.map_lesson')) + '</a></div></header>' +
+    (levels.length ? '<div class="trail" style="--h:' + height + 'px">' +
+      '<svg class="trail-line" viewBox="0 0 100 ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="todo" d="' + trailPath(points, levels.length - 1) + '"/>' +
+      (lastDone > 0 ? '<path class="done" d="' + trailPath(points, lastDone) + '"/>' : '') + '</svg>' +
+      '<ol class="trail-nodes">' + nodes + '</ol></div>' : '') +
+    '</section>';
+}
+
+function pathMap(list) {
+  const nx = nextExercise();
+  let offset = 0;
+  return '<div class="map">' + list.map((ch, i) => {
+    const html = zoneHtml(ch, i, nx, offset);
+    offset += zoneLevels(ch).length;
+    return html;
+  }).join('') + '</div>';
+}
+
+/** Amène la carte sur le niveau en cours. */
+function scrollToHere() {
+  const here = $('#here');
+  if (!here) return;
+  requestAnimationFrame(() => here.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }));
+}
+
+/** Compte de 0 à n (ou affiche n directement si les animations sont réduites). */
+function countUp(el, from, to, ms) {
+  if (reduceMotion() || to === from) { el.textContent = to; return; }
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function levelPct(s, xp) {
+  if (!s || !s.next_xp) return 100;
+  return Math.max(0, Math.min(100, Math.round(((xp - s.level_xp) / Math.max(1, s.next_xp - s.level_xp)) * 100)));
+}
+
+/** Écran de victoire après un exercice réussi pour la première fois. */
+function victory(e, r) {
+  if (!r || !r.xp_gained) return;
+  const s = r.stats || S.stats;
+  const stars = starsFor(e);
+  const all = allExercises().filter((x) => x.kind !== 'step');
+  const at = all.findIndex((x) => x.id === e.id);
+  const next = all.slice(at + 1).find((x) => !isDone(x.id)) || all.find((x) => !isDone(x.id));
+  const before = Math.max(0, (s ? s.xp : 0) - r.xp_gained);
+  let dlg = $('#victory');
+  if (dlg) dlg.remove();
+  dlg = h('<dialog class="login victory' + (r.level_up ? ' levelup' : '') + '" id="victory" aria-labelledby="v-h"><form method="dialog">' +
+    '<p class="v-kicker" aria-hidden="true">' + CRAB + '</p>' +
+    '<h2 id="v-h">' + esc(r.level_up && s ? t('site.v_levelup', { n: s.level }) : t('site.v_title')) + '</h2>' +
+    (r.level_up && s ? '<p class="v-rank">' + esc(s.level_title) + '</p>' : '<p class="v-rank">' + esc(e.title || e.id) + '</p>') +
+    starsHtml(stars, 'v-stars') +
+    '<p class="v-xp">+<b>0</b> XP</p>' +
+    (s ? '<div class="v-bar"><div class="levelbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + levelPct(s, s.xp) + '"><i style="transform:scaleX(' + (r.level_up ? 0 : levelPct(s, before)) / 100 + ')"></i></div>' +
+      '<small class="muted">' + esc(s.next_xp ? t('site.v_to_next', { n: s.next_xp - s.xp, level: s.level + 1 }) : t('site.v_max')) + '</small></div>' : '') +
+    (stars < 3 ? '<p class="note">' + esc(t('site.v_hint_star')) + '</p>' : '') +
+    '<div class="login-actions">' +
+    (next ? '<a class="btn primary" href="#/c/' + esc(next.chapter) + '/' + esc(next.id) + '" data-v-go>' + esc(t('site.v_next')) + '</a>' : '') +
+    '<a class="btn" href="#/parcours" data-v-go>' + esc(t('site.v_map')) + '</a>' +
+    '<button class="btn small" value="">' + esc(t('site.v_stay')) + '</button></div></form></dialog>');
+  document.body.appendChild(dlg);
+  dlg.querySelectorAll('[data-v-go]').forEach((a) => a.addEventListener('click', () => dlg.close()));
+  dlg.addEventListener('close', () => setTimeout(() => dlg.remove(), 50));
+  dlg.showModal();
+  countUp($('.v-xp b', dlg), 0, r.xp_gained, 900);
+  const bar = $('.v-bar i', dlg);
+  if (bar && s) setTimeout(() => { bar.style.transform = 'scaleX(' + levelPct(s, s.xp) / 100 + ')'; }, reduceMotion() ? 0 : 450);
+  if (r.level_up) confetti();
 }
 
 // ------------------------------------------------------------------ accueil
@@ -959,9 +1124,10 @@ function pageHead(title, lead) {
 }
 
 function pagePath() {
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.path'), esc(t('site.path_lead'))) + chapterMenu(lessons()) +
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.path'), esc(t('site.path_lead'))) + pathMap(lessons()) +
     '<div class="head" style="margin-top:var(--section-gap-s)"><h2>' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
-    chapterMenu(projects()) + '</div>';
+    pathMap(projects()) + '</div>';
+  scrollToHere();
 }
 
 function pageProfile() {
@@ -978,12 +1144,12 @@ function pageProfile() {
 
 // ------------------------------------------------------------------ chapitre
 
-async function pageChapter(id) {
+async function pageChapter(id, focus) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
   app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml + '</article>' +
     '<section class="side" id="side" aria-labelledby="side-h"></section><div class="chapter-end" id="chapter-end"></div></div>';
-  renderSide(ch);
+  renderSide(ch, focus);
   let md = '';
   try {
     const r = await fetch('course/' + S.lang + '/' + ch.lesson, FRESH);
@@ -1013,11 +1179,14 @@ async function pageChapter(id) {
   end.appendChild(h('<nav class="pager" aria-label="Chapitres">' +
     (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
     (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
+  // Arrivée depuis la carte : on va droit au niveau choisi.
+  const target = focus === 'quiz' ? $('.quiz', end) : focus ? $('.ex.current', $('#side')) : null;
+  if (target) target.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
 }
 
-function renderSide(ch) {
+function renderSide(ch, focus) {
   const side = $('#side');
-  const firstOpen = (ch.exercises || []).find((e) => !isDone(e.id));
+  const firstOpen = (ch.exercises || []).find((e) => e.id === focus) || (ch.exercises || []).find((e) => !isDone(e.id));
   const n = (ch.exercises || []).length;
   side.innerHTML = n ? '<div class="side-head"><span class="tag ' + (ch.kind === 'project' ? 'project' : '') + '">' + esc(ch.kind === 'project' ? t('site.project') : t('site.chapter')) + '</span>' +
     '<h2 id="side-h">' + esc(t('site.exercises_title', { n })) + '</h2>' + vscodeBar() + '</div>' : '';
@@ -1033,14 +1202,14 @@ function exerciseCard(e, current) {
   const done = isDone(e.id);
   const el = h('<div class="ex ' + (current ? 'current open' : '') + '">' +
     '<button class="ex-head" type="button" aria-expanded="' + !!current + '"><b>' + esc(e.title || e.id) + '</b><span class="xp">+' + (e.difficulty || 1) * 10 + ' XP</span>' +
-    '<span class="st">' + (done ? doneTag() : '') + '<span class="tag">' + esc(t('site.difficulty', { n: e.difficulty || 1 })) + '</span></span></button>' +
+    '<span class="st">' + (done ? starsHtml(starsFor(e)) + doneTag() : '') + '<span class="tag">' + esc(t('site.difficulty', { n: e.difficulty || 1 })) + '</span></span></button>' +
     '<div class="ex-body"><div class="file">' + esc(e.file) + (e.tests ? ', tests : ' + esc(e.tests.join(', ')) : '') + '</div>' +
     '<div class="row"></div><pre class="code"><code>…</code></pre><div class="res" aria-live="polite"></div></div></div>');
   const body = $('.ex-body', el);
   const actions = $('.row', body);
   const res = $('.res', body);
   const head = $('.ex-head', el);
-  const markDone = () => { const st = $('.st', el); if (!$('.ok', st)) st.insertAdjacentHTML('afterbegin', doneTag()); };
+  const markDone = () => { const st = $('.st', el); if (!$('.ok', st)) st.insertAdjacentHTML('afterbegin', starsHtml(starsFor(e)) + doneTag()); };
   let loaded = false;
   const load = async () => {
     if (loaded || (S.mode === 'static' && e.kind !== 'step')) return;
@@ -1078,8 +1247,9 @@ function exerciseCard(e, current) {
         res.innerHTML = resultHtml(r);
         if (r.status === 'success') {
           confetti();
-          rewards(r);
+          rewards(r, true);
           markDone();
+          victory(e, r);
         }
       } catch (err) {
         res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
@@ -1175,8 +1345,8 @@ function staticExercise(e, el, body, actions, res, markDone) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         const gained = staticDone(e, hintUsed);
-        if (gained) rewards(gained);
         markDone();
+        if (gained) { rewards(gained, true); victory(e, gained); }
       } else {
         res.innerHTML = '<div class="out">' + runOutputHtml(r) + '</div>';
       }
