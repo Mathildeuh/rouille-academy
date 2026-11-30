@@ -259,6 +259,11 @@ async function verifyOnServer(body) {
   }
 }
 
+/** Le serveur n'a pas compté la réussite : on le dit, pour ne pas laisser croire qu'elle compte au classement. */
+function serverRefusedHtml(reason) {
+  return '<div class="result warn server-no">' + esc(t(reason === 'tamper' ? 'site.server_tamper' : 'site.server_refused')) + '</div>';
+}
+
 /** Les réussites faites avant le classement vérifié : on renvoie au serveur le code gardé dans ce navigateur. */
 async function verifyPast(btn) {
   if (!Account.sb || !Account.user) return;
@@ -2006,7 +2011,8 @@ function staticExercise(e, el, body, actions, res, markDone) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         const gained = staticDone(e, hintUsed, !!local.get('solution.' + e.id, false));
-        verifyOnServer({ action: 'check', kind: 'ex', id: e.id, code: mine, hint: hintUsed, solution: !!local.get('solution.' + e.id, false) });
+        verifyOnServer({ action: 'check', kind: 'ex', id: e.id, code: mine, hint: hintUsed, solution: !!local.get('solution.' + e.id, false) })
+          .then((v) => { if (v && v.valid === false) res.insertAdjacentHTML('beforeend', serverRefusedHtml(v.reason)); });
         markDone();
         if (gained) { rewards(gained, true); victory(e, gained); }
       } else {
@@ -2701,7 +2707,13 @@ async function pageDefi(id) {
             const bestMs = local.get('defis_ms', {});
             const rec = best[id] === undefined || (bestMs[id] !== undefined ? ms < bestMs[id] : el < best[id]);
             if (rec) { best[id] = Math.min(el, best[id] ?? el); bestMs[id] = ms; local.set('defis', best); local.set('defis_ms', bestMs); }
-            verifyOnServer({ action: 'check', kind: 'defi', id, code: mine });
+            verifyOnServer({ action: 'check', kind: 'defi', id, code: mine }).then((v) => {
+              const card = $('.defi-end');
+              if (!v || !card) return;
+              const note = v.valid === false ? serverRefusedHtml(v.reason)
+                : typeof v.ms === 'number' ? '<p class="muted">' + esc(t('site.server_time', { time: fmtMs(v.ms) })) + '</p>' : '';
+              if (note) card.querySelector('.defi-end-actions').insertAdjacentHTML('beforebegin', note);
+            });
             const days = new Set(local.get('days', []));
             days.add(dayKey(new Date()));
             local.set('days', [...days]);

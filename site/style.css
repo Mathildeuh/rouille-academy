@@ -882,3 +882,4 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .rank-sync { display: grid; gap: var(--space-xs); margin: calc(-1 * var(--space-md)) 0 var(--space-xl); }
 .rank-sync p { margin: 0; }
 .rank-sync-msg { font-size: var(--text-sm); }
+.defi-end .server-no { width: 100%; text-align: left; }

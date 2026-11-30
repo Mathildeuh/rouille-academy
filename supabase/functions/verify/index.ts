@@ -151,6 +151,12 @@ async function handle(req: Request): Promise<Response> {
   const origin = req.headers.get('Origin');
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors(origin), 'Content-Type': 'application/json' } });
+  // Une ligne de journal par décision (jamais le code envoyé) : Edge Functions → verify → Logs.
+  let logId = '-';
+  const verdict = (what: string, reason: string, extra: Record<string, unknown> = {}) => {
+    console.log(JSON.stringify({ user: logId, what, ...extra, verdict: reason }));
+    return json(200, reason === 'ok' ? { ok: true, valid: true, ...extra } : { ok: true, valid: false, reason });
+  };
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
   if (req.method !== 'POST') return json(405, { error: 'POST' });
 
@@ -160,6 +166,7 @@ async function handle(req: Request): Promise<Response> {
   const { data: who } = await asUser.auth.getUser();
   const user = who && who.user;
   if (!user) return json(401, { error: 'non connecté' });
+  logId = user.id.slice(0, 8);
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
   let body: Record<string, unknown>;
@@ -188,6 +195,7 @@ async function handle(req: Request): Promise<Response> {
     if (!d) return json(404, { error: 'défi inconnu' });
     if (action === 'start') {
       await db.from('defi_starts').upsert({ user_id: user.id, defi: id, started_at: new Date().toISOString() });
+      console.log(JSON.stringify({ user: logId, what: 'defi:' + id, verdict: 'start' }));
       return json(200, { ok: true });
     }
     const code = body.code;
@@ -199,12 +207,13 @@ async function handle(req: Request): Promise<Response> {
     try {
       const tests = splitTests(await defiSource(d.file, lang))[1];
       const mine = splitTests(code)[0];
-      if (!tests || tamperReason(mine)) return json(200, { ok: true, valid: false });
+      if (!tests) return verdict('defi:' + id, 'no_tests');
+      if (tamperReason(mine)) return verdict('defi:' + id, 'tamper');
       program = mine + '\n' + tests;
     } catch (e) {
       return json(502, { error: String(e) });
     }
-    if (!testsPassed(await playground(program))) return json(200, { ok: true, valid: false });
+    if (!testsPassed(await playground(program))) return verdict('defi:' + id, 'tests', { ms });
     if (st) await db.from('defi_starts').delete().eq('user_id', user.id).eq('defi', id);
     const xp = defiXp(d, ms);
     const item = 'defi:' + id;
@@ -218,7 +227,7 @@ async function handle(req: Request): Promise<Response> {
         at: new Date().toISOString(),
       });
     }
-    return json(200, { ok: true, valid: true, xp, ms, record });
+    return verdict('defi:' + id, 'ok', { xp, ms, record, started: !!st });
   }
 
   // exercices et étapes de projet
@@ -231,14 +240,14 @@ async function handle(req: Request): Promise<Response> {
   try {
     program = await programFor(e, lang, code);
   } catch (err) {
-    if (String(err).includes('tamper')) return json(200, { ok: true, valid: false });
+    if (String(err).includes('tamper')) return verdict('ex:' + id, 'tamper');
     return json(502, { error: String(err) });
   }
-  if (!testsPassed(await playground(program))) return json(200, { ok: true, valid: false });
+  if (!testsPassed(await playground(program))) return verdict('ex:' + id, 'tests');
   const xp = exerciseXp(e.difficulty, body.hint === true, body.solution === true);
   // la première réussite compte, comme sur le site
   await db.from('validations').upsert({ user_id: user.id, item: 'ex:' + id, xp, ms: null }, { onConflict: 'user_id,item', ignoreDuplicates: true });
-  return json(200, { ok: true, valid: true, xp });
+  return verdict('ex:' + id, 'ok', { xp });
 }
 
 // @ts-ignore Deno n'existe pas pendant les tests (site/test/verify.js)
