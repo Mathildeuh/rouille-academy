@@ -1044,6 +1044,29 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
         if defis(&fr) != defis(&tr) {
             problems.push(format!("{lang}/course.json : défis différents"));
         }
+        if bugs(&fr) != bugs(&tr) {
+            problems.push(format!("{lang}/course.json : bugs du jour différents"));
+        }
+        for (id, file) in bugs(&tr) {
+            let a = std::fs::read_to_string(course.join("fr").join(&file)).unwrap_or_default();
+            match std::fs::read_to_string(dir.join(&file)) {
+                Ok(_) if dir.join("solutions").is_dir() => {
+                    if !dir
+                        .join("solutions")
+                        .join("bugs")
+                        .join(format!("{id}.rs"))
+                        .is_file()
+                    {
+                        problems.push(format!("{lang} : solution du bug du jour {id} manquante"));
+                    }
+                }
+                Ok(b) if engine::code_only(&a) == engine::code_only(&b) => {}
+                Ok(_) => problems.push(format!(
+                    "{lang} : le code du bug du jour {id} diffère du français"
+                )),
+                Err(_) => problems.push(format!("{lang} : bug du jour manquant {file}")),
+            }
+        }
         // Code traduit (noms et textes) : il faut ses solutions et les tests des projets, traduits
         // eux aussi (l'étape 2 les fait passer). Sinon, seuls les commentaires changent.
         let translated = dir.join("solutions").is_dir();
@@ -1095,6 +1118,20 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
     }
 }
 
+/// Les bugs du jour d'un course.json : (id, fichier relatif à course/<langue>).
+fn bugs(raw: &Json) -> Vec<(String, String)> {
+    raw["bugs"]
+        .arr()
+        .iter()
+        .map(|b| {
+            (
+                b["id"].str_or("").to_string(),
+                b["file"].str_or("").to_string(),
+            )
+        })
+        .collect()
+}
+
 /// Régénère les manifestes Cargo à partir de course.json.
 fn manifests(c: &Course) -> Vec<(std::path::PathBuf, String)> {
     let header = "# Généré par `cargo rouille sync` à partir de course/*/course.json — ne pas modifier à la main.\n";
@@ -1127,6 +1164,11 @@ fn manifests(c: &Course) -> Vec<(std::path::PathBuf, String)> {
         sol.push_str(&format!(
             "\n[[bin]]\nname = \"defi_{}\"\npath = \"defis/{fname}\"\n",
             d.id
+        ));
+    }
+    for (id, _) in bugs(&c.raw) {
+        sol.push_str(&format!(
+            "\n[[bin]]\nname = \"bug_{id}\"\npath = \"bugs/{id}.rs\"\n"
         ));
     }
     sol.push_str("\n[workspace]\nmembers = [\".\", \"projets/*\"]\n");
@@ -1282,6 +1324,14 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
             problems.push(format!("solution de défi manquante : {fname}"));
         }
     }
+    for (id, file) in bugs(&c.raw) {
+        if file != format!("bugs/{id}.rs") || !c.dir.join(&file).is_file() {
+            problems.push(format!("bug du jour manquant : {file}"));
+        }
+        if !c.abs(&format!("solutions/bugs/{id}.rs")).is_file() {
+            problems.push(format!("solution du bug du jour manquante : {id}"));
+        }
+    }
     for (p, content) in manifests(c) {
         if std::fs::read_to_string(&p).ok().as_deref() != Some(content.as_str()) {
             problems.push(format!(
@@ -1357,6 +1407,37 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
                 problems.push(format!("l'exercice {} passe déjà sans modification", e.id));
             }
         }
+        let out = std::env::temp_dir().join(format!("rouille-bug-{}", std::process::id()));
+        let langs = engine::languages(c);
+        let all = langs
+            .iter()
+            .flat_map(|l| bugs(&c.raw).into_iter().map(move |b| (l, b)));
+        for (lang, (id, file)) in all {
+            let mut cmd = std::process::Command::new("rustc");
+            cmd.args([
+                "--edition",
+                "2024",
+                "--test",
+                "--error-format",
+                "short",
+                "-o",
+            ])
+            .arg(&out)
+            .arg(c.root.join("course").join(lang).join(&file));
+            let (compiles, _, _, _) = check::run_with_timeout(cmd, Duration::from_secs(120));
+            println!(
+                "   {} {:<24} {}",
+                if compiles { "❌" } else { "✅" },
+                format!("bug_{id} ({lang})"),
+                paint(if compiles { "success" } else { "compile_error" }, DIM)
+            );
+            if compiles {
+                problems.push(format!("le bug du jour {id} ({lang}) compile déjà"));
+            }
+        }
+        let _ = std::fs::remove_file(&out);
+        let _ = std::fs::remove_file(out.with_extension("exe"));
+        let _ = std::fs::remove_file(out.with_extension("pdb"));
     }
 
     if problems.is_empty() {

@@ -331,5 +331,27 @@
     { "id": "dichotomie", "title": "Binary search", "file": "defis/dichotomie.rs", "time": 480, "difficulty": 2, "description": "Find an element in a sorted array in O(log n)." },
     { "id": "romains", "title": "Roman numerals", "file": "defis/romains.rs", "time": 600, "difficulty": 3, "description": "Convert MCMXCIV into 1994." },
     { "id": "top_mots", "title": "Most frequent words", "file": "defis/top_mots.rs", "time": 600, "difficulty": 3, "description": "Count, sort and rank the words of a text." }
+  ],
+  "bugs": [
+    { "id": "deplace", "title": "Already gone", "file": "bugs/deplace.rs" },
+    { "id": "emprunt_pousse", "title": "Move over", "file": "bugs/emprunt_pousse.rs" },
+    { "id": "plus_long", "title": "The longest", "file": "bugs/plus_long.rs" },
+    { "id": "moyenne", "title": "The average", "file": "bugs/moyenne.rs" },
+    { "id": "feu_tricolore", "title": "Traffic light", "file": "bugs/feu_tricolore.rs" },
+    { "id": "somme_paire", "title": "Evens only", "file": "bugs/somme_paire.rs" },
+    { "id": "premiere_lettre", "title": "First letter", "file": "bugs/premiere_lettre.rs" },
+    { "id": "salut", "title": "Hello", "file": "bugs/salut.rs" },
+    { "id": "points_egaux", "title": "Same spot", "file": "bugs/points_egaux.rs" },
+    { "id": "reference_locale", "title": "Lost reference", "file": "bugs/reference_locale.rs" },
+    { "id": "collecte", "title": "Nothing comes out", "file": "bugs/collecte.rs" },
+    { "id": "point_interrogation", "title": "The question mark", "file": "bugs/point_interrogation.rs" },
+    { "id": "compte_mots", "title": "Counting words", "file": "bugs/compte_mots.rs" },
+    { "id": "compte_bancaire", "title": "The deposit", "file": "bugs/compte_bancaire.rs" },
+    { "id": "au_milieu", "title": "In the middle", "file": "bugs/au_milieu.rs" },
+    { "id": "fil", "title": "On another thread", "file": "bugs/fil.rs" },
+    { "id": "boucle_qui_pousse", "title": "The growing list", "file": "bugs/boucle_qui_pousse.rs" },
+    { "id": "trois_cartes", "title": "Three of the same card", "file": "bugs/trois_cartes.rs" },
+    { "id": "initiale", "title": "The initial", "file": "bugs/initiale.rs" },
+    { "id": "comparable", "title": "Greater than what?", "file": "bugs/comparable.rs" }
   ]
 }

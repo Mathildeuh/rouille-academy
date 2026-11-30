@@ -940,6 +940,7 @@ function rewards(r, quiet) {
 
 const NAV = [
   ['#/parcours', 'site.nav.path'],
+  ['#/bug', 'site.nav.bug'],
   ['#/defis', 'site.nav.defis'],
   ['#/playground', 'site.nav.playground'],
   ['#/erreurs', 'site.nav.errors'],
@@ -1197,6 +1198,7 @@ function route() {
   const [page, arg] = parts;
   if (page === 'c' && arg) return pageChapter(arg, parts[2]);
   if (page === 'parcours') return pagePath();
+  if (page === 'bug') return pageBug();
   if (page === 'defis') return pageDefis();
   if (page === 'defi' && arg) return pageDefi(arg);
   if (page === 'playground') return pagePlayground();
@@ -1834,6 +1836,8 @@ function pageHome() {
       (nxCh ? '<a class="chapter-link" href="#/c/' + esc(nxCh.id) + '/' + esc(nx.id) + '">' + esc(t('site.home_next_chapter', { title: nxCh.title })) + '</a>' : '')
       : '<p class="lead">' + esc(t('all_done')) + '</p>') +
     '</div><div id="live-ex"></div></div></section>' +
+
+    bugHomeHtml() +
 
     '<section class="band section tight"><div class="container">' + scoreHtml() + '</div></section>' +
 
@@ -3086,6 +3090,239 @@ async function pageDefi(id) {
     };
     $('#dbar').append(bCheck, bQuit);
   };
+}
+
+// ------------------------------------------------------------------ bug du jour
+
+/**
+ * Bug du jour : chaque jour à minuit, le même code cassé pour tout le monde. Cinq minutes, cinq compilations.
+ * Le bug est tiré de la date (aucun serveur) : n° 1 le 1er décembre 2026, puis un ordre mélangé une fois pour
+ * toutes, qui repart du début quand la liste est épuisée. Ajouter des bugs change l'ordre : à faire en fin de cycle.
+ * Partie gardée dans localStorage (rouille.bug), une par jour ; une réussite compte comme un jour joué (série).
+ */
+const BUG_EPOCH = Date.UTC(2026, 11, 1);
+const BUG_TIME = 300;
+const BUG_TRIES = 5;
+
+function bugToday(d = new Date()) {
+  const list = S.course.bugs || [];
+  if (!list.length) return null;
+  const n = Math.max(1, Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - BUG_EPOCH) / 864e5) + 1);
+  // ordre mélangé, toujours le même (générateur à graine fixe)
+  let x = 20261201;
+  const rnd = () => { x = (x + 0x6d2b79f5) | 0; let r = Math.imul(x ^ (x >>> 15), 1 | x); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  const order = list.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return { n, day: dayKey(d), bug: list[order[(n - 1) % list.length]] };
+}
+
+function bugRecord(day) {
+  return local.get('bug', {})[day] || null;
+}
+function saveBug(day, rec) {
+  const all = local.get('bug', {});
+  all[day] = rec;
+  // on ne garde que les 60 derniers jours
+  const keep = Object.keys(all).sort().slice(-60);
+  local.set('bug', Object.fromEntries(keep.map((k) => [k, all[k]])));
+}
+
+/** Les cases de la partie : une par compilation, rouge ratée, verte réussie, vide pas encore jouée. */
+function bugTriesHtml(tries) {
+  const used = tries.length;
+  return '<ol class="bug-tries" aria-label="' + esc(t('bug.tries', { n: used, max: BUG_TRIES })) + '">' +
+    Array.from({ length: BUG_TRIES }, (_, i) => '<li class="bug-try' + (tries[i] ? ' ' + tries[i] : '') + '"></li>').join('') + '</ol>';
+}
+
+function untilMidnight() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const s = Math.max(0, Math.floor((next - now) / 1000));
+  return Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60);
+}
+
+async function shareBug(today, rec) {
+  const url = ((window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0]) + '#/bug';
+  const grid = rec.tries.map((x) => (x === 'ok' ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
+  const text = t('bug.share_text', { n: today.n, grid, score: rec.won ? rec.tries.length : 'X', max: BUG_TRIES, time: rec.won ? fmtTime(rec.ms / 1000) : '-' });
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Rouille Academy', text, url });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    toast(esc(t('bug.copied')));
+  } catch (_) {
+    toast(esc(text + ' ' + url), 8000);
+  }
+}
+
+async function bugSolution(id) {
+  const rel = 'solutions/bugs/' + id + '.rs';
+  const r = await fetch(asset(S.lang === 'fr' ? rel : 'course/' + S.lang + '/' + rel), FRESH);
+  if (!r.ok) throw new Error(rel);
+  return r.text();
+}
+
+/** La partie est finie : le résultat, le partage et le compte à rebours jusqu'au prochain bug. */
+function bugEnd(today, rec) {
+  const box = $('#bug-end');
+  if (!box) return;
+  const why = rec.won ? '' : { time: 'bug.lost_time', tries: 'bug.lost_tries', quit: 'bug.lost_quit' }[rec.why] || 'bug.lost_tries';
+  box.innerHTML = '<div class="defi-end' + (rec.won ? '' : ' late') + '"><h2>' + esc(t(rec.won ? 'bug.won' : 'bug.lost')) + '</h2>' +
+    bugTriesHtml(rec.tries) +
+    '<p>' + esc(rec.won ? t('bug.won_line', { n: rec.tries.length, max: BUG_TRIES, time: fmtMs(rec.ms) }) : t(why)) + '</p>' +
+    '<p class="muted" id="bug-next">' + esc(t('bug.next', { time: untilMidnight() })) + '</p>' +
+    '<div class="defi-end-actions"><button class="btn primary" type="button" data-bug-share>' + esc(t('bug.share')) + '</button>' +
+    '<a class="btn" href="#/defis">' + esc(t('site.defis_cta')) + '</a><a class="btn" href="#/parcours">' + esc(t('site.nav.path')) + '</a></div></div>';
+  $('[data-bug-share]', box).addEventListener('click', () => shareBug(today, rec));
+  const next = $('#bug-next');
+  timers.push(setInterval(() => {
+    if (dayKey(new Date()) !== today.day) return route();
+    next.textContent = t('bug.next', { time: untilMidnight() });
+  }, 1000));
+  if (!rec.won) {
+    bugSolution(today.bug.id).then((code) => {
+      const sol = $('#bug-sol');
+      if (!sol) return;
+      sol.innerHTML = '<details class="bug-sol"><summary>' + esc(t('bug.solution')) + '</summary><pre class="code"><code>' +
+        highlight(splitTests(code)[0].replace(/^\/\/[^\n]*\n\n/, '').trim()) + '</code></pre></details>';
+    }).catch(() => {});
+  }
+}
+
+async function pageBug() {
+  const today = bugToday();
+  if (!today) return pageHome();
+  const { bug } = today;
+  app.innerHTML = '<div class="container page" id="bug">' + pageHead(t('bug.heading', { n: today.n, title: bug.title }), esc(t('bug.lead'))) +
+    '<div class="well brief lesson" id="brief"></div><div id="bug-play"></div><div id="bug-sol"></div></div>';
+  let src = '';
+  try {
+    src = await (await fetch(asset('course/' + S.lang + '/' + bug.file), FRESH)).text();
+  } catch (e) {
+    return toast(esc(e.message));
+  }
+  if (!$('#bug')) return;
+  // l'énoncé : les commentaires du début, sans la ligne de titre
+  const brief = [];
+  for (const line of src.replace(/\r/g, '').split('\n').slice(1)) {
+    if (!line.startsWith('//')) break;
+    brief.push(line.replace(/^\/\/ ?/, ''));
+  }
+  $('#brief').innerHTML = markdown(brief.join('\n').trim());
+  const [broken, tests] = splitTests(src.replace(/^(\/\/[^\n]*\n)+\n?/, ''));
+  let rec = bugRecord(today.day);
+  const play = $('#bug-play');
+
+  const show = () => {
+    play.innerHTML = '<div id="bug-end" class="out won bug-end"></div>';
+    bugEnd(today, rec);
+  };
+  if (rec && rec.done) return show();
+  if (!rec) {
+    play.innerHTML = '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(BUG_TIME) + '</span><br><small class="muted">' +
+      esc(t('bug.rules', { max: BUG_TRIES })) + '</small></div><p>' + esc(t('bug.ready')) + '</p><div><button class="btn primary" type="button" data-bug-go>' +
+      esc(t('bug.go')) + '</button></div></div>';
+    await new Promise((ok) => $('[data-bug-go]', play).addEventListener('click', ok, { once: true }));
+    rec = { n: today.n, id: bug.id, start: Date.now(), tries: [], code: broken };
+    saveBug(today.day, rec);
+    sfx('go');
+  }
+
+  play.innerHTML = '<div class="defi-bar"><span class="timer" id="timer" role="timer"></span><span id="bug-tries"></span><span class="row" id="bbar"></span></div>' +
+    '<div class="split"><div id="bed"></div><div class="out" id="bout" aria-live="polite">' + esc(t('bug.help')) + '</div></div>';
+  const timerEl = $('#timer');
+  const out = $('#bout');
+  const triesEl = $('#bug-tries');
+  const drawTries = () => { triesEl.innerHTML = bugTriesHtml(rec.tries); };
+  drawTries();
+  let busy = false;
+  const end = (won, why) => {
+    stopTimers();
+    Object.assign(rec, { done: true, won, why, ms: won ? Date.now() - rec.start : undefined });
+    saveBug(today.day, rec);
+    if (won) {
+      confetti();
+      sfx('win');
+      if (S.mode === 'static') {
+        const prev = S.stats || staticStats(true);
+        const days = new Set(local.get('days', []));
+        days.add(today.day);
+        local.set('days', [...days]);
+        S.stats = staticStats();
+        rewards({ stats: S.stats, new_badges: newBadges(prev, S.stats) });
+        scheduleSync();
+      }
+    } else {
+      sfx('gameover');
+    }
+    show();
+  };
+  const tick = () => {
+    const rem = BUG_TIME - (Date.now() - rec.start) / 1000;
+    timerEl.textContent = fmtTime(rem);
+    timerEl.classList.toggle('late', rem < 60);
+    if (rem <= 0 && !busy) end(false, 'time');
+  };
+  tick();
+  if (rec.done) return;
+  timers.push(setInterval(tick, 250));
+
+  const compile = async () => {
+    if (busy || rec.done) return;
+    const mine = splitTests(ed.value())[0];
+    const why = tamperReason(mine);
+    if (why) { out.textContent = why; return; }
+    busy = true;
+    bCompile.disabled = true;
+    out.innerHTML = esc(t('bug.compiling'));
+    try {
+      const r = await execute(mine + '\n' + tests, true);
+      if (rec.done) return;
+      const ok = r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output);
+      rec.tries.push(ok ? 'ok' : 'ko');
+      rec.code = mine;
+      saveBug(today.day, rec);
+      drawTries();
+      if (ok) return end(true);
+      out.innerHTML = runOutputHtml(r);
+      sfx('ko');
+      if (rec.tries.length >= BUG_TRIES) end(false, 'tries');
+    } catch (e) {
+      out.textContent = e.message; // réseau : la compilation ne compte pas
+    } finally {
+      busy = false;
+      bCompile.disabled = false;
+    }
+  };
+  const ed = editor(rec.code || broken, compile);
+  $('#bed').appendChild(ed);
+  if (tests) {
+    $('#bed').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary>' +
+      '<pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+  }
+  const bCompile = h('<button class="btn primary" type="button">' + esc(t('bug.compile')) + '</button>');
+  bCompile.onclick = compile;
+  const bQuit = h('<button class="btn" type="button">' + esc(t('vs.lens.abandon')) + '</button>');
+  bQuit.onclick = () => end(false, 'quit');
+  $('#bbar').append(bCompile, bQuit);
+}
+
+/** Le rappel sur l'accueil : le bug du jour et où on en est. */
+function bugHomeHtml() {
+  const today = bugToday();
+  if (!today) return '';
+  const rec = bugRecord(today.day);
+  const line = !rec || !rec.done ? t('bug.home_todo') : rec.won ? t('bug.home_won', { n: rec.tries.length, max: BUG_TRIES }) : t('bug.home_lost');
+  return '<section class="section tight bug-home" aria-labelledby="bug-h"><div class="container bug-home-in">' +
+    '<div><h2 id="bug-h">' + esc(t('bug.heading', { n: today.n, title: today.bug.title })) + '</h2><p class="lead">' + esc(line) + '</p></div>' +
+    (rec && rec.done ? bugTriesHtml(rec.tries) : '') +
+    '<a class="btn' + (rec && rec.done ? '' : ' primary') + '" href="#/bug">' + esc(t(rec && rec.done ? 'bug.home_see' : 'bug.home_cta')) + '</a></div></section>';
 }
 
 // ------------------------------------------------------------------ dictionnaire des erreurs

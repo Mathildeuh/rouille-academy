@@ -331,5 +331,27 @@
     { "id": "dichotomie", "title": "Recherche dichotomique", "file": "defis/dichotomie.rs", "time": 480, "difficulty": 2, "description": "Trouve un élément dans un tableau trié en O(log n)." },
     { "id": "romains", "title": "Chiffres romains", "file": "defis/romains.rs", "time": 600, "difficulty": 3, "description": "Convertis MCMXCIV en 1994." },
     { "id": "top_mots", "title": "Les mots les plus fréquents", "file": "defis/top_mots.rs", "time": 600, "difficulty": 3, "description": "Compte, trie et départage les mots d'un texte." }
+  ],
+  "bugs": [
+    { "id": "deplace", "title": "Déjà parti", "file": "bugs/deplace.rs" },
+    { "id": "emprunt_pousse", "title": "Pousse-toi", "file": "bugs/emprunt_pousse.rs" },
+    { "id": "plus_long", "title": "Le plus long", "file": "bugs/plus_long.rs" },
+    { "id": "moyenne", "title": "La moyenne", "file": "bugs/moyenne.rs" },
+    { "id": "feu_tricolore", "title": "Feu tricolore", "file": "bugs/feu_tricolore.rs" },
+    { "id": "somme_paire", "title": "Que les pairs", "file": "bugs/somme_paire.rs" },
+    { "id": "premiere_lettre", "title": "Première lettre", "file": "bugs/premiere_lettre.rs" },
+    { "id": "salut", "title": "Bonjour", "file": "bugs/salut.rs" },
+    { "id": "points_egaux", "title": "Au même endroit", "file": "bugs/points_egaux.rs" },
+    { "id": "reference_locale", "title": "Référence perdue", "file": "bugs/reference_locale.rs" },
+    { "id": "collecte", "title": "Rien ne sort", "file": "bugs/collecte.rs" },
+    { "id": "point_interrogation", "title": "Le point d'interrogation", "file": "bugs/point_interrogation.rs" },
+    { "id": "compte_mots", "title": "Compter les mots", "file": "bugs/compte_mots.rs" },
+    { "id": "compte_bancaire", "title": "Le dépôt", "file": "bugs/compte_bancaire.rs" },
+    { "id": "au_milieu", "title": "Au milieu", "file": "bugs/au_milieu.rs" },
+    { "id": "fil", "title": "Sur un autre fil", "file": "bugs/fil.rs" },
+    { "id": "boucle_qui_pousse", "title": "La liste qui grandit", "file": "bugs/boucle_qui_pousse.rs" },
+    { "id": "trois_cartes", "title": "Trois fois la même carte", "file": "bugs/trois_cartes.rs" },
+    { "id": "initiale", "title": "L'initiale", "file": "bugs/initiale.rs" },
+    { "id": "comparable", "title": "Plus grand que quoi ?", "file": "bugs/comparable.rs" }
   ]
 }

@@ -328,5 +328,85 @@ path = "defis/romains.rs"
 name = "defi_top_mots"
 path = "defis/top_mots.rs"
 
+[[bin]]
+name = "bug_deplace"
+path = "bugs/deplace.rs"
+
+[[bin]]
+name = "bug_emprunt_pousse"
+path = "bugs/emprunt_pousse.rs"
+
+[[bin]]
+name = "bug_plus_long"
+path = "bugs/plus_long.rs"
+
+[[bin]]
+name = "bug_moyenne"
+path = "bugs/moyenne.rs"
+
+[[bin]]
+name = "bug_feu_tricolore"
+path = "bugs/feu_tricolore.rs"
+
+[[bin]]
+name = "bug_somme_paire"
+path = "bugs/somme_paire.rs"
+
+[[bin]]
+name = "bug_premiere_lettre"
+path = "bugs/premiere_lettre.rs"
+
+[[bin]]
+name = "bug_salut"
+path = "bugs/salut.rs"
+
+[[bin]]
+name = "bug_points_egaux"
+path = "bugs/points_egaux.rs"
+
+[[bin]]
+name = "bug_reference_locale"
+path = "bugs/reference_locale.rs"
+
+[[bin]]
+name = "bug_collecte"
+path = "bugs/collecte.rs"
+
+[[bin]]
+name = "bug_point_interrogation"
+path = "bugs/point_interrogation.rs"
+
+[[bin]]
+name = "bug_compte_mots"
+path = "bugs/compte_mots.rs"
+
+[[bin]]
+name = "bug_compte_bancaire"
+path = "bugs/compte_bancaire.rs"
+
+[[bin]]
+name = "bug_au_milieu"
+path = "bugs/au_milieu.rs"
+
+[[bin]]
+name = "bug_fil"
+path = "bugs/fil.rs"
+
+[[bin]]
+name = "bug_boucle_qui_pousse"
+path = "bugs/boucle_qui_pousse.rs"
+
+[[bin]]
+name = "bug_trois_cartes"
+path = "bugs/trois_cartes.rs"
+
+[[bin]]
+name = "bug_initiale"
+path = "bugs/initiale.rs"
+
+[[bin]]
+name = "bug_comparable"
+path = "bugs/comparable.rs"
+
 [workspace]
 members = [".", "projets/*"]
