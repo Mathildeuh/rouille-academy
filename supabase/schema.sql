@@ -127,6 +127,19 @@ create table if not exists public.defi_starts (
 alter table public.defi_starts enable row level security;
 revoke all on public.defi_starts from anon, authenticated;
 
+-- Bug du jour : une partie par jour et par compte. Départ et temps notés par la fonction « verify »,
+-- jamais par le navigateur. Pas d'XP : seulement le classement du jour. Effacé au bout de 60 jours.
+create table if not exists public.bug_runs (
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  day        date not null,
+  bug        text not null check (bug ~ '^[a-z0-9_]{1,40}$'),
+  started_at timestamptz not null default now(),
+  ms         integer check (ms between 0 and 3600000),
+  primary key (user_id, day)
+);
+alter table public.bug_runs enable row level security;
+revoke all on public.bug_runs from anon, authenticated;
+
 -- Garde-fou contre les abus : la fonction compte les vérifications de chaque compte.
 create table if not exists public.verify_calls (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -238,6 +251,39 @@ as $$
   ) r on true
   where f.user_id = auth.uid() and f.in_ranking;
 $$;
+
+-- Classement du jour du Bug du jour : les plus rapides à l'avoir réparé, parmi les personnes inscrites au
+-- classement, plus sa propre ligne si elle est plus bas. Mêmes informations que le classement général.
+drop function if exists public.bug_leaderboard(date, integer);
+create function public.bug_leaderboard(d date, lim integer default 20)
+returns table (rang bigint, pseudo text, ms integer, moi boolean, avatar text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with r as (
+    select rank() over (order by b.ms asc, b.started_at asc) as rang, f.pseudo, b.ms, f.user_id = auth.uid() as moi, f.user_id
+    from public.bug_runs b
+    join public.profiles f on f.user_id = b.user_id
+    where b.day = d and b.ms is not null and f.in_ranking
+  )
+  select r.rang, r.pseudo, r.ms, r.moi,
+    (select a.url from (
+       select i.identity_data->>'avatar_url' as url
+       from auth.identities i
+       where i.user_id = r.user_id and i.provider in ('github', 'discord')
+       order by i.last_sign_in_at desc nulls last
+       limit 1
+     ) a
+     where a.url ~ '^https://(avatars\.githubusercontent\.com|cdn\.discordapp\.com)/[A-Za-z0-9/._?=&-]+$')
+  from r
+  where r.rang <= least(greatest(coalesce(lim, 20), 1), 50) or r.moi
+  order by r.rang
+  limit 51;
+$$;
+revoke all on function public.bug_leaderboard(date, integer) from public;
+grant execute on function public.bug_leaderboard(date, integer) to anon, authenticated;
 
 revoke all on function public.leaderboard(integer) from public;
 grant execute on function public.leaderboard(integer) to anon, authenticated;

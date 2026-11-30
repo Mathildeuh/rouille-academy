@@ -463,5 +463,12 @@
   "bug.home_won": "Fixed today: {n} of {max} compiles. The next one arrives at midnight.",
   "bug.home_lost": "Missed today. The next one arrives at midnight.",
   "bug.home_cta": "Fix the bug",
-  "bug.home_see": "See my result"
+  "bug.home_see": "See my result",
+  "bug.rank_title": "Today's leaderboard",
+  "bug.rank_lead": "The fastest to fix today's bug. Time is measured by the server, from the start of the clock to the fix. Reset at midnight.",
+  "bug.rank_empty": "Nobody has fixed this bug yet today. First place is up for grabs.",
+  "bug.rank_guest": "To appear here: sign in and join the leaderboard before starting the clock.",
+  "bug.rank_join": "To appear here: join the leaderboard from your profile before starting the clock.",
+  "bug.server_late": "Fixed, but the server counted more than five minutes: this time does not count on today's leaderboard.",
+  "bug.server_no_start": "The server did not see the clock start (started while signed out?): this game does not count on today's leaderboard."
 }

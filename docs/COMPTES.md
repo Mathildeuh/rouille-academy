@@ -79,6 +79,7 @@ Le navigateur ne fixe pas l'XP du classement : n'importe qui peut modifier une p
 - elle y recolle les **tests officiels**, lus sur le site publié (jamais ceux du navigateur), refuse les mêmes contournements que le site (`assert!` redéfini ou renommé, attributs de crate, faux module de tests, sortie du banc de test par `process::exit`, la sortie standard, les fichiers ou `unsafe`) et fait tout tester par le Playground Rust ;
 - si tout passe, elle enregistre la réussite dans `validations`, une table que le navigateur peut lire mais pas écrire. La base recalcule l'XP du profil à partir de ces réussites ;
 - pour les défis, elle note elle-même l'heure de départ et mesure le temps à la milliseconde ;
+- pour le Bug du jour, pareil (table `bug_runs`, une partie par jour et par compte, effacée au bout de 60 jours) : la fonction `bug_leaderboard` donne le classement du jour, sans XP. Le nombre de compilations, lui, reste dans le navigateur ;
 - à XP égale, le premier arrivé passe devant (`xp_at`, à la microseconde) ;
 - au plus 30 vérifications par minute et par compte.
 
@@ -86,7 +87,7 @@ Les quiz ne comptent pas au classement : leurs réponses sont dans la page. Comm
 
 **Déploiement (une fois, puis à chaque changement de la fonction) :**
 
-1. Ré-exécute tout `supabase/schema.sql` dans le **SQL Editor** (tables `validations`, `defi_starts`, `verify_calls`, droits du profil). L'XP déjà affichée au classement repart de zéro : elle venait des navigateurs.
+1. Ré-exécute tout `supabase/schema.sql` dans le **SQL Editor** (tables `validations`, `defi_starts`, `bug_runs`, `verify_calls`, droits du profil). L'XP déjà affichée au classement repart de zéro : elle venait des navigateurs.
 2. Dans **Edge Functions → Deploy a new function → Via Editor** : nomme-la `verify`, colle le contenu de `supabase/functions/verify/index.ts`, puis **Deploy**. Garde l'option **Verify JWT** activée.
    Avec la CLI Supabase, c'est `supabase functions deploy verify`.
 3. Facultatif, dans **Edge Functions → Secrets** :

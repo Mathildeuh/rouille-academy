@@ -925,3 +925,6 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .bug-home-in { display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg) var(--space-xl); flex-wrap: wrap; }
 .bug-home h2 { margin: 0; overflow-wrap: break-word; min-width: 0; }
 .bug-home .lead { margin: var(--space-2xs) 0 0; }
+.bug-rank { margin-top: var(--space-2xl); }
+.bug-rank:empty { display: none; }
+.bug-rank .head { margin-bottom: var(--space-lg); }

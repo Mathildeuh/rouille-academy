@@ -2001,6 +2001,14 @@ function levelOf(xp) {
   return level;
 }
 
+/** L'avatar d'une ligne de classement (GitHub ou Discord seulement), sinon l'initiale du pseudo. */
+function rankFace(r) {
+  const ok = typeof r.avatar === 'string' && /^https:\/\/(avatars\.githubusercontent\.com|cdn\.discordapp\.com)\/[A-Za-z0-9/._?=&-]+$/.test(r.avatar);
+  return ok
+    ? '<img class="hs-face" src="' + esc(r.avatar) + '" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" decoding="async">'
+    : '<span class="hs-face" aria-hidden="true">' + esc(Array.from(String(r.pseudo || '?'))[0].toUpperCase()) + '</span>';
+}
+
 async function pageRanking() {
   const head = pageHead(t('site.rank_title'), esc(t('site.rank_lead')));
   if (!accountEnabled()) {
@@ -2056,12 +2064,7 @@ async function pageRanking() {
 
   // Le tableau des scores, façon borne d'arcade : une ligne par joueur, une jauge à l'échelle du premier.
   const best = rows.length ? Math.max(1, rows[0].xp) : 1;
-  const face = (r) => {
-    const ok = typeof r.avatar === 'string' && /^https:\/\/(avatars\.githubusercontent\.com|cdn\.discordapp\.com)\/[A-Za-z0-9/._?=&-]+$/.test(r.avatar);
-    return ok
-      ? '<img class="hs-face" src="' + esc(r.avatar) + '" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" decoding="async">'
-      : '<span class="hs-face" aria-hidden="true">' + esc(Array.from(String(r.pseudo || '?'))[0].toUpperCase()) + '</span>';
-  };
+  const face = rankFace;
   const row = (r, i) => '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
     '<span class="hs-rank">' + Number(r.rang) + '</span>' + face(r) +
     '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span>' +
@@ -3104,16 +3107,26 @@ const BUG_EPOCH = Date.UTC(2026, 11, 1);
 const BUG_TIME = 300;
 const BUG_TRIES = 5;
 
+/** Ordre de tirage : un mélange à graine fixe, le même que la fonction verify (site/test/verify.js le vérifie). */
+function bugOrder(len) {
+  let x = 20261201;
+  const rnd = () => { x = (x + 0x6d2b79f5) | 0; let r = Math.imul(x ^ (x >>> 15), 1 | x); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  const order = Array.from({ length: len }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return order;
+}
+/** Numéro du bug d'un jour (AAAA-MM-JJ) : 1 le 1er décembre 2026. */
+function bugDayNumber(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.max(1, Math.floor((Date.UTC(y, m - 1, d) - BUG_EPOCH) / 864e5) + 1);
+}
+
 function bugToday(d = new Date()) {
   const list = S.course.bugs || [];
   if (!list.length) return null;
-  const n = Math.max(1, Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - BUG_EPOCH) / 864e5) + 1);
-  // ordre mélangé, toujours le même (générateur à graine fixe)
-  let x = 20261201;
-  const rnd = () => { x = (x + 0x6d2b79f5) | 0; let r = Math.imul(x ^ (x >>> 15), 1 | x); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
-  const order = list.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  return { n, day: dayKey(d), bug: list[order[(n - 1) % list.length]] };
+  const day = dayKey(d);
+  const n = bugDayNumber(day);
+  return { n, day, bug: list[bugOrder(list.length)[(n - 1) % list.length]] };
 }
 
 function bugRecord(day) {
@@ -3200,7 +3213,9 @@ async function pageBug() {
   if (!today) return pageHome();
   const { bug } = today;
   app.innerHTML = '<div class="container page" id="bug">' + pageHead(t('bug.heading', { n: today.n, title: bug.title }), esc(t('bug.lead'))) +
-    '<div class="well brief lesson" id="brief"></div><div id="bug-play"></div><div id="bug-sol"></div></div>';
+    '<div class="well brief lesson" id="brief"></div><div id="bug-play"></div><div id="bug-sol"></div>' +
+    '<section class="bug-rank" id="bug-rank" aria-live="polite"></section></div>';
+  bugRanking(today);
   let src = '';
   try {
     src = await (await fetch(asset('course/' + S.lang + '/' + bug.file), FRESH)).text();
@@ -3231,6 +3246,7 @@ async function pageBug() {
     await new Promise((ok) => $('[data-bug-go]', play).addEventListener('click', ok, { once: true }));
     rec = { n: today.n, id: bug.id, start: Date.now(), tries: [], code: broken };
     saveBug(today.day, rec);
+    verifyOnServer({ action: 'start', kind: 'bug', id: bug.id, day: today.day });
     sfx('go');
   }
 
@@ -3289,7 +3305,20 @@ async function pageBug() {
       rec.code = mine;
       saveBug(today.day, rec);
       drawTries();
-      if (ok) return end(true);
+      if (ok) {
+        end(true);
+        verifyOnServer({ action: 'check', kind: 'bug', id: bug.id, day: today.day, code: mine }).then((v) => {
+          const card = $('#bug-end .defi-end');
+          if (v && card) {
+            const note = v.valid === false
+              ? (v.reason === 'late' || v.reason === 'no_start' ? '<div class="result warn server-no">' + esc(v.reason === 'late' ? t('bug.server_late') : t('bug.server_no_start')) + '</div>' : serverRefusedHtml(v.reason))
+              : typeof v.ms === 'number' ? '<p class="muted">' + esc(t('site.server_time', { time: fmtMs(v.ms) })) + '</p>' : '';
+            if (note) card.querySelector('.defi-end-actions').insertAdjacentHTML('beforebegin', note);
+          }
+          if (v) bugRanking(today);
+        });
+        return;
+      }
       out.innerHTML = runOutputHtml(r);
       sfx('ko');
       if (rec.tries.length >= BUG_TRIES) end(false, 'tries');
@@ -3311,6 +3340,29 @@ async function pageBug() {
   const bQuit = h('<button class="btn" type="button">' + esc(t('vs.lens.abandon')) + '</button>');
   bQuit.onclick = () => end(false, 'quit');
   $('#bbar').append(bCompile, bQuit);
+}
+
+/** Le classement du jour : les plus rapides, temps mesuré par le serveur (inscrits au classement seulement). */
+async function bugRanking(today) {
+  const box = $('#bug-rank');
+  if (!box || !accountEnabled()) return;
+  await Account.ready;
+  if (!Account.sb || !$('#bug-rank')) return;
+  const { data, error } = await Account.sb.rpc('bug_leaderboard', { d: today.day, lim: 20 });
+  if (!$('#bug-rank')) return;
+  const rows = !error && Array.isArray(data) ? data.filter((r) => r && typeof r.pseudo === 'string' && Number.isFinite(r.ms)) : null;
+  const hint = !Account.user ? t('bug.rank_guest') : !Account.ranking ? t('bug.rank_join') : '';
+  const fastest = rows && rows.length ? Math.max(1, rows[0].ms) : 1;
+  const row = (r, i) => '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
+    '<span class="hs-rank">' + Number(r.rang) + '</span>' + rankFace(r) +
+    '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span></span>' +
+    '<span class="hs-bar" aria-hidden="true"><i style="transform:scaleX(' + (fastest / Math.max(1, r.ms)).toFixed(3) + ')"></i></span>' +
+    '<span class="hs-xp">' + esc(fmtMs(r.ms)) + '</span></li>';
+  // tant que la base n'a pas la fonction (schema.sql pas encore relancé), on n'affiche rien
+  if (!rows) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="head"><h2>' + esc(t('bug.rank_title')) + '</h2><p class="lead">' + esc(t('bug.rank_lead')) + '</p></div>' +
+    (hint ? '<p class="muted">' + esc(hint) + '</p>' : '') +
+    (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('bug.rank_empty')) + '</p>');
 }
 
 /** Le rappel sur l'accueil : le bug du jour et où on en est. */

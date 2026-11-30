@@ -19,7 +19,8 @@ An account is optional and lets you find your progress on several devices. We ke
 - the account id, and the name and avatar provided by GitHub or Discord;
 - the username you choose;
 - your progress (levels passed, quizzes, challenges).
-- your successes re-checked by the server and your challenge times, for the leaderboard. The code sent for that check is not kept.
+- your successes re-checked by the server and your challenge times, for the leaderboard. The code sent for that check is not kept;
+- your Daily bug games (day, start time, time taken), for today's leaderboard. They are deleted after 60 days.
 
 Nothing is posted on your GitHub or Discord account. This data is only used to run the service you asked for by signing in.
 

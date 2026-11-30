@@ -3,7 +3,7 @@
 // Le classement ne fait pas confiance au navigateur : c'est cette fonction qui reprend le code du joueur,
 // y recolle les tests officiels (lus sur le site publié, jamais envoyés par le navigateur), le fait
 // compiler et tester par le Playground Rust, et n'enregistre la réussite que si tout passe.
-// Les temps des défis sont mesurés ici, à la milliseconde, entre « start » et « check ».
+// Les temps des défis et du Bug du jour sont mesurés ici, à la milliseconde, entre « start » et « check ».
 // L'XP du classement est ensuite recalculée par la base (voir supabase/schema.sql).
 //
 // Déploiement : docs/COMPTES.md, « Classement vérifié ».
@@ -22,7 +22,8 @@ const LANGS = ['fr', 'en'];
 
 type Exercise = { id: string; file: string; difficulty?: number; kind?: string; package?: string; tests?: string[] };
 type Defi = { id: string; file: string; time: number; difficulty?: number };
-type Course = { chapters: { exercises?: Exercise[] }[]; defis?: Defi[] };
+type Bug = { id: string; file: string };
+type Course = { chapters: { exercises?: Exercise[] }[]; defis?: Defi[]; bugs?: Bug[] };
 
 const TEST_MARK = /^#\[cfg\(test\)\]/m;
 
@@ -67,6 +68,38 @@ export function exerciseXp(difficulty: number | undefined, hint: boolean, soluti
 /** XP d'un défi : selon le temps mesuré par le serveur (sans départ enregistré, il compte comme hors temps). */
 export function defiXp(d: Defi, ms: number | null): number {
   return (d.difficulty || 1) * (ms !== null && ms <= d.time * 1000 ? 15 : 5);
+}
+
+// Bug du jour : le même tirage que le site (site/app.js, bugOrder et bugDayNumber ; site/test/verify.js vérifie).
+const BUG_EPOCH = Date.UTC(2026, 11, 1);
+export const BUG_LIMIT_MS = 300_000 + 30_000; // cinq minutes, plus une marge pour le réseau
+
+/** Ordre de tirage des bugs : un mélange à graine fixe, toujours le même. */
+export function bugOrder(len: number): number[] {
+  let x = 20261201;
+  const rnd = () => { x = (x + 0x6d2b79f5) | 0; let r = Math.imul(x ^ (x >>> 15), 1 | x); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  const order = Array.from({ length: len }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return order;
+}
+
+/** Numéro du bug d'un jour (AAAA-MM-JJ) : 1 le 1er décembre 2026. */
+export function bugDayNumber(day: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.max(1, Math.floor((Date.UTC(y, m - 1, d) - BUG_EPOCH) / 864e5) + 1);
+}
+
+/**
+ * Le bug d'un jour, si ce jour est plausible pour la personne : le jour local du navigateur, donc à un jour
+ * au plus de la date UTC du serveur (fuseaux horaires). Sinon null.
+ */
+export function bugForDay(day: string, list: Bug[], now: number): Bug | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !list.length) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  const at = Date.UTC(y, m - 1, d);
+  const t = new Date(now);
+  if (Number.isNaN(at) || Math.abs(at - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) > 864e5) return null;
+  return list[bugOrder(list.length)[(bugDayNumber(day) - 1) % list.length]];
 }
 
 /** Sortie du Playground : tous les tests passent, et il y en a au moins un. */
@@ -181,7 +214,7 @@ async function handle(req: Request): Promise<Response> {
   const kind = body.kind;
   const id = String(body.id || '');
   const lang = String(body.lang || 'fr');
-  if (!['start', 'check'].includes(String(action)) || !['ex', 'defi'].includes(String(kind)) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
+  if (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug'].includes(String(kind)) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
     return json(400, { error: 'requête' });
   }
 
@@ -190,11 +223,48 @@ async function handle(req: Request): Promise<Response> {
   const { count } = await db.from('verify_calls').select('*', { count: 'exact', head: true }).eq('user_id', user.id).gte('at', since);
   if ((count || 0) >= PER_MINUTE) return json(429, { error: 'trop de vérifications, réessaie dans une minute' });
   await db.from('verify_calls').insert({ user_id: user.id });
-  if (Math.random() < 0.02) await db.from('verify_calls').delete().lt('at', new Date(Date.now() - 86_400_000).toISOString());
+  if (Math.random() < 0.02) {
+    await db.from('verify_calls').delete().lt('at', new Date(Date.now() - 86_400_000).toISOString());
+    await db.from('bug_runs').delete().lt('day', new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10));
+  }
 
   const raw = await siteText('course/' + lang + '/course.json');
   if (raw === null) return json(502, { error: 'cours introuvable' });
   const course: Course = JSON.parse(raw);
+
+  if (kind === 'bug') {
+    // une partie par jour : le premier départ compte, le temps est mesuré ici
+    const day = String(body.day || '');
+    const b = bugForDay(day, course.bugs || [], Date.now());
+    if (!b || b.id !== id) return json(400, { error: 'bug du jour' });
+    const what = 'bug:' + day;
+    if (action === 'start') {
+      await db.from('bug_runs').upsert({ user_id: user.id, day, bug: id }, { onConflict: 'user_id,day', ignoreDuplicates: true });
+      console.log(JSON.stringify({ user: logId, what, verdict: 'start' }));
+      return json(200, { ok: true });
+    }
+    const code = body.code;
+    if (typeof code !== 'string' || code.length > MAX_CODE) return json(400, { error: 'code' });
+    const now = Date.now();
+    const { data: run } = await db.from('bug_runs').select('started_at, ms').eq('user_id', user.id).eq('day', day).maybeSingle();
+    if (!run) return verdict(what, 'no_start');
+    if (run.ms !== null) return verdict(what, 'ok', { ms: run.ms, already: true });
+    const ms = Math.max(0, now - Date.parse(run.started_at));
+    let program: string;
+    try {
+      const tests = splitTests(await defiSource(b.file, lang))[1];
+      const mine = splitTests(code)[0];
+      if (!tests) return verdict(what, 'no_tests');
+      if (tamperReason(mine)) return verdict(what, 'tamper');
+      program = mine + '\n' + tests;
+    } catch (e) {
+      return json(502, { error: String(e) });
+    }
+    if (!testsPassed(await playground(program))) return verdict(what, 'tests', { ms });
+    if (ms > BUG_LIMIT_MS) return verdict(what, 'late');
+    await db.from('bug_runs').update({ ms }).eq('user_id', user.id).eq('day', day).is('ms', null);
+    return verdict(what, 'ok', { ms });
+  }
 
   if (kind === 'defi') {
     const d = (course.defis || []).find((x) => x.id === id);

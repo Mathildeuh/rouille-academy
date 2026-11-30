@@ -79,6 +79,7 @@ The browser does not set leaderboard XP: anyone can change a web page from their
 - it adds the **official tests**, read from the published site (never the browser's), rejects the same workarounds as the site (redefined or renamed `assert!`, crate attributes, fake test module, escaping the test harness through `process::exit`, standard output, files or `unsafe`), and has everything tested by the Rust Playground;
 - if everything passes, it records the success in `validations`, a table the browser can read but not write. The database recomputes the profile's XP from those successes;
 - for challenges, it records the start time itself and measures the time to the millisecond;
+- the same for the Daily bug (table `bug_runs`, one game per day and per account, deleted after 60 days): the `bug_leaderboard` function gives today's leaderboard, without XP. The number of compiles stays in the browser;
 - on equal XP, whoever got there first ranks higher (`xp_at`, to the microsecond);
 - at most 30 checks per minute per account.
 
@@ -86,7 +87,7 @@ Quizzes do not count on the leaderboard: their answers are in the page. Since so
 
 **Deployment (once, then whenever the function changes):**
 
-1. Run the whole `supabase/schema.sql` again in the **SQL Editor** (tables `validations`, `defi_starts`, `verify_calls`, profile permissions). XP already shown on the leaderboard goes back to zero: it came from browsers.
+1. Run the whole `supabase/schema.sql` again in the **SQL Editor** (tables `validations`, `defi_starts`, `bug_runs`, `verify_calls`, profile permissions). XP already shown on the leaderboard goes back to zero: it came from browsers.
 2. In **Edge Functions → Deploy a new function → Via Editor**: name it `verify`, paste the content of `supabase/functions/verify/index.ts`, then **Deploy**. Keep **Verify JWT** turned on.
    With the Supabase CLI: `supabase functions deploy verify`.
 3. Optional, in **Edge Functions → Secrets**:

@@ -19,7 +19,8 @@ Le compte est facultatif et sert à retrouver ta progression sur plusieurs appar
 - l'identifiant du compte, le nom et l'avatar fournis par GitHub ou Discord ;
 - le pseudo que tu choisis ;
 - ta progression (niveaux réussis, quiz, défis) ;
-- tes réussites revérifiées par le serveur et tes temps de défi, pour le classement. Le code envoyé pour cette vérification n'est pas gardé.
+- tes réussites revérifiées par le serveur et tes temps de défi, pour le classement. Le code envoyé pour cette vérification n'est pas gardé ;
+- tes parties du Bug du jour (jour, heure de départ, temps), pour le classement du jour. Elles sont effacées au bout de 60 jours.
 
 Rien n'est publié sur ton compte GitHub ou Discord. Ces données servent uniquement à faire fonctionner le service, que tu as demandé en te connectant.
 

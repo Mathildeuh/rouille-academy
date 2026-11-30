@@ -52,7 +52,7 @@ async function main() {
         else if (f.name.endsWith('.rs') && !/[\\/]\d+_tests[\\/]/.test(p)) files.push(p);
       }
     };
-    for (const d of ['exercises', 'solutions', 'projets', 'course/en/exercises', 'course/en/solutions', 'course/en/projets', 'course/fr/defis', 'course/en/defis']) walk(path.join(ROOT, d));
+    for (const d of ['exercises', 'solutions', 'projets', 'course/en/exercises', 'course/en/solutions', 'course/en/projets', 'course/fr/defis', 'course/en/defis', 'course/en/solutions/bugs', 'solutions/bugs']) walk(path.join(ROOT, d));
     assert.ok(files.length > 250, files.length + ' fichiers');
     const bad = files.filter((f) => v.tamperReason(v.splitTests(fs.readFileSync(f, 'utf8'))[0]));
     assert.deepEqual(bad.map((f) => path.relative(ROOT, f)), []);
@@ -88,6 +88,23 @@ async function main() {
     assert.equal(v.testsPassed({ success: true, stdout: 'test result: ok. 0 passed; 0 failed' }), false);
     assert.equal(v.testsPassed({ success: false, stdout: 'test result: FAILED. 1 passed; 1 failed' }), false);
     assert.equal(v.testsPassed({ success: true, stdout: 'test result: ok. 1 passed', stderr: "thread 'main' panicked" }), false);
+  });
+
+  await test('Bug du jour : le site et la fonction tirent le même bug, et seulement pour un jour plausible', () => {
+    const grab = (name) => app.slice(app.indexOf('function ' + name), app.indexOf('\n}\n', app.indexOf('function ' + name)) + 3);
+    const site = new Function('BUG_EPOCH', grab('bugOrder') + grab('bugDayNumber') + 'return { bugOrder, bugDayNumber };')(Date.UTC(2026, 11, 1));
+    for (let len = 1; len <= 40; len++) assert.deepEqual(site.bugOrder(len), v.bugOrder(len), 'ordre, ' + len + ' bugs');
+    for (const day of ['2026-12-01', '2026-12-31', '2027-03-15', '2026-11-20']) assert.equal(site.bugDayNumber(day), v.bugDayNumber(day), day);
+    assert.equal(v.bugDayNumber('2026-12-01'), 1);
+    const course = JSON.parse(fs.readFileSync(path.join(ROOT, 'course/fr/course.json'), 'utf8'));
+    const now = Date.UTC(2026, 11, 10, 12);
+    const b = v.bugForDay('2026-12-10', course.bugs, now);
+    assert.equal(b.id, course.bugs[v.bugOrder(course.bugs.length)[9]].id);
+    assert.ok(v.bugForDay('2026-12-11', course.bugs, now), "un jour d'avance (fuseau horaire)");
+    assert.equal(v.bugForDay('2026-12-12', course.bugs, now), null, "deux jours d'avance");
+    assert.equal(v.bugForDay('2026-12-08', course.bugs, now), null, 'deux jours de retard');
+    assert.equal(v.bugForDay('2026-12-1x', course.bugs, now), null);
+    assert.equal(v.BUG_LIMIT_MS, 330_000);
   });
 
   console.log(n + ' tests de la fonction verify OK');
