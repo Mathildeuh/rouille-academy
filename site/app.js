@@ -66,8 +66,149 @@ const local = {
   get(k, d) {
     try { return JSON.parse(localStorage.getItem('rouille.' + k)) ?? d; } catch (_) { return d; }
   },
-  set(k, v) { localStorage.setItem('rouille.' + k, JSON.stringify(v)); },
+  set(k, v) {
+    localStorage.setItem('rouille.' + k, JSON.stringify(v));
+    if (SYNC_KEYS.includes(k)) scheduleSync();
+  },
 };
+
+// ------------------------------------------------------------------ comptes (facultatif, version en ligne)
+// Connexion GitHub / Discord via Supabase, activée seulement si site/config.js est rempli (voir docs/COMPTES.md).
+// La progression reste d'abord dans le navigateur ; une fois connecté, elle est fusionnée avec celle du compte puis
+// synchronisée à chaque changement.
+
+const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
+const Account = { sb: null, user: null, timer: null };
+
+function accountEnabled() {
+  const c = window.ROUILLE_CONFIG || {};
+  return S.mode === 'static' && !!(c.supabaseUrl && c.supabaseAnonKey);
+}
+
+async function accountInit() {
+  if (!accountEnabled()) return;
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    const c = window.ROUILLE_CONFIG;
+    Account.sb = createClient(c.supabaseUrl, c.supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
+    const { data } = await Account.sb.auth.getSession();
+    if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    Account.user = data.session ? data.session.user : null;
+    Account.sb.auth.onAuthStateChange((_event, session) => {
+      const user = session ? session.user : null;
+      const changed = (user && user.id) !== (Account.user && Account.user.id);
+      Account.user = user;
+      if (changed && user) syncDown();
+      if (changed) renderHeader();
+    });
+    if (Account.user) await syncDown();
+  } catch (e) {
+    console.warn('Comptes indisponibles :', e);
+    Account.sb = null;
+  }
+  renderHeader();
+}
+
+function localProgress() {
+  return { done: local.get('done', {}), quiz: local.get('quiz', {}), defis: local.get('defis', {}), days: local.get('days', []) };
+}
+
+/** Fusionne deux progressions sans rien perdre : meilleure XP et meilleur quiz, meilleur temps aux défis, tous les jours joués. */
+function mergeProgress(a, b) {
+  const pick = (x, y, better) => {
+    const out = Object.assign({}, x);
+    for (const [k, v] of Object.entries(y || {})) if (typeof v === 'number') out[k] = out[k] === undefined ? v : better(out[k], v);
+    return out;
+  };
+  return {
+    done: pick(a.done, b.done, Math.max),
+    quiz: pick(a.quiz, b.quiz, Math.max),
+    defis: pick(a.defis, b.defis, Math.min),
+    days: [...new Set([...(a.days || []), ...(b.days || [])])].sort(),
+  };
+}
+
+async function syncDown() {
+  if (!Account.sb || !Account.user) return;
+  const { data, error } = await Account.sb.from('progress').select('data').eq('user_id', Account.user.id).maybeSingle();
+  if (error) return toast(esc(t('site.sync_error', { msg: error.message })));
+  const merged = mergeProgress(localProgress(), (data && data.data) || {});
+  for (const k of SYNC_KEYS) localStorage.setItem('rouille.' + k, JSON.stringify(merged[k]));
+  S.stats = staticStats();
+  await syncUp();
+  if (!location.hash.startsWith('#/defi/')) route();
+  toast(esc(t('site.synced')));
+}
+
+async function syncUp() {
+  if (!Account.sb || !Account.user) return;
+  const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: localProgress(), updated_at: new Date().toISOString() });
+  if (error) toast(esc(t('site.sync_error', { msg: error.message })));
+}
+
+function scheduleSync() {
+  if (!Account.user) return;
+  clearTimeout(Account.timer);
+  Account.timer = setTimeout(syncUp, 1200);
+}
+
+function accountName(u) {
+  const m = (u && u.user_metadata) || {};
+  return m.full_name || m.user_name || m.preferred_username || m.name || (u && u.email) || '';
+}
+function accountProvider(u) {
+  const p = (u && u.app_metadata && u.app_metadata.provider) || '';
+  return { github: 'GitHub', discord: 'Discord' }[p] || p;
+}
+
+function openLogin() {
+  let dlg = $('#login');
+  if (!dlg) {
+    dlg = h('<dialog class="login" id="login" aria-labelledby="login-h"><form method="dialog">' +
+      '<h2 id="login-h">' + esc(t('site.login_title')) + '</h2><p class="lead">' + esc(t('site.login_line')) + '</p>' +
+      '<div class="login-actions"><button class="btn primary" value="github">' + esc(t('site.login_github')) + '</button>' +
+      '<button class="btn" value="discord">' + esc(t('site.login_discord')) + '</button></div>' +
+      '<p class="note">' + esc(t('site.login_note')) + '</p>' +
+      '<button class="btn small login-close" value="">' + esc(t('site.login_close')) + '</button></form></dialog>');
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', async () => {
+      const provider = dlg.returnValue;
+      if (!provider || !Account.sb) return;
+      const { error } = await Account.sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+      if (error) toast(esc(t('site.sync_error', { msg: error.message })));
+    });
+  }
+  dlg.returnValue = '';
+  dlg.showModal();
+}
+
+async function logout() {
+  if (!Account.sb) return;
+  clearTimeout(Account.timer);
+  await syncUp();
+  await Account.sb.auth.signOut();
+  Account.user = null;
+  renderHeader();
+  route();
+}
+
+function accountSection() {
+  if (!accountEnabled() || !Account.sb) return '';
+  if (!Account.user) {
+    return '<div class="well account"><div><h2>' + esc(t('site.login_title')) + '</h2><p>' + esc(t('site.login_line')) + '</p></div>' +
+      '<button class="btn primary" type="button" data-login>' + esc(t('site.login')) + '</button></div>';
+  }
+  const u = Account.user;
+  const avatar = u.user_metadata && u.user_metadata.avatar_url;
+  return '<div class="well account">' + (avatar ? '<img src="' + esc(avatar) + '" alt="" width="56" height="56">' : '') +
+    '<div><h2>' + esc(accountName(u)) + '</h2><p>' + esc(t('site.account_as', { provider: accountProvider(u) })) + '</p></div>' +
+    '<button class="btn" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>';
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-login]')) openLogin();
+  else if (e.target.closest('[data-logout]')) logout();
+});
 
 function allExercises() {
   const out = [];
@@ -233,6 +374,7 @@ async function boot() {
   renderFooter();
   window.addEventListener('hashchange', route);
   route();
+  accountInit();
 }
 
 async function refreshStats() {
@@ -270,12 +412,15 @@ function renderHeader() {
     .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
   const s = S.stats;
-  $('#me').innerHTML = s
-    ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>'
-    : '<span class="chip mode">' + esc(t('site.static_mode')) + '</span>';
-  $('#me').setAttribute('aria-label', s ? t('site.profile') : t('site.static_mode'));
-  if (!s) $('#me').removeAttribute('href');
-  else $('#me').setAttribute('href', '#/profil');
+  const user = Account.user;
+  const canLogin = accountEnabled() && Account.sb && !user;
+  $('#me').innerHTML = (user ? '<span class="chip who">' + esc(accountName(user)) + '</span>' : '') +
+    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>'
+      : canLogin || user ? '' : '<span class="chip mode">' + esc(t('site.static_mode')) + '</span>');
+  $('#me').setAttribute('aria-label', s || user ? t('site.profile') : t('site.static_mode'));
+  if (s || user) $('#me').setAttribute('href', '#/profil');
+  else $('#me').removeAttribute('href');
+  $('#acct').innerHTML = canLogin ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
 }
 
 function renderFooter() {
@@ -485,15 +630,15 @@ function pagePath() {
 }
 
 function pageProfile() {
-  if (!S.stats) return pageHome();
-  const quiz = (S.stats.progress && S.stats.progress.quiz) || {};
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + scoreHtml() +
+  if (!S.stats && !Account.user) return pageHome();
+  const quiz = (S.stats && S.stats.progress && S.stats.progress.quiz) || {};
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + accountSection() + scoreHtml() +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
       return '<li><span>' + esc(ch ? ch.title : id) + '</span><b>' + q.best + '/' + q.total + '</b></li>';
     }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
-    ((S.stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) + '</h2></div>' + badgesHtml() : '') + '</div>';
+    (S.stats && (S.stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) + '</h2></div>' + badgesHtml() : '') + '</div>';
 }
 
 // ------------------------------------------------------------------ chapitre

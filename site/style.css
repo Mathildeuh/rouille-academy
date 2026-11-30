@@ -411,3 +411,24 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 .lesson-head { display: grid; gap: var(--space-md); justify-items: start; margin-bottom: var(--space-xl); }
 .lesson-head h1 { margin-bottom: 0; }
 .ex { scroll-margin-top: calc(var(--nav-h) + var(--space-md)); }
+
+/* ---------- accounts ---------- */
+.acct:empty, .me:empty { display: none; }
+.chip.who { border-color: var(--color-accent); color: var(--color-ink); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+dialog.login { width: min(30rem, calc(100% - 2 * var(--space-md))); padding: var(--space-xl); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 8px 8px 0 var(--color-accent); }
+dialog.login::backdrop { background: color-mix(in oklab, var(--color-shade) 80%, transparent); }
+dialog.login h2 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
+dialog.login .lead { margin-bottom: var(--space-lg); }
+.login-actions { display: grid; gap: var(--space-md); margin-bottom: var(--space-lg); }
+.login-actions .btn { width: 100%; }
+dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); }
+.account { display: flex; align-items: center; gap: var(--space-lg); flex-wrap: wrap; padding: var(--space-lg); margin-bottom: var(--space-2xl); }
+.account > div { flex: 1 1 16rem; min-width: 0; }
+.account h2 { font-size: var(--text-2xl); margin-bottom: var(--space-2xs); }
+.account p { color: var(--color-ink-2); }
+.account img { border: var(--rule-bar) solid var(--color-accent-2); border-radius: var(--radius-card); }
+@media (max-width: 40rem) {
+  .me .chip.who { display: none; }
+  .brand { font-size: var(--text-md); }
+  .brand svg { width: 24px; height: 24px; }
+}

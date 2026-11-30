@@ -70,6 +70,13 @@ jobs:
           cp -r site/* _site/
           cp -r course exercises projets _site/
           touch _site/.nojekyll
+      - name: Configurer les comptes (si les variables du dépôt existent)
+        if: vars.SUPABASE_URL != '' && vars.SUPABASE_ANON_KEY != ''
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          node -e 'const c={supabaseUrl:process.env.SUPABASE_URL,supabaseAnonKey:process.env.SUPABASE_ANON_KEY};require("fs").writeFileSync("_site/config.js","window.ROUILLE_CONFIG = "+JSON.stringify(c)+";\n")'
       - uses: actions/configure-pages@v5
         continue-on-error: true
       - uses: actions/upload-pages-artifact@v4

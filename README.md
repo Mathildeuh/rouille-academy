@@ -43,7 +43,7 @@ cargo rouille site
 
 Le site s'ouvre dans ton navigateur, en local uniquement. Il propose les leçons, les quiz, un **playground** pour tester du code, les **défis chronométrés**, un dictionnaire des erreurs et ton profil avec tes badges.
 
-Le même site peut être publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org), et la progression (XP, niveau, série) reste enregistrée dans le navigateur. Les mini-projets, les badges et l'extension VS Code demandent la version locale.
+Le même site peut être publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org), et la progression (XP, niveau, série) reste enregistrée dans le navigateur. Les mini-projets, les badges et l'extension VS Code demandent la version locale. Une connexion GitHub ou Discord, facultative, peut aussi sauvegarder cette progression dans un compte : voir [docs/COMPTES.md](docs/COMPTES.md).
 
 ### 3. Dans le terminal
 
