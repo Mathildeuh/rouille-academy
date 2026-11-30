@@ -504,11 +504,10 @@ function dayKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 /**
- * Les badges en ligne : les mêmes règles que la CLI (rouille/src/progress.rs), sauf les deux
- * badges des mini-projets, qu'on ne peut pas faire sur le site.
+ * Les badges en ligne : les mêmes règles que la CLI (rouille/src/progress.rs).
  */
 function staticBadges(done, quiz, defis, streak) {
-  const playable = allExercises().filter((e) => e.kind !== 'step');
+  const playable = allExercises();
   const isOk = (e) => done[e.id] !== undefined;
   const n = playable.filter(isOk).length;
   // Sans indice ni solution : l'XP complète a été gagnée.
@@ -517,6 +516,7 @@ function staticBadges(done, quiz, defis, streak) {
     const ch = S.course.chapters.find((c) => c.id === id);
     return !!ch && (ch.exercises || []).length > 0 && ch.exercises.every(isOk);
   };
+  const projectIds = S.course.chapters.filter((c) => c.kind === 'project').map((c) => c.id);
   const quizChapters = S.course.chapters.filter((c) => (c.quiz || []).length);
   const perfect = (c) => quiz[c.id] !== undefined && quiz[c.id] >= c.quiz.length;
   const defs = S.course.defis || [];
@@ -529,6 +529,8 @@ function staticBadges(done, quiz, defis, streak) {
     ['traits', chapterDone('traits') && chapterDone('generiques')],
     ['lifetimes', chapterDone('lifetimes')],
     ['fearless', chapterDone('concurrence')],
+    ['builder', projectIds.some(chapterDone)],
+    ['architect', projectIds.length > 0 && projectIds.every(chapterDone)],
     ['quiz1', quizChapters.some(perfect)],
     ['quiz_all', quizChapters.length > 0 && quizChapters.every(perfect)],
     ['defi1', defs.some((d) => defis[d.id] !== undefined)],
@@ -561,13 +563,12 @@ function staticStats(always) {
   let streak = 0;
   while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
   const all = allExercises();
-  const playable = all.filter((e) => e.kind !== 'step');
-  const next = playable.find((e) => !done[e.id]);
+  const playable = all;
+  const next = all.find((e) => e.kind !== 'step' && !done[e.id]);
   const total = {};
   for (const ch of S.course.chapters) total[ch.id] = (ch.quiz || []).length;
   return {
     xp, level, level_title: t('level.' + level), level_xp: LEVELS[level], next_xp: LEVELS[level + 1],
-    // En ligne, les étapes des mini-projets ne se font pas : elles ne comptent pas dans le total.
     done: playable.filter((e) => done[e.id] !== undefined).length, total: playable.length, streak, next: next && next.id,
     badges: staticBadges(done, quiz, local.get('defis', {}), streak),
     progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
@@ -1144,8 +1145,6 @@ function compareHtml() {
   const rows = [
     ['site.cmp_check', 'site.cmp_check_online', 'site.cmp_check_home'],
     ['site.cmp_progress', 'site.cmp_progress_online', 'site.cmp_progress_home'],
-    ['site.cmp_projects', 'site.cmp_projects_online', 'site.cmp_projects_home'],
-    ['site.cmp_badges', 'site.cmp_badges_online', 'site.cmp_badges_home'],
     ['site.cmp_editor', 'site.cmp_no', 'site.local_vscode_line'],
   ];
   const side = (key, col, cls) => '<div class="player ' + cls + '"><h3>' + esc(t(key)) + '</h3><dl>' +
@@ -1333,7 +1332,7 @@ function exerciseCard(e, current) {
   const markDone = () => { const st = $('.st', el); if (!$('.ok', st)) st.insertAdjacentHTML('afterbegin', starsHtml(starsFor(e)) + doneTag()); };
   let loaded = false;
   const load = async () => {
-    if (loaded || (S.mode === 'static' && e.kind !== 'step')) return;
+    if (loaded || S.mode === 'static') return;
     loaded = true;
     try {
       let code;
@@ -1389,8 +1388,6 @@ function exerciseCard(e, current) {
       res.innerHTML = '<div class="result warn"><b>' + esc(r.file) + '</b><pre class="code"><code>' + highlight(r.code) + '</code></pre></div>';
     };
     actions.prepend(bCheck, bHint, bSol);
-  } else if (e.kind === 'step') {
-    actions.innerHTML = '<p class="note">' + t('site.project_offline') + '</p>';
   } else {
     staticExercise(e, el, body, actions, res, markDone);
   }
@@ -1415,14 +1412,34 @@ function splitTests(code) {
 function tamperReason(code) {
   if (/macro_rules\s*!\s*(assert\w*|debug_assert\w*|panic|unreachable|todo|unimplemented)\b/.test(code)) return t('site.tests_tamper_macro');
   if (/#!\s*\[/.test(code)) return t('site.tests_tamper_attr');
-  if (/\bmod\s+tests\b/.test(code)) return t('site.tests_tamper_mod');
+  if (/\bmod\s+(tests|etape\d+)\b/.test(code)) return t('site.tests_tamper_mod');
   return '';
 }
 
+/**
+ * Mini-projets en ligne : le Playground ne compile qu'un fichier. On colle donc le lib.rs du joueur,
+ * puis chaque fichier de tests de l'étape (tests/etapeN.rs, cumulés) dans un module `etapeN`, où
+ * `<projet>::` devient `super::`. Renvoie [tests à afficher, tests à compiler].
+ */
+async function stepTests(e) {
+  const files = await Promise.all((e.tests || []).map(async (name) => {
+    const path = 'projets/' + e.package + '/tests/' + name + '.rs';
+    return [name, path, await exerciseSource(path)];
+  }));
+  const crate = new RegExp('\\b' + e.package + '::', 'g');
+  const shown = files.map(([, path, src]) => '// ' + path + '\n' + src.replace(/\s+$/, '')).join('\n\n') + '\n';
+  const run = files.map(([name, , src]) =>
+    '#[cfg(test)]\nmod ' + name + ' {\n#![allow(unused_imports)]\nuse super::*;\n' + src.replace(crate, 'super::') + '\n}').join('\n\n') + '\n';
+  return [shown, run];
+}
+
 function staticExercise(e, el, body, actions, res, markDone) {
-  const draftKey = 'draft.' + e.id;
+  const step = e.kind === 'step';
+  // Les étapes d'un projet partagent le même fichier, donc le même brouillon.
+  const draftKey = 'draft.' + (step ? e.file : e.id);
   const locked = !/\/\d+_tests\//.test(e.file);
   let tests = '';
+  let runTests = '';
   let original = null;
   let ed = null;
   let hintUsed = !!local.get('hint.' + e.id, false);
@@ -1431,13 +1448,14 @@ function staticExercise(e, el, body, actions, res, markDone) {
     if (ed) return;
     try {
       original = await exerciseSource(e.file);
+      if (step) [tests, runTests] = await stepTests(e);
     } catch (err) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
       return;
     }
     if (ed) return;
     let draft = local.get(draftKey, null);
-    if (locked) {
+    if (locked && !step) {
       [original, tests] = splitTests(original);
       if (typeof draft === 'string') draft = splitTests(draft)[0];
     }
@@ -1461,7 +1479,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
       const mine = locked ? splitTests(ed.value())[0] : ed.value();
       const why = locked ? tamperReason(mine) : '';
       if (why) throw new Error(why);
-      const r = await execute(locked ? mine + '\n' + tests : mine, true);
+      const r = await execute(step ? mine + '\n' + runTests : locked ? mine + '\n' + tests : mine, true);
       if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
@@ -1495,7 +1513,13 @@ function staticExercise(e, el, body, actions, res, markDone) {
   };
   actions.append(bCheck, bHint, bReset);
   // Remplace l'aperçu par l'éditeur dès que la carte s'ouvre.
-  $('.ex-head', el).addEventListener('click', () => { if (el.classList.contains('open')) mount(); });
+  $('.ex-head', el).addEventListener('click', () => {
+    if (!el.classList.contains('open')) return;
+    // Une autre étape a pu modifier le fichier commun entre-temps.
+    const draft = local.get(draftKey, null);
+    if (ed && step && typeof draft === 'string' && draft !== ed.value()) ed.setValue(draft);
+    mount();
+  });
   if (el.classList.contains('open')) mount();
 }
 
