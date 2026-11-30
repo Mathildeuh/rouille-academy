@@ -965,6 +965,15 @@ function focusChapter(focus, instant) {
       target.classList.add('current');
     }
     if (target && !target.classList.contains('open')) $('.ex-head', target).click();
+    // Cours, puis exercice : le premier exercice d'un arrêt se lit à partir de la partie de leçon qui le précède
+    // (le tout premier, depuis le début du chapitre).
+    const stop = target && target.closest('.ex-stop');
+    if (stop && $('.ex', stop) === target) {
+      let part = stop.previousElementSibling;
+      while (part && part.tagName !== 'H2') part = part.previousElementSibling;
+      const parts = [...$('#lesson', app).querySelectorAll('h2')];
+      target = part && parts.indexOf(part) > 0 ? part : $('.lesson-head', app) || part || target;
+    }
   }
   if (target) target.scrollIntoView({ block: 'start', behavior: instant || reduceMotion() ? 'auto' : 'smooth' });
 }
@@ -1191,7 +1200,7 @@ function zoneHtml(ch, idx, nx, offset, open, pq) {
     (levels.length ? '<span class="zone-count">' + esc(t('site.zone_levels', { n: doneCount, total: levels.length })) + '</span>' : '') +
     (project ? '' : '<span class="zone-stars">' + starsHtml(1, 'mini') + esc(t('site.zone_stars', { n: got, total: max })) + '</span>') +
     '<svg class="zone-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>' +
-    '<div class="zone-body"><p class="zone-lesson"><a class="btn small" href="#/c/' + esc(ch.id) + '">' + esc(t('site.home_next_chapter')) + '</a></p>' +
+    '<div class="zone-body">' +
     (levels.length ? '<div class="trail" style="--h:' + height + 'px">' +
       '<svg class="trail-line" viewBox="0 0 100 ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path class="todo" d="' + trailPath(points, levels.length - 1) + '"/>' +
