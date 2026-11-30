@@ -290,6 +290,7 @@
   "site.v_to_next": "{n} more XP to level {level}",
   "site.v_max": "Highest level reached",
   "site.v_hint_star": "Without a hint, you'd have earned 3 stars.",
+  "site.v_quiz": "On to the chapter quiz",
   "site.v_next": "Next level",
   "site.v_map": "See the map",
   "site.v_stay": "Stay here",

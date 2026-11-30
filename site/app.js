@@ -953,6 +953,16 @@ function nextExercise() {
   return all.find((e) => e.kind !== 'step' && !isDone(e.id));
 }
 
+/** Le chapitre dont tous les exercices sont faits mais pas le quiz, s'il vient avant le prochain exercice. */
+function pendingQuiz() {
+  const nx = nextExercise();
+  for (const ch of S.course.chapters) {
+    if (nx && (ch.exercises || []).some((x) => x.id === nx.id)) return null;
+    if ((ch.quiz || []).length && !quizStars(ch) && (ch.exercises || []).every((x) => isDone(x.id))) return ch;
+  }
+  return null;
+}
+
 /** Une ligne du menu (chapitre ou projet). */
 function chapterRow(ch, idx, cursor) {
   const exs = ch.exercises || [];
@@ -1052,7 +1062,7 @@ function trailPath(points, upto) {
   return d;
 }
 
-function zoneHtml(ch, idx, nx, offset, open) {
+function zoneHtml(ch, idx, nx, offset, open, pq) {
   const levels = zoneLevels(ch);
   const doneCount = levels.filter((l) => l.stars > 0).length;
   const got = levels.reduce((s, l) => s + l.stars, 0);
@@ -1072,7 +1082,7 @@ function zoneHtml(ch, idx, nx, offset, open) {
     decor = '<span class="trail-decor' + (complete ? ' won' : '') + '" style="--x:' + dx + '%;--y:' + points[far][1] + 'px" aria-hidden="true">' + CRAB + starsHtml(complete ? 3 : 0, 'decor-stars') + '</span>';
   }
   const nodes = levels.map((l, i) => {
-    const current = nx && l.kind === 'ex' && nx.id === l.id;
+    const current = pq ? l.kind === 'quiz' && pq.id === ch.id : nx && l.kind === 'ex' && nx.id === l.id;
     const state = l.stars ? 'done' : current ? 'current' : 'todo';
     const href = '#/c/' + ch.id + '/' + l.id;
     const label = t('site.node_label', { title: l.title, state: (state === 'done' ? t('site.node_done') : state === 'current' ? t('site.node_current') : t('site.node_todo')) });
@@ -1142,10 +1152,11 @@ function pathMap(list) {
   const nx = nextExercise();
   let offset = 0;
   // Seule la zone du prochain niveau est ouverte : les autres tiennent sur une ligne.
-  const here = nx ? list.find((ch) => (ch.exercises || []).some((e) => e.id === nx.id)) : null;
+  const pq = pendingQuiz();
+  const here = pq || (nx ? list.find((ch) => (ch.exercises || []).some((e) => e.id === nx.id)) : null);
   const openId = here ? here.id : '';
   return '<div class="map">' + list.map((ch, i) => {
-    const html = zoneHtml(ch, i, nx, offset, ch.id === openId);
+    const html = zoneHtml(ch, i, nx, offset, ch.id === openId, pq);
     offset += zoneLevels(ch).length;
     return html;
   }).join('') + '</div>';
@@ -1183,6 +1194,8 @@ function victory(e, r) {
   const all = allExercises();
   const at = all.findIndex((x) => x.id === e.id);
   const next = all.slice(at + 1).find((x) => !isDone(x.id)) || all.find((x) => !isDone(x.id));
+  const home = S.course.chapters.find((c) => (c.exercises || []).some((x) => x.id === e.id));
+  const quizNext = home && (home.quiz || []).length && !quizStars(home) && (home.exercises || []).every((x) => isDone(x.id)) ? home : null;
   const before = Math.max(0, (s ? s.xp : 0) - r.xp_gained);
   let dlg = $('#victory');
   if (dlg) dlg.remove();
@@ -1196,8 +1209,9 @@ function victory(e, r) {
       '<small class="muted">' + esc(s.next_xp ? t('site.v_to_next', { n: s.next_xp - s.xp, level: s.level + 1 }) : t('site.v_max')) + '</small></div>' : '') +
     (stars < 3 ? '<p class="note">' + esc(t('site.v_hint_star')) + '</p>' : '') +
     '<div class="login-actions">' +
-    (next ? '<a class="btn primary" href="#/c/' + esc(next.chapter) + '/' + esc(next.id) + '" data-v-go>' + esc(t('site.v_next')) + '</a>' : '') +
-    (!next && pathComplete() ? '<a class="btn primary" href="#/fin" data-v-go>' + esc(t('site.fin_go')) + '</a>' : '') +
+    (quizNext ? '<a class="btn primary" href="#/c/' + esc(quizNext.id) + '/quiz" data-v-go>' + esc(t('site.v_quiz')) + '</a>' : '') +
+    (next && !quizNext ? '<a class="btn primary" href="#/c/' + esc(next.chapter) + '/' + esc(next.id) + '" data-v-go>' + esc(t('site.v_next')) + '</a>' : '') +
+    (!next && !quizNext && pathComplete() ? '<a class="btn primary" href="#/fin" data-v-go>' + esc(t('site.fin_go')) + '</a>' : '') +
     '<a class="btn" href="#/parcours" data-v-go>' + esc(t('site.v_map')) + '</a>' +
     '<button class="btn small" value="">' + esc(t('site.v_stay')) + '</button></div></form></dialog>');
   document.body.appendChild(dlg);
