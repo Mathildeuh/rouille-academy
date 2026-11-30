@@ -75,3 +75,37 @@ $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- RGPD : suppression automatique des comptes inactifs depuis 2 ans.
+-- « Activité » = dernière connexion, dernière synchronisation de la progression ou dernier changement de pseudo.
+-- La progression et le profil partent avec le compte (on delete cascade).
+create or replace function public.delete_inactive_accounts()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  with gone as (
+    delete from auth.users u
+    where greatest(
+            u.created_at,
+            u.last_sign_in_at,
+            (select p.updated_at from public.progress p where p.user_id = u.id),
+            (select f.updated_at from public.profiles f where f.user_id = u.id)
+          ) < now() - interval '2 years'
+    returning 1
+  )
+  select count(*) into n from gone;
+  return n;
+end;
+$$;
+
+-- Personne ne peut l'appeler depuis le site : seule la tâche planifiée la lance.
+revoke all on function public.delete_inactive_accounts() from public, anon, authenticated;
+
+-- Tous les jours à 3 h 17 (UTC). Relancer ce script remplace la tâche au lieu de la dupliquer.
+create extension if not exists pg_cron;
+select cron.schedule('rouille-comptes-inactifs', '17 3 * * *', 'select public.delete_inactive_accounts()');
