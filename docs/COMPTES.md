@@ -116,3 +116,12 @@ Une fois la fonction en place, chacun peut faire compter ses réussites passées
 - Un compte peut aussi être supprimé à la main dans **Authentication → Users**.
 - **Comptes inactifs (RGPD).** Une tâche planifiée (`pg_cron`, tous les jours à 3 h 17 UTC) supprime les comptes sans aucune activité depuis 2 ans : ni connexion, ni synchronisation, ni changement de pseudo. La durée se règle dans `delete_inactive_accounts()` (`interval '2 years'`). Pour voir la tâche et ses exécutions : **Integrations → Cron** dans Supabase. Le site prévient les visiteurs dans la fenêtre de connexion et dans **Mon profil**.
 - **Projet déjà en place ?** Ré-exécute tout `supabase/schema.sql` dans le SQL Editor : il ne casse rien et ajoute ce qui manque (pseudos, suppression de compte).
+
+## Mettre à jour supabase-js
+
+Le site ne charge aucun module à la volée : `site/vendor/supabase-js-<version>.js` est le fichier `dist/umd/supabase.js` du paquet npm officiel, copié tel quel, et `app.js` (constante `SUPABASE_JS`) donne son empreinte SHA-384, que le navigateur vérifie avant de l'exécuter.
+
+1. `npm pack @supabase/supabase-js@<version>` dans un dossier temporaire, puis extraire l'archive.
+2. Copier `package/dist/umd/supabase.js` vers `site/vendor/supabase-js-<version>.js` (et supprimer l'ancien).
+3. Calculer l'empreinte : `node -e "console.log('sha384-'+require('crypto').createHash('sha384').update(require('fs').readFileSync(process.argv[1])).digest('base64'))" site/vendor/supabase-js-<version>.js`
+4. Mettre le nom du fichier et l'empreinte dans `SUPABASE_JS` (site/app.js). `node site/test/security.js` vérifie que les deux correspondent.

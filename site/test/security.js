@@ -187,10 +187,23 @@ test("classement : le plafond d'XP du serveur reste au-dessus du maximum du cour
   assert.match(sql, /in_ranking boolean not null default false/);
 });
 
-test('module tiers (connexion) : version exacte, jamais « la dernière 2.x »', () => {
-  const imports = app.match(/import\('https:\/\/esm\.sh\/[^']+'\)/g) || [];
-  assert.ok(imports.length > 0, 'import esm.sh introuvable');
-  for (const i of imports) assert.match(i, /@\d+\.\d+\.\d+'\)$/, i);
+test('aucun script ni police chargé hors du site ; supabase-js figé et vérifié par son empreinte', () => {
+  // plus de module à la volée (esm.sh) ni de polices Google : tout vient du site
+  assert.doesNotMatch(app, /import\(\s*['"]https?:/, 'import() distant dans app.js');
+  const html = read('site/index.html');
+  for (const host of ['esm.sh', 'googleapis', 'gstatic']) {
+    assert.ok(!html.includes(host), host + ' dans index.html');
+    assert.ok(!read('rouille/src/server.rs').includes(host), host + ' dans la CSP du serveur local');
+  }
+  // le fichier copié correspond à l'empreinte que le navigateur exige
+  const m = app.match(/const SUPABASE_JS = \{ src: '([^']+)', integrity: '(sha384-[^']+)' \};/);
+  assert.ok(m, 'SUPABASE_JS introuvable');
+  const file = fs.readFileSync(path.join(ROOT, 'site', m[1]));
+  assert.equal('sha384-' + crypto.createHash('sha384').update(file).digest('base64'), m[2], 'empreinte de ' + m[1]);
+  assert.match(m[1], /-\d+\.\d+\.\d+\.js$/, 'version exacte dans le nom du fichier');
+  // chaque police déclarée existe
+  const fonts = read('site/fonts/fonts.css');
+  for (const [, f] of fonts.matchAll(/url\("([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'site/fonts', f)), f);
 });
 
 console.log(n + ' tests de sécurité OK');

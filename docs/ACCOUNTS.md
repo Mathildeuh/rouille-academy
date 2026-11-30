@@ -116,3 +116,12 @@ Once the function is live, anyone can count their past successes from the leader
 - An account can also be deleted by hand in **Authentication → Users**.
 - **Inactive accounts (GDPR).** A scheduled job (`pg_cron`, every day at 3:17 UTC) deletes accounts with no activity at all for 2 years: no sign-in, no sync, no username change. The duration is set in `delete_inactive_accounts()` (`interval '2 years'`). To see the job and its runs: **Integrations → Cron** in Supabase. The site warns visitors in the sign-in window and in **My profile**.
 - **Project already set up?** Re-run the whole `supabase/schema.sql` in the SQL Editor: it breaks nothing and adds what's missing (usernames, account deletion).
+
+## Updating supabase-js
+
+The site loads no module on the fly: `site/vendor/supabase-js-<version>.js` is the `dist/umd/supabase.js` file from the official npm package, copied as is, and `app.js` (the `SUPABASE_JS` constant) holds its SHA-384 hash, which the browser checks before running it.
+
+1. `npm pack @supabase/supabase-js@<version>` in a temporary folder, then extract the archive.
+2. Copy `package/dist/umd/supabase.js` to `site/vendor/supabase-js-<version>.js` (and delete the old one).
+3. Compute the hash: `node -e "console.log('sha384-'+require('crypto').createHash('sha384').update(require('fs').readFileSync(process.argv[1])).digest('base64'))" site/vendor/supabase-js-<version>.js`
+4. Put the file name and the hash in `SUPABASE_JS` (site/app.js). `node site/test/security.js` checks that they match.

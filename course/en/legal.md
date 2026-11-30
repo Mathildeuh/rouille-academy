@@ -32,8 +32,6 @@ Nothing is posted on your GitHub or Discord account. This data is only used to r
 The site relies on a few outside services. As with any web page, they receive your IP address when your browser contacts them:
 
 - **Rust Playground** (play.rust-lang.org): the code you check is sent there to be compiled and run (by your browser, and also by our server when you are signed in);
-- **Google Fonts**: the site's typefaces;
-- **esm.sh**: the module used to sign in to an account;
 - **GitHub or Discord**: only if you sign in with them, and to show your avatar. Leaderboard avatars are loaded from their servers, without sending the page address.
 
 ## Your rights

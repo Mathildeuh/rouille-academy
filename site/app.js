@@ -7,7 +7,15 @@ const S = { mode: 'static', lang: 'fr', course: null, ui: {}, errors: {}, lints:
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = $('#app');
 // Les fichiers du cours sont revalidés à chaque chargement : jamais de vieux textes après une mise à jour.
-const FRESH = { cache: 'no-cache' };
+// Version du site : la CI ajoute ?v=<commit> à app.js. En ligne, les fichiers du cours prennent la même
+// version dans leur adresse et gardent le cache du navigateur tant qu'elle ne change pas ; sans version
+// (serveur local, développement), on revalide à chaque fois.
+const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (_) { return ''; } })();
+const FRESH = VER ? {} : { cache: 'no-cache' };
+/** Adresse d'un fichier du site, avec la version quand il y en a une. */
+function asset(url) {
+  return VER ? url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(VER) : url;
+}
 const REPO = 'https://github.com/Mathildeuh/rouille-academy';
 const CRAB = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7c-4.4 0-7.5 2.6-7.5 5.6 0 1.2.5 2.3 1.4 3.2L4 18.3l1.2.9 1.9-2.4c1.3.7 3 1.2 4.9 1.2s3.6-.5 4.9-1.2l1.9 2.4 1.2-.9-1.9-2.5c.9-.9 1.4-2 1.4-3.2C19.5 9.6 16.4 7 12 7zm-2.5 4a1 1 0 110 2 1 1 0 010-2zm5 0a1 1 0 110 2 1 1 0 010-2zM3.5 4.5C2 5.6 1.6 7.8 2.7 9.3L4.3 8C3.8 7.4 3.9 6.4 4.5 5.9l1 1.3L6.6 6 4.7 3.6zm17 0L19.3 3.6 17.4 6l1.1 1.2 1-1.3c.6.5.7 1.5.2 2.1l1.6 1.3c1.1-1.5.7-3.7-.8-4.8zM2 13h2.3v1.4H2zm17.7 0H22v1.4h-2.3z"/></svg>';
 const PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
@@ -95,10 +103,29 @@ function accountEnabled() {
   return S.mode === 'static' && !!(c.supabaseUrl && c.supabaseAnonKey);
 }
 
+/**
+ * supabase-js 2.120.0, copié tel quel depuis le paquet npm officiel (dist/umd) dans site/vendor/ : aucun
+ * module tiers chargé à la volée, et le navigateur refuse le fichier si son empreinte (SRI) ne correspond pas.
+ * Mise à jour : voir docs/COMPTES.md, « Mettre à jour supabase-js ».
+ */
+const SUPABASE_JS = { src: 'vendor/supabase-js-2.120.0.js', integrity: 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV' };
+function loadSupabase() {
+  if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = SUPABASE_JS.src;
+    s.integrity = SUPABASE_JS.integrity;
+    s.crossOrigin = 'anonymous';
+    s.onload = () => (window.supabase && window.supabase.createClient ? ok(window.supabase) : ko(new Error('supabase-js')));
+    s.onerror = () => ko(new Error('supabase-js'));
+    document.head.appendChild(s);
+  });
+}
+
 async function accountInit() {
   if (!accountEnabled()) return;
   try {
-    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.120.0');
+    const { createClient } = await loadSupabase();
     const c = window.ROUILLE_CONFIG;
     Account.sb = createClient(c.supabaseUrl, c.supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
     const { data } = await Account.sb.auth.getSession();
@@ -843,10 +870,10 @@ async function setLang(code) {
 /** Fichier d'exercice : la version traduite (course/<langue>/…) si elle existe, sinon l'originale. */
 async function exerciseSource(file) {
   if (S.lang !== 'fr') {
-    const r = await fetch('course/' + S.lang + '/' + file, FRESH);
+    const r = await fetch(asset('course/' + S.lang + '/' + file), FRESH);
     if (r.ok) return r.text();
   }
-  const r = await fetch(file, FRESH);
+  const r = await fetch(asset(file), FRESH);
   if (!r.ok) throw new Error(file + ' : ' + r.status);
   return r.text();
 }
@@ -862,15 +889,21 @@ async function boot() {
   } catch (_) {
     S.mode = 'static';
     S.lang = pickLang();
+    // en ligne : les quatre fichiers du cours d'un coup, plus en deux vagues
     const base = 'course/' + S.lang + '/';
-    [S.course, S.ui] = await Promise.all([getJSON(base + 'course.json'), getJSON(base + 'ui.json')]);
+    [S.course, S.ui, S.errors, S.lints] = await Promise.all([
+      getJSON(asset(base + 'course.json')), getJSON(asset(base + 'ui.json')),
+      getJSON(asset(base + 'errors.json')).catch(() => ({})), getJSON(asset(base + 'lints.json')).catch(() => []),
+    ]);
     S.stats = staticStats();
   }
-  const base = 'course/' + S.lang + '/';
-  [S.errors, S.lints] = await Promise.all([
-    getJSON(base + 'errors.json').catch(() => ({})),
-    getJSON(base + 'lints.json').catch(() => []),
-  ]);
+  if (S.mode === 'local') {
+    const base = 'course/' + S.lang + '/';
+    [S.errors, S.lints] = await Promise.all([
+      getJSON(base + 'errors.json').catch(() => ({})),
+      getJSON(base + 'lints.json').catch(() => []),
+    ]);
+  }
   document.documentElement.lang = S.lang;
   trackHeader();
   document.title = t('site.doc_title');
@@ -2051,7 +2084,7 @@ async function pageChapter(id, focus) {
   renderSide(ch, focus);
   let md = '';
   try {
-    const r = await fetch('course/' + S.lang + '/' + ch.lesson, FRESH);
+    const r = await fetch(asset('course/' + S.lang + '/' + ch.lesson), FRESH);
     md = r.ok ? await r.text() : '';
   } catch (_) { /* rien */ }
   const lesson = $('#lesson');
@@ -2251,10 +2284,10 @@ async function stepTests(e) {
 async function solutionSource(file) {
   const rel = 'solutions/' + file.replace(/^exercises\//, '');
   if (S.lang !== 'fr') {
-    const r = await fetch('course/' + S.lang + '/' + rel, FRESH);
+    const r = await fetch(asset('course/' + S.lang + '/' + rel), FRESH);
     if (r.ok) return ['course/' + S.lang + '/' + rel, await r.text()];
   }
-  const r = await fetch(rel, FRESH);
+  const r = await fetch(asset(rel), FRESH);
   if (!r.ok) throw new Error(rel + ' : ' + r.status);
   return [rel, await r.text()];
 }
@@ -2917,7 +2950,7 @@ async function pageDefi(id) {
     '<div class="well brief lesson" id="brief"></div>' +
     '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(d.time) + '</span><br><small class="muted">' + esc(t('site.time')) + ', ' + esc(t('site.difficulty', { n: d.difficulty })) + '</small></div>' +
     '<p>' + esc(t('site.defi_ready')) + '</p></div></div>';
-  fetch('course/' + S.lang + '/' + d.file, FRESH).then((r) => (r.ok ? r.text() : '')).then((src) => {
+  fetch(asset('course/' + S.lang + '/' + d.file), FRESH).then((r) => (r.ok ? r.text() : '')).then((src) => {
     const box = $('#brief');
     if (!box) return;
     const md = defiBrief(src);
@@ -2935,7 +2968,7 @@ async function pageDefi(id) {
         code = r.code;
         start = r.start * 1000;
       } else {
-        code = await (await fetch('course/' + S.lang + '/' + d.file, FRESH)).text();
+        code = await (await fetch(asset('course/' + S.lang + '/' + d.file), FRESH)).text();
         start = Date.now();
         verifyOnServer({ action: 'start', kind: 'defi', id });
       }
@@ -3062,7 +3095,7 @@ async function pageLegal() {
   app.innerHTML = '<div class="container page"><article class="lesson legal-page" id="legal">' + loadingHtml() + '</article></div>';
   let md = '';
   try {
-    const r = await fetch('course/' + S.lang + '/legal.md', FRESH);
+    const r = await fetch(asset('course/' + S.lang + '/legal.md'), FRESH);
     md = r.ok ? await r.text() : '';
   } catch (_) { /* rien */ }
   const box = $('#legal');

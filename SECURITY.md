@@ -19,7 +19,7 @@ Merci de ne pas ouvrir de ticket public. Passe par **Security → Report a vulne
 **Site en ligne**
 
 - Tout texte affiché passe par un échappement HTML. Les liens du markdown n'acceptent que `http(s)`, `#` et les chemins relatifs.
-- Une CSP n'autorise que les scripts du site, le client Supabase (esm.sh) et le Playground Rust.
+- Une CSP n'autorise que les scripts du site, le client Supabase (copié sur le site, vérifié par son empreinte SHA-384) et le Playground Rust ; les polices sont aussi servies par le site.
 - Une progression importée ou venue d'un compte est nettoyée : seulement des niveaux qui existent et des valeurs possibles.
 - Le code envoyé au Playground ne peut pas neutraliser les tests (macros d'assertion redéfinies, attributs de crate, module `tests`).
 
@@ -57,7 +57,7 @@ Please don't open a public issue. Use **Security → Report a vulnerability** on
 **Online site**
 
 - Every displayed text is HTML-escaped. Markdown links only accept `http(s)`, `#` and relative paths.
-- A CSP only allows the site's own scripts, the Supabase client (esm.sh) and the Rust Playground.
+- A CSP only allows the site's own scripts, the Supabase client (copied onto the site, checked by its SHA-384 hash) and the Rust Playground; fonts are served by the site too.
 - Progress that is imported or comes from an account is cleaned: only existing levels and possible values.
 - Code sent to the Playground can't disable the tests (redefined assertion macros, crate attributes, a `tests` module).
 

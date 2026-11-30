@@ -135,7 +135,7 @@ fn read_req(stream: impl Read) -> Option<Req> {
 /// Le site local n'appelle que sa propre API : le code est vérifié par cargo sur la machine.
 /// Le hash autorise le seul script en ligne d'index.html (il ajoute la classe `js`).
 pub const CSP: &str = "default-src 'self'; script-src 'self' 'sha256-YhVlpDxNyIsAybqRrZ7cbqsYWat8z7uf9AC7zyvMKo0='; \
-style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; \
+style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; \
 img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 fn head(status: &str, ctype: &str, len: usize) -> String {
