@@ -994,6 +994,8 @@ const SOUNDS = {
   wrong: [[196, 0, 0.18, 'sawtooth', 0.035]],
   go: [[440, 0, 0.1], [440, 0.3, 0.1], [880, 0.6, 0.28]],
   tap: [[660, 0, 0.05, 'triangle']],
+  // game over : quatre notes qui descendent, puis une note grave qui traîne
+  gameover: [[494, 0, 0.16], [466, 0.18, 0.16], [440, 0.36, 0.16], [415, 0.54, 0.16], [208, 0.74, 0.12], [196, 0.88, 0.6, 'triangle', 0.08]],
 };
 const Sfx = { ctx: null };
 function soundOn() {
@@ -1519,16 +1521,217 @@ function pageEnd() {
     '<p class="end-rank">' + esc(t('site.score_title', { n: s.level, title: s.level_title })) + ' <span class="muted">' + s.xp + ' XP</span></p>' +
     '<div class="score end-score">' + fig(f.done, f.total, 'site.fig.done') + fig(f.stars, f.starsMax, 'site.fig.stars') +
     fig(f.badges, f.badgesMax, 'site.fig.badges') + fig(f.defis, f.defisMax, 'site.fig.defis_done') + fig(f.days, 0, 'site.fig.days') + '</div>' +
-    '<div class="end-actions"><button class="btn primary" type="button" data-share>' + esc(t('site.fin_share')) + '</button></div></section>' +
+    '<div class="end-diploma"><label class="field"><span>' + esc(t('site.diploma_name')) + '</span>' +
+    '<input id="diploma-name" maxlength="40" autocomplete="name" spellcheck="false" value="' + esc(name) + '"></label>' +
+    '<div class="end-actions"><button class="btn primary" type="button" data-diploma>' + esc(t('site.diploma_btn')) + '</button>' +
+    '<button class="btn" type="button" data-share>' + esc(t('site.fin_share')) + '</button></div></div></section>' +
     '<section class="end-next" aria-labelledby="end-next-h"><h2 id="end-next-h">' + esc(t('site.fin_next_title')) + '</h2><ul>' +
     '<li><a href="#/defis">' + esc(t('site.fin_next_defis')) + '</a></li>' +
     '<li><a href="' + BOOK_URL + '" rel="noopener">' + esc(t('site.fin_next_book')) + '</a></li>' +
     '<li><a href="' + RBE_URL + '" rel="noopener">' + esc(t('site.fin_next_rbe')) + '</a></li></ul></section></div>';
   $('[data-share]', app).addEventListener('click', () => shareEnd(s, f));
+  $('[data-diploma]', app).addEventListener('click', (ev) => downloadDiploma(ev.currentTarget, s, f));
   if (!local.get('end_seen', false)) {
     local.set('end_seen', true);
     confetti();
   }
+}
+
+// ------------------------------------------------------------------ diplôme (PDF)
+
+/**
+ * Le diplôme est dessiné sur un canvas (A4 paysage), puis glissé tel quel dans un PDF d'une page écrit à la main :
+ * aucune bibliothèque, rien n'est envoyé nulle part. Couleurs : les jetons --diploma-* (le diplôme garde son papier
+ * clair, quel que soit le thème du site).
+ */
+async function downloadDiploma(btn, s, f) {
+  const input = $('#diploma-name');
+  const name = input.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) { input.focus(); toast(esc(t('site.diploma_need_name'))); return; }
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = t('site.diploma_wip');
+  try {
+    const canvas = await drawDiploma(name, s, f);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92));
+    const pdf = jpegPdf(new Uint8Array(await blob.arrayBuffer()), canvas.width, canvas.height);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(pdf);
+    a.download = t('site.diploma_file') + '.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    sfx('level');
+  } catch (_) {
+    toast(esc(t('site.diploma_fail')));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+async function drawDiploma(name, s, f) {
+  const W = 2480, H = 1754;
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n) => css.getPropertyValue(n).trim();
+  const C = { paper: tok('--diploma-paper'), ink: tok('--diploma-ink'), muted: tok('--diploma-muted'), teal: tok('--diploma-teal'), gold: tok('--diploma-gold'), red: tok('--diploma-red') };
+  const F = { display: tok('--font-display'), body: tok('--font-body'), pixel: tok('--font-outlier') };
+  await Promise.all(['400 120px ' + F.display, '400 40px ' + F.body, '700 40px ' + F.body, '700 60px ' + F.pixel].map((x) => document.fonts.load(x).catch(() => {})));
+
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const center = (txt, y, font, color) => { g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.fillText(txt, W / 2, y); };
+  const fit = (txt, max, size, family, weight = '400') => {
+    while (size > 40) { g.font = weight + ' ' + size + 'px ' + family; if (g.measureText(txt).width <= max) break; size -= 4; }
+    return weight + ' ' + size + 'px ' + family;
+  };
+
+  // papier et trame de points
+  g.fillStyle = C.paper;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = C.ink;
+  g.globalAlpha = 0.05;
+  for (let y = 150; y < H - 140; y += 36) for (let x = 150; x < W - 140; x += 36) g.fillRect(x, y, 4, 4);
+  g.globalAlpha = 1;
+
+  // cadre d'arcade : bande turquoise aux coins en escalier, filet doré à l'intérieur
+  const o = 56, band = 30;
+  g.fillStyle = C.teal;
+  g.fillRect(o, o, W - 2 * o, band);
+  g.fillRect(o, H - o - band, W - 2 * o, band);
+  g.fillRect(o, o, band, H - 2 * o);
+  g.fillRect(W - o - band, o, band, H - 2 * o);
+  g.fillStyle = C.paper;
+  for (const [cx, cy, dx, dy] of [[o, o, 1, 1], [W - o, o, -1, 1], [o, H - o, 1, -1], [W - o, H - o, -1, -1]]) {
+    g.fillRect(cx - (dx < 0 ? band : 0), cy - (dy < 0 ? band : 0), band, band);
+  }
+  g.fillStyle = C.teal;
+  for (const [cx, cy, dx, dy] of [[o, o, 1, 1], [W - o, o, -1, 1], [o, H - o, 1, -1], [W - o, H - o, -1, -1]]) {
+    g.fillRect(cx + dx * band - (dx < 0 ? band : 0), cy + dy * band - (dy < 0 ? band : 0), band, band);
+  }
+  g.strokeStyle = C.gold;
+  g.lineWidth = 8;
+  g.strokeRect(o + band + 36, o + band + 36, W - 2 * (o + band + 36), H - 2 * (o + band + 36));
+
+  // Ferris et le nom du site
+  const crab = new Image();
+  crab.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CRAB.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('fill="currentColor"', 'fill="' + C.teal + '" width="240" height="240"'));
+  await crab.decode().catch(() => {});
+  if (crab.complete && crab.naturalWidth) g.drawImage(crab, W / 2 - 75, 185, 150, 150);
+  g.font = '400 60px ' + F.display;
+  const w1 = g.measureText('ROUILLE').width, w2 = g.measureText('ACADEMY').width;
+  g.textAlign = 'left';
+  g.fillStyle = C.ink;
+  g.fillText('ROUILLE', W / 2 - (w1 + w2) / 2, 400);
+  g.fillStyle = C.teal;
+  g.fillText('ACADEMY', W / 2 - (w1 + w2) / 2 + w1, 400);
+
+  // titre, avec le léger décalage de couleurs des titres du site
+  const title = t('site.diploma_title').toUpperCase();
+  const tf = fit(title, W - 600, 180, F.display);
+  center(title, 626, tf, C.red);
+  g.globalAlpha = 0.9;
+  center(title, 626, tf, C.teal);
+  g.globalAlpha = 1;
+  g.save();
+  g.translate(-5, 0);
+  center(title, 626, tf, C.red);
+  g.restore();
+  g.save();
+  g.translate(5, 0);
+  center(title, 626, tf, C.teal);
+  g.restore();
+  center(title, 626, tf, C.ink);
+  center(t('site.diploma_sub'), 712, '700 46px ' + F.body, C.ink);
+
+  // la personne
+  center(t('site.diploma_to'), 846, '400 40px ' + F.body, C.muted);
+  const nf = fit(name, W - 700, 136, F.display);
+  center(name, 1000, nf, C.ink);
+  g.font = nf;
+  const nw = Math.min(g.measureText(name).width + 120, W - 600);
+  g.fillStyle = C.gold;
+  g.fillRect(W / 2 - nw / 2, 1036, nw, 10);
+  center(t('site.diploma_line', { chapters: lessons().length, projects: projects().length, done: f.done }), 1130, '400 40px ' + F.body, C.ink);
+
+  // les chiffres, en cases d'arcade
+  const cells = [[String(s.xp), 'XP'], [String(s.level), t('site.diploma_level')], [f.defis + '/' + f.defisMax, t('site.diploma_defis')], [f.badges + '/' + f.badgesMax, t('site.diploma_badges')]];
+  const cw = 360, ch = 150, gap = 44, x0 = W / 2 - (cells.length * cw + (cells.length - 1) * gap) / 2, y0 = 1210;
+  cells.forEach(([big, small], i) => {
+    const x = x0 + i * (cw + gap);
+    g.fillStyle = C.gold;
+    g.fillRect(x + 10, y0 + 10, cw, ch);
+    g.fillStyle = C.paper;
+    g.fillRect(x, y0, cw, ch);
+    g.strokeStyle = C.ink;
+    g.lineWidth = 6;
+    g.strokeRect(x, y0, cw, ch);
+    g.textAlign = 'center';
+    g.fillStyle = C.ink;
+    g.font = fit(big, cw - 40, 64, F.pixel, '700');
+    g.fillText(big, x + cw / 2, y0 + 82);
+    g.font = '700 30px ' + F.body;
+    g.fillStyle = C.muted;
+    g.fillText(small, x + cw / 2, y0 + 126);
+  });
+
+  // date, adresse du site, sceau
+  const date = new Date().toLocaleDateString(S.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  g.textAlign = 'left';
+  g.font = '700 36px ' + F.body;
+  g.fillStyle = C.ink;
+  g.fillText(t('site.diploma_date', { date }), 250, 1548);
+  const url = ((window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0]).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  center(url, 1548, '400 30px ' + F.body, C.muted);
+  const sx = W - 360, sy = 1520, r = 104;
+  g.beginPath();
+  g.arc(sx, sy, r, 0, Math.PI * 2);
+  g.fillStyle = C.gold;
+  g.fill();
+  g.beginPath();
+  g.arc(sx, sy, r - 16, 0, Math.PI * 2);
+  g.setLineDash([10, 10]);
+  g.strokeStyle = C.paper;
+  g.lineWidth = 5;
+  g.stroke();
+  g.setLineDash([]);
+  g.textAlign = 'center';
+  g.fillStyle = C.ink;
+  g.font = '700 44px ' + F.pixel;
+  g.fillText('RUST', sx, sy - 4);
+  g.font = '700 32px ' + F.pixel;
+  g.fillText('100%', sx, sy + 40);
+  return cv;
+}
+
+/** Un PDF d'une page A4 paysage qui contient une seule image JPEG, pleine page. */
+function jpegPdf(jpeg, w, h) {
+  const enc = new TextEncoder();
+  const parts = [], offs = [];
+  let len = 0;
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => {
+    offs[n] = len;
+    push(n + ' 0 obj\n' + body);
+    if (stream) { push('\nstream\n'); push(stream); push('\nendstream'); }
+    push('\nendobj\n');
+  };
+  const PW = 842, PH = 595;
+  const draw = enc.encode('q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q');
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4, '<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>', jpeg);
+  obj(5, '<< /Length ' + draw.length + ' >>', draw);
+  obj(6, '<< /Title (Rouille Academy) /Producer (Rouille Academy) >>');
+  const xref = len;
+  push('xref\n0 7\n0000000000 65535 f \n' + offs.slice(1).map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join(''));
+  push('trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(parts, { type: 'application/pdf' });
 }
 
 async function shareEnd(s, f) {
@@ -2816,6 +3019,7 @@ async function pageDefi(id) {
     bCheck.onclick = verify;
     const bQuit = h('<button class="btn" type="button">' + esc(t('vs.lens.abandon')) + '</button>');
     bQuit.onclick = async () => {
+      sfx('gameover');
       if (S.mode === 'local') await post('/api/defi/abandon').catch(() => {});
       location.hash = '#/defis';
     };

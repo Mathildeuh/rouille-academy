@@ -538,8 +538,8 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 .account p { color: var(--color-ink-2); }
 .account img { border: var(--rule-bar) solid var(--color-accent-2); border-radius: var(--radius-card); }
 /* très petits écrans : la marque se resserre pour que l'en-tête tienne sur une ligne (le lien garde son nom complet) */
-@media (max-width: 30rem) { .brand b { display: none; } }
-@media (max-width: 25rem) { .brand span { display: none; } }
+/* sous 30rem, le crabe seul : le texte poussait les boutons de l'en-tête sur une deuxième ligne */
+@media (max-width: 30rem) { .brand b, .brand span { display: none; } }
 @media (max-width: 40rem) {
   .brand { font-size: var(--text-md); }
   .brand svg { width: 24px; height: 24px; }
@@ -736,10 +736,12 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .end-card h2 b { font-weight: 400; color: var(--color-accent); }
 .end-who { font-size: var(--text-xl); font-weight: 700; margin: var(--space-sm) 0 var(--space-2xs); }
 .end-rank { color: var(--color-ink-2); margin-bottom: var(--space-lg); }
-.end-score { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); border-top: var(--rule-hair) solid var(--color-rule); }
+.end-score { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); border-top: var(--rule-hair) solid var(--color-rule); }
 .end-score > div, .end-score > div:first-child { border-left: 0; padding: var(--space-lg) var(--space-md) var(--space-md) 0; }
 .end-score .figure small { font-size: 0.4em; color: var(--color-ink-2); }
-.end-actions { margin-top: var(--space-md); }
+.end-score .figure { font-size: var(--text-3xl); white-space: nowrap; }
+.end-actions { margin-top: var(--space-md); display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.end-diploma { margin-top: var(--space-lg); max-width: 32rem; }
 .end-next h2 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
 .end-next ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
 .end-next a { font-weight: 700; }
