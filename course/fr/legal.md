@@ -18,7 +18,8 @@ Le compte est facultatif et sert à retrouver ta progression sur plusieurs appar
 
 - l'identifiant du compte, le nom et l'avatar fournis par GitHub ou Discord ;
 - le pseudo que tu choisis ;
-- ta progression (niveaux réussis, quiz, défis).
+- ta progression (niveaux réussis, quiz, défis) ;
+- tes réussites revérifiées par le serveur et tes temps de défi, pour le classement. Le code envoyé pour cette vérification n'est pas gardé.
 
 Rien n'est publié sur ton compte GitHub ou Discord. Ces données servent uniquement à faire fonctionner le service, que tu as demandé en te connectant.
 
@@ -30,7 +31,7 @@ Rien n'est publié sur ton compte GitHub ou Discord. Ces données servent unique
 
 Le site s'appuie sur quelques services extérieurs. Comme pour toute page web, ils reçoivent ton adresse IP quand ton navigateur les contacte :
 
-- **Playground Rust** (play.rust-lang.org) : le code que tu fais vérifier y est envoyé pour être compilé et exécuté ;
+- **Playground Rust** (play.rust-lang.org) : le code que tu fais vérifier y est envoyé pour être compilé et exécuté (par ton navigateur, et aussi par notre serveur quand tu es connecté) ;
 - **Google Fonts** : les polices d'écriture du site ;
 - **esm.sh** : le module qui permet de se connecter à un compte ;
 - **GitHub ou Discord** : seulement si tu te connectes avec, et pour afficher ton avatar. Les avatars du classement sont chargés depuis leurs serveurs, sans transmettre l'adresse de la page.

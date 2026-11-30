@@ -164,7 +164,14 @@ test("classement : le plafond d'XP du serveur reste au-dessus du maximum du cour
   const sql = read('supabase/schema.sql');
   const cap = Number((sql.match(/check \(xp between 0 and (\d+)\)/) || [])[1]);
   assert.ok(cap > 0, 'plafond xp_borne introuvable dans schema.sql');
-  assert.ok(app.includes('Math.min(' + cap + ','), "app.js plafonne l'XP envoyée à la même valeur");
+  // l'XP du classement ne vient jamais du navigateur : il ne peut pas l'écrire, seule la fonction verify ajoute des réussites
+  assert.ok(!/from\('profiles'\)\.(update|upsert|insert)\(\{[^}]*\bxp\b/.test(app), "app.js n'envoie pas d'XP au profil");
+  assert.match(sql, /revoke insert, update on public\.profiles from authenticated;/);
+  assert.match(sql, /grant update \(user_id, pseudo, in_ranking, updated_at\) on public\.profiles to authenticated;/);
+  assert.match(sql, /revoke all on public\.validations from anon, authenticated;\ngrant select on public\.validations to authenticated;/);
+  assert.ok(!/grant (insert|update|all)[^;]*on public\.(validations|defi_starts|verify_calls)/.test(sql), 'réussites, départs et appels : jamais écrits par le navigateur');
+  assert.match(sql, /least\(coalesce\(sum\(v\.xp\), 0\), (\d+)\)/);
+  assert.equal(Number(sql.match(/least\(coalesce\(sum\(v\.xp\), 0\), (\d+)\)/)[1]), cap, 'la somme des réussites est plafonnée comme la colonne');
   for (const lang of ['fr', 'en']) {
     const c = JSON.parse(read('course/' + lang + '/course.json'));
     let max = 0;

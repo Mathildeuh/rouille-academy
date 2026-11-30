@@ -19,6 +19,7 @@ An account is optional and lets you find your progress on several devices. We ke
 - the account id, and the name and avatar provided by GitHub or Discord;
 - the username you choose;
 - your progress (levels passed, quizzes, challenges).
+- your successes re-checked by the server and your challenge times, for the leaderboard. The code sent for that check is not kept.
 
 Nothing is posted on your GitHub or Discord account. This data is only used to run the service you asked for by signing in.
 
@@ -30,7 +31,7 @@ Nothing is posted on your GitHub or Discord account. This data is only used to r
 
 The site relies on a few outside services. As with any web page, they receive your IP address when your browser contacts them:
 
-- **Rust Playground** (play.rust-lang.org): the code you check is sent there to be compiled and run;
+- **Rust Playground** (play.rust-lang.org): the code you check is sent there to be compiled and run (by your browser, and also by our server when you are signed in);
 - **Google Fonts**: the site's typefaces;
 - **esm.sh**: the module used to sign in to an account;
 - **GitHub or Discord**: only if you sign in with them, and to show your avatar. Leaderboard avatars are loaded from their servers, without sending the page address.

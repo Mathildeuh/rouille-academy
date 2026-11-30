@@ -878,3 +878,7 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .defi-end-actions .btn { padding-inline: var(--space-sm); }
 .defi-end-actions .btn.primary { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .defi-end { animation: none; } }
+/* classement vérifié : ce qui compte, et le rattrapage des réussites passées */
+.rank-sync { display: grid; gap: var(--space-xs); margin: calc(-1 * var(--space-md)) 0 var(--space-xl); }
+.rank-sync p { margin: 0; }
+.rank-sync-msg { font-size: var(--text-sm); }

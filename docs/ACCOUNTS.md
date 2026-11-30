@@ -71,9 +71,35 @@ If the browser lands on the site instead of going back to VS Code, the address `
 
 The panel's 🌐 button now offers the online site (synced progress) or the local site.
 
+### 6. Verified leaderboard (`verify` function)
+
+The browser does not set leaderboard XP: anyone can change a web page from their console. The Supabase function [`supabase/functions/verify`](../supabase/functions/verify/index.ts) does:
+
+- each time a signed-in person succeeds, the site sends it the code;
+- it adds the **official tests**, read from the published site (never the browser's), rejects the same workarounds as the site (redefined `assert!`, crate attributes, fake test module), and has everything tested by the Rust Playground;
+- if everything passes, it records the success in `validations`, a table the browser can read but not write. The database recomputes the profile's XP from those successes;
+- for challenges, it records the start time itself and measures the time to the millisecond;
+- on equal XP, whoever got there first ranks higher (`xp_at`, to the microsecond);
+- at most 30 checks per minute per account.
+
+Quizzes do not count on the leaderboard: their answers are in the page. Since solutions are public (repository, "Solution" button), copying one is still possible: the function makes cheating tedious, not impossible.
+
+**Deployment (once, then whenever the function changes):**
+
+1. Run the whole `supabase/schema.sql` again in the **SQL Editor** (tables `validations`, `defi_starts`, `verify_calls`, profile permissions). XP already shown on the leaderboard goes back to zero: it came from browsers.
+2. In **Edge Functions → Deploy a new function → Via Editor**: name it `verify`, paste the content of `supabase/functions/verify/index.ts`, then **Deploy**. Keep **Verify JWT** turned on.
+   With the Supabase CLI: `supabase functions deploy verify`.
+3. Optional, in **Edge Functions → Secrets**:
+   - `SITE_URL` if the site is not at `https://mathildeuh.github.io/rouille-academy/`;
+   - `ALLOWED_ORIGINS` to accept other origins (comma-separated), for example `https://mathildeuh.github.io,http://127.0.0.1:8099` to test locally.
+
+The function uses the service key that Supabase provides on its own servers: it goes through neither the repository nor the browser, and you have nothing to copy.
+
+Once the function is live, anyone can count their past successes from the leaderboard page ("Count my past successes" button): the site resends the code kept in that browser, exercise by exercise. Successes made in VS Code or on the command line only count once redone on the site.
+
 ## Security
 
-- **No secret in the repository.** Only the project URL and the "anon" key are public. The GitHub and Discord OAuth secrets stay in Supabase; the `service_role` key is never used.
+- **No secret in the repository.** Only the project URL and the "anon" key are public. The GitHub and Discord OAuth secrets stay in Supabase. The `service_role` key is never in the repository or the browser: only the `verify` function uses it, on Supabase's servers.
 - **Everyone only sees their own row.** The RLS rules in `supabase/schema.sql` limit reading and writing to `auth.uid() = user_id`.
 - **PKCE sign-in**, on the site as in VS Code. The code sent back by the browser is useless without a random verifier that never leaves the editor. VS Code rejects any return it didn't ask for, or asked for more than 10 minutes ago.
 - **Tokens in the system keychain.** VS Code keeps the refresh token in the OS's secure storage (SecretStorage), never in a file or in `.rouille/`. The access token stays in memory. "Sign out" revokes the session at Supabase and erases the token.

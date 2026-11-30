@@ -85,12 +85,109 @@ create policy "modifier son profil" on public.profiles
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Classement : seulement les personnes qui l'ont demandé (case dans le profil, décochée par défaut).
--- L'XP est envoyée par le site à chaque synchronisation ; plafond large au-dessus du maximum du cours
--- (site/test/security.js vérifie qu'il reste au-dessus).
+-- L'XP du classement n'est jamais envoyée par le navigateur : c'est la somme des réussites vérifiées
+-- par la fonction « verify » (supabase/functions/verify), recalculée par la base. Plafond large
+-- au-dessus du maximum du cours (site/test/security.js vérifie qu'il reste au-dessus).
+-- xp_at : le moment (à la microseconde) où cette XP a été atteinte, pour départager les égalités.
 alter table public.profiles add column if not exists in_ranking boolean not null default false;
 alter table public.profiles add column if not exists xp integer not null default 0;
+alter table public.profiles add column if not exists xp_at timestamptz not null default now();
 alter table public.profiles drop constraint if exists xp_borne;
 alter table public.profiles add constraint xp_borne check (xp between 0 and 10000);
+
+-- Le navigateur ne peut écrire que son pseudo et son choix de classement, jamais son XP.
+revoke insert, update on public.profiles from authenticated;
+grant insert (user_id, pseudo, updated_at) on public.profiles to authenticated;
+grant update (user_id, pseudo, in_ranking, updated_at) on public.profiles to authenticated;
+
+-- Réussites vérifiées par le serveur. Le navigateur peut les lire (les siennes), pas les écrire :
+-- seule la fonction « verify » (clé de service, côté Supabase) y ajoute des lignes.
+create table if not exists public.validations (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  item    text not null check (item ~ '^(ex|defi):[a-z0-9_]{1,40}$'),
+  xp      integer not null check (xp between 0 and 100),
+  ms      integer check (ms >= 0),
+  at      timestamptz not null default now(),
+  primary key (user_id, item)
+);
+alter table public.validations enable row level security;
+revoke all on public.validations from anon, authenticated;
+grant select on public.validations to authenticated;
+drop policy if exists "lire ses réussites" on public.validations;
+create policy "lire ses réussites" on public.validations
+  for select using (auth.uid() = user_id);
+
+-- Départ du chrono d'un défi, noté par le serveur (le temps ne vient pas du navigateur).
+create table if not exists public.defi_starts (
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  defi       text not null,
+  started_at timestamptz not null default now(),
+  primary key (user_id, defi)
+);
+alter table public.defi_starts enable row level security;
+revoke all on public.defi_starts from anon, authenticated;
+
+-- Garde-fou contre les abus : la fonction compte les vérifications de chaque compte.
+create table if not exists public.verify_calls (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  at      timestamptz not null default now()
+);
+create index if not exists verify_calls_user_at on public.verify_calls (user_id, at);
+alter table public.verify_calls enable row level security;
+revoke all on public.verify_calls from anon, authenticated;
+
+-- L'XP du profil suit les réussites vérifiées.
+create or replace function public.validated_xp(uid uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select least(coalesce(sum(v.xp), 0), 10000)::integer from public.validations v where v.user_id = uid;
+$$;
+revoke all on function public.validated_xp(uuid) from public, anon, authenticated;
+
+create or replace function public.validations_xp()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := coalesce(new.user_id, old.user_id);
+  total integer := public.validated_xp(uid);
+begin
+  update public.profiles set xp = total, xp_at = clock_timestamp()
+  where user_id = uid and xp is distinct from total;
+  return null;
+end;
+$$;
+
+drop trigger if exists validations_xp on public.validations;
+create trigger validations_xp after insert or update or delete on public.validations
+  for each row execute function public.validations_xp();
+
+-- Un profil créé après coup reprend les réussites déjà vérifiées (et jamais une XP fournie par le navigateur).
+create or replace function public.profiles_xp()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.xp := public.validated_xp(new.user_id);
+  if tg_op = 'INSERT' then new.xp_at := clock_timestamp(); end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_xp on public.profiles;
+create trigger profiles_xp before insert on public.profiles
+  for each row execute function public.profiles_xp();
+
+-- Passage au classement vérifié : l'ancienne XP, envoyée par les navigateurs, est remplacée par celle des réussites vérifiées.
+update public.profiles p set xp = public.validated_xp(p.user_id) where p.xp <> public.validated_xp(p.user_id);
 
 -- Le haut du classement : pseudo, XP et avatar, rien d'autre. Lisible par tout le monde, même sans compte.
 -- L'avatar vient de l'identité GitHub ou Discord (auth.identities, écrite à la connexion), pas des
@@ -103,7 +200,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select rank() over (order by f.xp desc), f.pseudo, f.xp, f.user_id = auth.uid(),
+  select rank() over (order by f.xp desc, f.xp_at asc), f.pseudo, f.xp, f.user_id = auth.uid(),
     (select a.url from (
        select i.identity_data->>'avatar_url' as url
        from auth.identities i
@@ -114,7 +211,7 @@ as $$
      where a.url ~ '^https://(avatars\.githubusercontent\.com|cdn\.discordapp\.com)/[A-Za-z0-9/._?=&-]+$')
   from public.profiles f
   where f.in_ranking and f.xp > 0
-  order by f.xp desc, f.updated_at asc
+  order by f.xp desc, f.xp_at asc
   limit least(greatest(coalesce(lim, 50), 1), 100);
 $$;
 
@@ -127,7 +224,7 @@ security definer
 set search_path = ''
 as $$
   select
-    (select count(*) + 1 from public.profiles o where o.in_ranking and o.xp > f.xp),
+    (select count(*) + 1 from public.profiles o where o.in_ranking and o.xp > 0 and (o.xp > f.xp or (o.xp = f.xp and o.xp_at < f.xp_at))),
     f.xp,
     (select count(*) from public.profiles o where o.in_ranking and o.xp > 0),
     r.pseudo,
@@ -135,8 +232,8 @@ as $$
   from public.profiles f
   left join lateral (
     select o.pseudo, o.xp from public.profiles o
-    where o.in_ranking and o.xp > f.xp
-    order by o.xp asc, o.updated_at desc
+    where o.in_ranking and o.xp > 0 and (o.xp > f.xp or (o.xp = f.xp and o.xp_at < f.xp_at))
+    order by o.xp asc, o.xp_at desc
     limit 1
   ) r on true
   where f.user_id = auth.uid() and f.in_ranking;

@@ -71,9 +71,35 @@ Si le navigateur arrive sur le site au lieu de revenir dans VS Code, l'adresse `
 
 Le bouton 🌐 du panneau propose maintenant le site en ligne (progression synchronisée) ou le site local.
 
+### 6. Classement vérifié (fonction `verify`)
+
+Le navigateur ne fixe pas l'XP du classement : n'importe qui peut modifier une page web depuis sa console. C'est la fonction Supabase [`supabase/functions/verify`](../supabase/functions/verify/index.ts) qui s'en charge :
+
+- à chaque réussite d'une personne connectée, le site lui envoie le code ;
+- elle y recolle les **tests officiels**, lus sur le site publié (jamais ceux du navigateur), refuse les mêmes contournements que le site (`assert!` redéfini, attributs de crate, faux module de tests) et fait tout tester par le Playground Rust ;
+- si tout passe, elle enregistre la réussite dans `validations`, une table que le navigateur peut lire mais pas écrire. La base recalcule l'XP du profil à partir de ces réussites ;
+- pour les défis, elle note elle-même l'heure de départ et mesure le temps à la milliseconde ;
+- à XP égale, le premier arrivé passe devant (`xp_at`, à la microseconde) ;
+- au plus 30 vérifications par minute et par compte.
+
+Les quiz ne comptent pas au classement : leurs réponses sont dans la page. Comme les solutions sont publiques (dépôt, bouton « Solution »), on peut toujours recopier une solution : la fonction rend la triche fastidieuse, pas impossible.
+
+**Déploiement (une fois, puis à chaque changement de la fonction) :**
+
+1. Ré-exécute tout `supabase/schema.sql` dans le **SQL Editor** (tables `validations`, `defi_starts`, `verify_calls`, droits du profil). L'XP déjà affichée au classement repart de zéro : elle venait des navigateurs.
+2. Dans **Edge Functions → Deploy a new function → Via Editor** : nomme-la `verify`, colle le contenu de `supabase/functions/verify/index.ts`, puis **Deploy**. Garde l'option **Verify JWT** activée.
+   Avec la CLI Supabase, c'est `supabase functions deploy verify`.
+3. Facultatif, dans **Edge Functions → Secrets** :
+   - `SITE_URL` si le site n'est pas à `https://mathildeuh.github.io/rouille-academy/` ;
+   - `ALLOWED_ORIGINS` pour accepter d'autres origines (séparées par des virgules), par exemple `https://mathildeuh.github.io,http://127.0.0.1:8099` pour tester en local.
+
+La fonction utilise la clé de service que Supabase lui fournit sur ses propres serveurs : elle ne passe ni par le dépôt, ni par le navigateur, et tu n'as rien à copier.
+
+Une fois la fonction en place, chacun peut faire compter ses réussites passées depuis la page du classement (bouton « Faire compter mes réussites passées ») : le site renvoie le code gardé dans ce navigateur, exercice par exercice. Les réussites faites dans VS Code ou en ligne de commande ne comptent qu'une fois refaites sur le site.
+
 ## Sécurité
 
-- **Aucun secret dans le dépôt.** Seules l'URL du projet et la clé « anon » sont publiques. Les secrets OAuth de GitHub et Discord restent dans Supabase ; la clé `service_role` n'est jamais utilisée.
+- **Aucun secret dans le dépôt.** Seules l'URL du projet et la clé « anon » sont publiques. Les secrets OAuth de GitHub et Discord restent dans Supabase. La clé `service_role` n'est jamais dans le dépôt ni dans le navigateur : seule la fonction `verify` s'en sert, sur les serveurs de Supabase.
 - **Chacun ne voit que sa ligne.** Les règles RLS de `supabase/schema.sql` limitent la lecture et l'écriture à `auth.uid() = user_id`.
 - **Connexion PKCE**, sur le site comme dans VS Code. Le code renvoyé par le navigateur ne sert à rien sans un vérificateur aléatoire qui ne quitte jamais l'éditeur. VS Code refuse tout retour qu'il n'a pas demandé, ou demandé il y a plus de 10 minutes.
 - **Jetons dans le trousseau du système.** VS Code range le jeton de renouvellement dans le stockage sécurisé de l'OS (SecretStorage), jamais dans un fichier ni dans `.rouille/`. Le jeton d'accès reste en mémoire. « Se déconnecter » révoque la session chez Supabase et efface le jeton.

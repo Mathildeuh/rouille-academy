@@ -49,6 +49,11 @@ function fmtTime(s) {
   s = Math.max(0, Math.floor(s));
   return Math.floor(s / 60) + ':' + pad2(s % 60);
 }
+/** Temps à la milliseconde (défis) : 1:04.237. */
+function fmtMs(ms) {
+  ms = Math.max(0, Math.floor(ms));
+  return fmtTime(ms / 1000) + '.' + String(ms % 1000).padStart(3, '0');
+}
 function toast(html, ms = 4500) {
   const el = h('<div class="toast">' + html + '</div>');
   $('#toasts').appendChild(el);
@@ -82,7 +87,7 @@ const local = {
 // synchronisée à chaque changement.
 
 const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
-const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true, ranking: null, xpSent: -1, ready: null };
+const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true, ranking: null, ready: null };
 const PSEUDO = /^[A-Za-z0-9_-]{3,20}$/;
 
 function accountEnabled() {
@@ -105,7 +110,7 @@ async function accountInit() {
       const user = session ? session.user : null;
       const changed = (user && user.id) !== (Account.user && Account.user.id);
       Account.user = user;
-      if (changed) { Account.pseudo = ''; Account.ranking = null; Account.xpSent = -1; }
+      if (changed) { Account.pseudo = ''; Account.ranking = null; }
       if (changed && user) syncDown().then(loadProfile);
       if (changed) renderHeader();
     });
@@ -204,7 +209,7 @@ function guestCount(mine, remote) {
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
   const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: cleanProgress(localProgress()), updated_at: new Date().toISOString() });
-  if (!error) return pushXp();
+  if (!error) return;
   // Compte supprimé entre-temps (23503 : la ligne pointe vers un compte qui n'existe plus) → déconnexion.
   const alive = await accountAlive();
   if (alive && error.code !== '23503') toast(esc(t('site.sync_error', { msg: error.message })));
@@ -239,24 +244,58 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Account.user && Date.now() - lastAliveCheck > 60000) accountAlive();
 });
 
-/** L'XP du compte, recopiée dans son profil : c'est elle que montre le classement. */
-async function pushXp(force) {
-  if (!Account.sb || !Account.user || !Account.pseudo || Account.ranking === null) return;
-  const xp = Math.min(10000, staticStats(true).xp);
-  if (!force && xp === Account.xpSent) return;
-  const { error } = await Account.sb.from('profiles').update({ xp }).eq('user_id', Account.user.id);
-  if (!error) Account.xpSent = xp;
+/**
+ * Fait revérifier une réussite par le serveur (fonction Supabase « verify ») : il recolle les tests officiels,
+ * passe par le Playground et, si tout passe, l'enregistre. C'est la seule source de l'XP du classement.
+ * Sans compte ou sans fonction déployée : null, et rien ne change pour le joueur.
+ */
+async function verifyOnServer(body) {
+  if (S.mode !== 'static' || !Account.sb || !Account.user || !Account.sb.functions) return null;
+  try {
+    const { data, error } = await Account.sb.functions.invoke('verify', { body: Object.assign({ lang: S.lang }, body) });
+    return error ? null : data;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Les réussites faites avant le classement vérifié : on renvoie au serveur le code gardé dans ce navigateur. */
+async function verifyPast(btn) {
+  if (!Account.sb || !Account.user) return;
+  const msg = $('.rank-sync-msg');
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  const { data } = await Account.sb.from('validations').select('item');
+  const have = new Set((data || []).map((r) => r.item));
+  const done = local.get('done', {});
+  const todo = allExercises().filter((e) => done[e.id] !== undefined && !have.has('ex:' + e.id));
+  let ok = 0;
+  let redo = 0;
+  for (const [i, e] of todo.entries()) {
+    if (msg) msg.textContent = t('site.rank_sync_run', { i: i + 1, n: todo.length });
+    const key = e.kind === 'step' ? e.file : e.id;
+    const langs = [S.lang, ...['fr', 'en'].filter((l) => l !== S.lang)];
+    const lang = langs.find((l) => typeof local.get('draft.' + (l === 'fr' ? '' : l + '.') + key, null) === 'string');
+    if (!lang) { redo++; continue; }
+    const code = local.get('draft.' + (lang === 'fr' ? '' : lang + '.') + key, '');
+    const r = await verifyOnServer({ action: 'check', kind: 'ex', id: e.id, lang, code, hint: !!local.get('hint.' + e.id, false), solution: !!local.get('solution.' + e.id, false) });
+    if (r && r.valid) ok++;
+    else redo++;
+    await new Promise((res) => setTimeout(res, 2100)); // le serveur accepte 30 vérifications par minute
+  }
+  if (msg) msg.textContent = todo.length ? t('site.rank_sync_done', { ok, redo }) : t('site.rank_sync_none');
+  btn.disabled = false;
+  btn.removeAttribute('aria-busy');
+  if (ok && location.hash === '#/classement') setTimeout(route, 2500);
 }
 
 /** Rejoindre ou quitter le classement (le pseudo et l'XP deviennent visibles, ou plus du tout). */
 async function setRanking(on) {
   if (!Account.sb || !Account.user) return;
   if (!Account.pseudo) return openPseudo(false);
-  const xp = Math.min(10000, staticStats(true).xp);
-  const { error } = await Account.sb.from('profiles').update({ in_ranking: on, xp }).eq('user_id', Account.user.id);
+  const { error } = await Account.sb.from('profiles').update({ in_ranking: on }).eq('user_id', Account.user.id);
   if (error) return toast(esc(t('site.sync_error', { msg: error.message })));
   Account.ranking = on;
-  Account.xpSent = xp;
   toast(esc(t(on ? 'site.rank_joined' : 'site.rank_left')));
   if (location.hash === '#/profil' || location.hash === '#/classement') route();
 }
@@ -294,8 +333,6 @@ async function loadProfile() {
   Account.pseudo = (data && typeof data.pseudo === 'string' && PSEUDO.test(data.pseudo)) ? data.pseudo : '';
   // null : la colonne n'existe pas encore (schéma pas mis à jour), le classement reste caché
   Account.ranking = data && typeof data.in_ranking === 'boolean' ? data.in_ranking : data ? null : false;
-  Account.xpSent = data && typeof data.xp === 'number' ? data.xp : -1;
-  pushXp();
   renderHeader();
   if (location.hash === '#/profil' || location.hash === '#/classement') route();
   if (!Account.pseudo) openPseudo(true);
@@ -548,6 +585,7 @@ document.addEventListener('click', (e) => {
   else if (e.target.closest('[data-logout]')) logout();
   else if (e.target.closest('[data-pseudo]')) openPseudo(false);
   else if (e.target.closest('[data-rank]')) setRanking(e.target.closest('[data-rank]').dataset.rank === 'on');
+  else if (e.target.closest('[data-rank-sync]')) verifyPast(e.target.closest('[data-rank-sync]'));
   else if (e.target.closest('[data-delete-account]')) openDeleteAccount();
   else if (e.target.closest('[data-vscode]')) openVscodeHelp();
   else if (e.target.closest('[data-export]')) exportProgress();
@@ -1635,7 +1673,6 @@ async function pageRanking() {
   const box = $('.rank-page');
   const fail = () => { box.innerHTML = head + '<p class="lead">' + esc(t('site.rank_error')) + '</p>'; };
   if (!Account.sb) return fail();
-  if (Account.user && Account.ranking) await pushXp();
   const [top, mine] = await Promise.all([
     Account.sb.rpc('leaderboard', { lim: 50 }),
     Account.user && Account.ranking ? Account.sb.rpc('my_rank') : Promise.resolve({ data: null }),
@@ -1692,6 +1729,9 @@ async function pageRanking() {
     '<span class="hs-xp">' + r.xp + '<small> XP</small></span></li>';
   box.innerHTML = head +
     '<section class="well rank-me" aria-label="' + esc(t('site.rank_mine')) + '">' + card + '</section>' +
+    (Account.user && Account.ranking && Account.pseudo
+      ? '<div class="rank-sync"><p class="muted">' + esc(t('site.rank_verified')) + '</p><p class="row"><button class="btn small" type="button" data-rank-sync>' + esc(t('site.rank_sync')) + '</button><span class="rank-sync-msg muted" aria-live="polite"></span></p></div>'
+      : '') +
     (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>');
 }
 
@@ -1966,6 +2006,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         const gained = staticDone(e, hintUsed, !!local.get('solution.' + e.id, false));
+        verifyOnServer({ action: 'check', kind: 'ex', id: e.id, code: mine, hint: hintUsed, solution: !!local.get('solution.' + e.id, false) });
         markDone();
         if (gained) { rewards(gained, true); victory(e, gained); }
       } else {
@@ -2542,7 +2583,7 @@ function pageDefis() {
       const best = defiBest(d.id);
       return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +
         '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
-        '<span class="meta">' + (best !== undefined ? esc(t('site.best', { time: fmtTime(best) })) : esc(t('site.difficulty', { n: d.difficulty }))) + '</span></a></li>';
+        '<span class="meta">' + (best !== undefined ? esc(t('site.best', { time: local.get('defis_ms', {})[d.id] !== undefined ? fmtMs(local.get('defis_ms', {})[d.id]) : fmtTime(best) })) : esc(t('site.difficulty', { n: d.difficulty }))) + '</span></a></li>';
     }).join('') + '</ol></div>';
 }
 
@@ -2585,6 +2626,7 @@ async function pageDefi(id) {
       } else {
         code = await (await fetch('course/' + S.lang + '/' + d.file, FRESH)).text();
         start = Date.now();
+        verifyOnServer({ action: 'start', kind: 'defi', id });
       }
     } catch (e) {
       return toast(esc(e.message));
@@ -2606,8 +2648,10 @@ async function pageDefi(id) {
     timers.push(setInterval(tick, 250));
     const out = $('#dout');
     // Défi réussi : le chrono affiche le temps réalisé, et la suite remplace Vérifier / Abandonner.
-    const finish = (el, inTime, record) => {
-      timerEl.textContent = fmtTime(el);
+    // ms : temps en millisecondes (en ligne) ; la CLI ne donne que des secondes (exact = false)
+    const finish = (ms, inTime, record, exact) => {
+      const shown = exact ? fmtMs(ms) : fmtTime(ms / 1000);
+      timerEl.textContent = shown;
       timerEl.classList.remove('late');
       timerEl.classList.add('done');
       const list = S.course.defis || [];
@@ -2625,7 +2669,7 @@ async function pageDefi(id) {
       $('#dbar').replaceChildren();
       out.classList.add('won');
       out.innerHTML = '<div class="defi-end' + (inTime ? '' : ' late') + '"><h2>' + esc(t(inTime ? 'site.defi_done' : 'site.defi_done_late')) + '</h2>' +
-        '<p class="defi-end-time"><span class="figure">' + fmtTime(el) + '</span><small class="muted">' + esc(t('site.defi_out_of', { time: fmtTime(d.time) })) + '</small></p>' +
+        '<p class="defi-end-time"><span class="figure">' + shown + '</span><small class="muted">' + esc(t('site.defi_out_of', { time: fmtTime(d.time) })) + '</small></p>' +
         (record ? '<p class="defi-end-rec">' + esc(t('site.defi_record')) + '</p>' : '') +
         (inTime ? '' : '<p class="muted">' + esc(t('site.defi_late_tip')) + '</p>') + '</div>';
       out.firstChild.appendChild(actions());
@@ -2638,7 +2682,7 @@ async function pageDefi(id) {
           const r = await post('/api/defi/check', { code: ed.value() });
           if (r.status === 'success') {
             stopTimers();
-            finish(r.elapsed, r.in_time, r.record);
+            finish(r.elapsed * 1000, r.in_time, r.record, false);
             rewards(r);
           } else {
             out.innerHTML = resultHtml(Object.assign({ id: d.title }, r));
@@ -2650,17 +2694,20 @@ async function pageDefi(id) {
           const r = await execute(mine + '\n' + tests, true);
           if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
             stopTimers();
-            const el = Math.floor((Date.now() - start) / 1000);
+            const ms = Date.now() - start;
+            const el = Math.floor(ms / 1000);
             const prev = S.stats || staticStats(true);
             const best = local.get('defis', {});
-            const rec = best[id] === undefined || el < best[id];
-            if (rec) { best[id] = el; local.set('defis', best); }
+            const bestMs = local.get('defis_ms', {});
+            const rec = best[id] === undefined || (bestMs[id] !== undefined ? ms < bestMs[id] : el < best[id]);
+            if (rec) { best[id] = Math.min(el, best[id] ?? el); bestMs[id] = ms; local.set('defis', best); local.set('defis_ms', bestMs); }
+            verifyOnServer({ action: 'check', kind: 'defi', id, code: mine });
             const days = new Set(local.get('days', []));
             days.add(dayKey(new Date()));
             local.set('days', [...days]);
             S.stats = staticStats();
             rewards({ xp_gained: S.stats.xp - prev.xp, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
-            finish(el, el <= d.time, rec);
+            finish(ms, ms <= d.time * 1000, rec, true);
           } else {
             out.innerHTML = runOutputHtml(r);
           }
