@@ -1,6 +1,6 @@
 /* Hallmark · shape: Workbench (draw: Stat-Led, swapped: no proof figure, the product is the material) · genre: playful · theme: Arcade (deal 2/3, seed plateforme-gratuite-pour-apprendre-2b21·a34f71b9·2026-11-30·r0) · redesign: full · draw: 055853 · job: try
  * hero: Stage (head on 1 to 7, the replay on 8 to 12) · nav: slab (draw: search-led bar, swapped: the site has no search to lead with) · footer: mast · imagery: the product (the live exercise editor) · signature: the replay, three tabs on the real variables1 exercise (it blocks, Ferris explains, you fix it for +10 XP), beside the head; the next exercise live right under it · arcade: ember/grille
- * axes: dark/pixel/chromatic-ember · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
+ * axes: dark/pixel/chromatic-ember (calmed: accents desaturated, no large neon fills) · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: P, a learning site argues little by itself; the hero plays the whole loop instead of describing it */
 /* Hallmark · waive 37 · Rust code needs a monospace beside Bungee, Chivo and Silkscreen · every exercise, lesson and défi on this site is Rust source */
 /* Hallmark · waive 39b · .ex-head is a disclosure row holding title, XP and tags; .btn.small has a 46px hit target via ::after · app UI controls inside the workbench, not marketing buttons */
@@ -592,14 +592,11 @@ dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
 .zone-head:hover .zone-title { color: var(--color-accent-2); }
 .zone-head { transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
 .zone-head:active { transform: translateY(3px); }
-.zone[open] > .zone-head { position: sticky; top: var(--top-h, var(--nav-h)); z-index: var(--z-sticky); margin-top: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-accent-2); color: var(--color-accent-ink); border-radius: var(--radius-card); box-shadow: 0 6px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); }
-.zone[open] > .zone-head:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); }
-.zone[open] > .zone-head .zone-num, .zone[open] > .zone-head .zone-title, .zone[open] > .zone-head .zone-chev, .zone[open] > .zone-head .zone-stars, .zone[open] > .zone-head .zone-count { color: var(--color-accent-ink); }
-.zone[open] > .zone-head:hover .zone-title { color: var(--color-accent-ink); }
-.zone[open] > .zone-head .zone-sum { color: color-mix(in oklab, var(--color-accent-ink) 75%, transparent); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
-.zone[open] > .zone-head .zone-bar { background: color-mix(in oklab, var(--color-accent-ink) 20%, transparent); }
-.zone[open] > .zone-head .zone-bar i { background: var(--color-accent-ink); }
-.zone[open] > .zone-head .stars i.on { background: var(--color-accent-ink); }
+.zone[open] > .zone-head { position: sticky; top: var(--top-h, var(--nav-h)); z-index: var(--z-sticky); margin-top: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-paper-3); color: var(--color-ink); border: var(--rule-bar) solid var(--color-accent-2); border-radius: var(--radius-card); box-shadow: 0 6px 0 var(--color-shade); }
+.zone[open] > .zone-head:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--color-shade); }
+.zone[open] > .zone-head .zone-title, .zone[open] > .zone-head .zone-chev { color: var(--color-ink); }
+.zone[open] > .zone-head:hover .zone-title { color: var(--color-accent-2); }
+.zone[open] > .zone-head .zone-sum { color: var(--color-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
 .zone[open] > .zone-head:focus-visible { outline-color: var(--color-ink); }
 /* ouverture : le contenu glisse, puis les niveaux apparaissent l'un après l'autre */
 .zone[open] .zone-body { animation: zone-in 0.35s var(--ease-out); }
@@ -785,16 +782,14 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .hs-xp { justify-self: end; font-family: var(--font-outlier); font-weight: 700; font-size: var(--text-lg); font-variant-numeric: tabular-nums; color: var(--color-ink); white-space: nowrap; }
 .hs-xp small { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-muted); }
 /* les trois premiers ressortent ; le premier est en couleur pleine */
-.hs-row.r1 { background: var(--color-accent-2); border-color: var(--color-ink); color: var(--color-accent-ink); box-shadow: 0 6px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); }
-.hs-row.r1 .hs-rank, .hs-row.r1 .hs-xp, .hs-row.r1 .hs-name small, .hs-row.r1 .hs-xp small { color: var(--color-accent-ink); }
-.hs-row.r1 .hs-bar { background: color-mix(in oklab, var(--color-accent-ink) 20%, transparent); }
-.hs-row.r1 .hs-bar i { background: var(--color-accent-ink); }
+.hs-row.r1 { background: var(--color-paper-3); border-color: var(--color-accent-2); box-shadow: 0 6px 0 var(--color-shade); }
+.hs-row.r1 .hs-rank, .hs-row.r1 .hs-xp { color: var(--color-accent-2); }
+.hs-row.r1 .hs-bar i { background: var(--color-accent-2); }
 .hs-row.r2 .hs-rank, .hs-row.r3 .hs-rank { color: var(--color-accent-2); }
 .hs-row.r2 .hs-bar i, .hs-row.r3 .hs-bar i { background: var(--color-accent-2); }
 .hs-row.r2, .hs-row.r3 { border-color: var(--color-ink-2); }
 .hs-row.me { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 .hs-row.me:not(.r1) .hs-bar i { background: var(--color-accent); }
-.hs-row.r1 .rank-you { color: var(--color-accent-ink); text-decoration: underline; }
 @keyframes rank-in { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes bar-in { from { transform: scaleX(0); } }
 @media (max-width: 40rem) {
