@@ -503,6 +503,49 @@ const LEVELS = [0, 40, 100, 180, 280, 400, 550, 720, 900, 1100];
 function dayKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+/**
+ * Les badges en ligne : les mêmes règles que la CLI (rouille/src/progress.rs), sauf les deux
+ * badges des mini-projets, qu'on ne peut pas faire sur le site.
+ */
+function staticBadges(done, quiz, defis, streak) {
+  const playable = allExercises().filter((e) => e.kind !== 'step');
+  const isOk = (e) => done[e.id] !== undefined;
+  const n = playable.filter(isOk).length;
+  // Sans indice ni solution : l'XP complète a été gagnée.
+  const clean = playable.filter((e) => isOk(e) && done[e.id] >= (e.difficulty || 1) * 10).length;
+  const chapterDone = (id) => {
+    const ch = S.course.chapters.find((c) => c.id === id);
+    return !!ch && (ch.exercises || []).length > 0 && ch.exercises.every(isOk);
+  };
+  const quizChapters = S.course.chapters.filter((c) => (c.quiz || []).length);
+  const perfect = (c) => quiz[c.id] !== undefined && quiz[c.id] >= c.quiz.length;
+  const defs = S.course.defis || [];
+  const rules = [
+    ['first_step', n >= 1],
+    ['five', n >= 5],
+    ['twenty', n >= 20],
+    ['clean10', clean >= 10],
+    ['owner', chapterDone('ownership') && chapterDone('emprunts')],
+    ['traits', chapterDone('traits') && chapterDone('generiques')],
+    ['lifetimes', chapterDone('lifetimes')],
+    ['fearless', chapterDone('concurrence')],
+    ['quiz1', quizChapters.some(perfect)],
+    ['quiz_all', quizChapters.length > 0 && quizChapters.every(perfect)],
+    ['defi1', defs.some((d) => defis[d.id] !== undefined)],
+    ['speed', defs.some((d) => defis[d.id] !== undefined && defis[d.id] <= d.time / 2)],
+    ['streak3', streak >= 3],
+    ['streak7', streak >= 7],
+    ['complete', n > 0 && n === playable.length],
+  ];
+  return rules.map(([id, unlocked]) => ({ id, unlocked, name: t('badge.' + id + '.name'), desc: t('badge.' + id + '.desc') }));
+}
+
+/** Les badges débloqués entre deux états des stats (pour les annoncer). */
+function newBadges(before, after) {
+  const had = new Set(((before && before.badges) || []).filter((b) => b.unlocked).map((b) => b.id));
+  return ((after && after.badges) || []).filter((b) => b.unlocked && !had.has(b.id));
+}
+
 /** Les stats du joueur en ligne ; null s'il n'a encore rien fait, sauf avec `always` (le profil part de zéro). */
 function staticStats(always) {
   const done = local.get('done', {});
@@ -525,11 +568,13 @@ function staticStats(always) {
   return {
     xp, level, level_title: t('level.' + level), level_xp: LEVELS[level], next_xp: LEVELS[level + 1],
     // En ligne, les étapes des mini-projets ne se font pas : elles ne comptent pas dans le total.
-    done: playable.filter((e) => done[e.id] !== undefined).length, total: playable.length, streak, next: next && next.id, badges: [],
+    done: playable.filter((e) => done[e.id] !== undefined).length, total: playable.length, streak, next: next && next.id,
+    badges: staticBadges(done, quiz, local.get('defis', {}), streak),
     progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
   };
 }
 function staticDone(e, hintUsed) {
+  const prev = S.stats || staticStats(true);
   const done = local.get('done', {});
   if (done[e.id] !== undefined) return 0;
   const xp = Math.round((e.difficulty || 1) * 10 * (hintUsed ? 0.75 : 1));
@@ -538,9 +583,8 @@ function staticDone(e, hintUsed) {
   const days = new Set(local.get('days', []));
   days.add(dayKey(new Date()));
   local.set('days', [...days]);
-  const before = S.stats ? S.stats.level : 0;
   S.stats = staticStats();
-  return { xp_gained: xp, level_up: S.stats.level > before, stats: S.stats };
+  return { xp_gained: xp, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) };
 }
 
 // ------------------------------------------------------------------ coloration syntaxique Rust
@@ -1101,7 +1145,7 @@ function compareHtml() {
     ['site.cmp_check', 'site.cmp_check_online', 'site.cmp_check_home'],
     ['site.cmp_progress', 'site.cmp_progress_online', 'site.cmp_progress_home'],
     ['site.cmp_projects', 'site.cmp_projects_online', 'site.cmp_projects_home'],
-    ['site.cmp_badges', 'site.cmp_no', 'site.cmp_yes'],
+    ['site.cmp_badges', 'site.cmp_badges_online', 'site.cmp_badges_home'],
     ['site.cmp_editor', 'site.cmp_no', 'site.local_vscode_line'],
   ];
   const side = (key, col, cls) => '<div class="player ' + cls + '"><h3>' + esc(t(key)) + '</h3><dl>' +
@@ -1187,8 +1231,8 @@ function playReplay() {
   }, STEP);
 }
 
-function badgesHtml() {
-  return '<ul class="badges">' + (S.stats.badges || []).map((b) =>
+function badgesHtml(stats = S.stats) {
+  return '<ul class="badges">' + (stats.badges || []).map((b) =>
     '<li class="well badge ' + (b.unlocked ? 'on' : 'locked') + '"><b>' + esc(b.name) + '</b><small>' + esc(b.desc) + '</small></li>'
   ).join('') + '</ul>';
 }
@@ -1215,7 +1259,8 @@ function pageProfile() {
       const ch = S.course.chapters.find((c) => c.id === id);
       return '<li><span>' + esc(ch ? ch.title : id) + '</span><b>' + q.best + '/' + q.total + '</b></li>';
     }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
-    (S.stats && (S.stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) + '</h2></div>' + badgesHtml() : '') + '</div>';
+    ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
+      ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
 }
 
 // ------------------------------------------------------------------ chapitre
@@ -1493,12 +1538,13 @@ function quizBox(ch) {
       if (S.mode === 'local') {
         post('/api/quiz/' + encodeURIComponent(ch.id), { score, total: qs.length }).then(rewards).catch(() => {});
       } else {
+        const prev = S.stats || staticStats(true);
         const best = local.get('quiz', {});
         const gained = Math.max(0, score - (best[ch.id] || 0)) * 5;
         best[ch.id] = Math.max(best[ch.id] || 0, score);
         local.set('quiz', best);
         S.stats = staticStats();
-        rewards({ xp_gained: gained });
+        rewards({ xp_gained: gained, new_badges: newBadges(prev, S.stats) });
       }
       return;
     }
@@ -1748,9 +1794,15 @@ async function pageDefi(id) {
           if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
             stopTimers();
             const el = Math.floor((Date.now() - start) / 1000);
+            const prev = S.stats || staticStats(true);
             const best = local.get('defis', {});
             const rec = best[id] === undefined || el < best[id];
             if (rec) { best[id] = el; local.set('defis', best); }
+            const days = new Set(local.get('days', []));
+            days.add(dayKey(new Date()));
+            local.set('days', [...days]);
+            S.stats = staticStats();
+            rewards({ new_badges: newBadges(prev, S.stats) });
             out.innerHTML = '<div class="result ok"><b>' + esc(t(el <= d.time ? 'defi.win' : 'defi.late', { time: fmtTime(el) })) + '</b>' + (rec ? '<br>' + esc(t('defi.record')) : '') + '</div>';
             confetti();
           } else {

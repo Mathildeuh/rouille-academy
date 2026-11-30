@@ -134,7 +134,7 @@
   "site.nav.playground": "Playground",
   "site.nav.errors": "Errors",
   "site.static_mode": "Online version",
-  "site.static_banner": "Online version: your code is checked by play.rust-lang.org and your progress stays in this browser (or in your account). Mini-projects and badges: <code>cargo rouille site</code>.",
+  "site.static_banner": "Online version: your code is checked by play.rust-lang.org and your progress stays in this browser (or in your account). Mini-projects: <code>cargo rouille site</code>.",
   "site.online_saved": "Your code is saved in this browser. Checked by play.rust-lang.org.",
   "site.project_offline": "Mini-projects are done in your editor: clone the repo then run <code>cargo rouille watch</code>.",
   "site.exercises": "exercises",
@@ -200,7 +200,7 @@
   "site.local_vscode": "VS Code",
   "site.local_vscode_line": "Ferris underlines errors as you type.",
   "site.local_site": "This site, locally",
-  "site.local_site_line": "cargo rouille site unlocks the mini-projects and badges.",
+  "site.local_site_line": "cargo rouille site unlocks the mini-projects and their two badges.",
   "site.foot_repo": "Source code on GitHub",
   "site.foot_legal": "Free and open source, under the MIT licence.",
   "site.prev": "Previous chapter",
@@ -228,6 +228,8 @@
   "site.cmp_projects_online": "to read",
   "site.cmp_projects_home": "built and tested step by step",
   "site.cmp_badges": "Badges",
+  "site.cmp_badges_online": "15 of 17 (all but the mini-project ones)",
+  "site.cmp_badges_home": "all 17",
   "site.cmp_no": "no",
   "site.cmp_yes": "yes",
   "site.cmp_editor": "Editor",
@@ -341,5 +343,5 @@
   "vs.site_online": "Online site",
   "vs.site_online_detail": "Your progress is synced there if you're signed in",
   "vs.site_local": "Local site",
-  "vs.site_local_detail": "Runs cargo rouille site: projects, badges, no account"
+  "vs.site_local_detail": "Runs cargo rouille site: projects, every badge, no account"
 }

@@ -134,7 +134,7 @@
   "site.nav.playground": "Playground",
   "site.nav.errors": "Erreurs",
   "site.static_mode": "Version en ligne",
-  "site.static_banner": "Version en ligne : ton code est vérifié par play.rust-lang.org et ta progression reste dans ce navigateur (ou dans ton compte). Mini-projets et badges : <code>cargo rouille site</code>.",
+  "site.static_banner": "Version en ligne : ton code est vérifié par play.rust-lang.org et ta progression reste dans ce navigateur (ou dans ton compte). Mini-projets : <code>cargo rouille site</code>.",
   "site.online_saved": "Ton code est sauvegardé dans ce navigateur. Vérification via play.rust-lang.org.",
   "site.project_offline": "Les mini-projets se font dans ton éditeur : clone le repo puis lance <code>cargo rouille watch</code>.",
   "site.exercises": "exercices",
@@ -200,7 +200,7 @@
   "site.local_vscode": "VS Code",
   "site.local_vscode_line": "Ferris souligne les erreurs pendant que tu tapes.",
   "site.local_site": "Ce site, en local",
-  "site.local_site_line": "cargo rouille site débloque les mini-projets et les badges.",
+  "site.local_site_line": "cargo rouille site débloque les mini-projets et leurs deux badges.",
   "site.foot_repo": "Code source sur GitHub",
   "site.foot_legal": "Libre et gratuit, sous licence MIT.",
   "site.prev": "Chapitre précédent",
@@ -228,6 +228,8 @@
   "site.cmp_projects_online": "à lire",
   "site.cmp_projects_home": "construits et testés étape par étape",
   "site.cmp_badges": "Badges",
+  "site.cmp_badges_online": "15 sur 17 (tous sauf ceux des mini-projets)",
+  "site.cmp_badges_home": "les 17",
   "site.cmp_no": "non",
   "site.cmp_yes": "oui",
   "site.cmp_editor": "Éditeur",
@@ -341,5 +343,5 @@
   "vs.site_online": "Site en ligne",
   "vs.site_online_detail": "Ta progression y est synchronisée si tu es connecté·e",
   "vs.site_local": "Site local",
-  "vs.site_local_detail": "Lance cargo rouille site : projets, badges, sans compte"
+  "vs.site_local_detail": "Lance cargo rouille site : projets, tous les badges, sans compte"
 }

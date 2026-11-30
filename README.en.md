@@ -54,7 +54,7 @@ The site opens in your browser, locally only. The path is shown as a **game map*
 - ⏱️ **Timed challenges**, each with a full statement (task, examples, hint).
 - 🧪 A **playground** to try code, an error dictionary and your profile with your badges.
 
-The same site is published on **GitHub Pages** (CI takes care of it) so you can learn **without installing anything**: lessons, quizzes, exercises and challenges. Code is checked by the [official Rust Playground](https://play.rust-lang.org). Exercise tests are shown but locked, so they can't be bypassed. Your progress (XP, level, streak, stars) is saved in the browser. Mini-projects and badges need the local version.
+The same site is published on **GitHub Pages** (CI takes care of it) so you can learn **without installing anything**: lessons, quizzes, exercises and challenges. Code is checked by the [official Rust Playground](https://play.rust-lang.org). Exercise tests are shown but locked, so they can't be bypassed. Your progress (XP, level, streak, stars, badges) is saved in the browser. Mini-projects, and their two badges, need the local version.
 
 - **Account, optional**: a GitHub or Discord sign-in saves your progress and shares it with the VS Code extension. You pick a username the first time you sign in, and you can delete your account at any time from your profile. Details: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 - **Move to VS Code**: an exercise's "Open in VS Code" button fetches the project and opens it at the right place. The extension can be downloaded from the site (`.vsix` file).

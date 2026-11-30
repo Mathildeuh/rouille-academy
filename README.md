@@ -51,7 +51,7 @@ Le site s'ouvre dans ton navigateur, en local uniquement. Le parcours y prend la
 - ⏱️ Les **défis chronométrés**, chacun avec un énoncé complet (but, exemples, indice).
 - 🧪 Un **playground** pour tester du code, un dictionnaire des erreurs et ton profil avec tes badges.
 
-Le même site est publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org). Les tests des exercices y sont affichés mais verrouillés, pour qu'on ne puisse pas les contourner. La progression (XP, niveau, série, étoiles) reste enregistrée dans le navigateur. Les mini-projets et les badges demandent la version locale.
+Le même site est publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org). Les tests des exercices y sont affichés mais verrouillés, pour qu'on ne puisse pas les contourner. La progression (XP, niveau, série, étoiles, badges) reste enregistrée dans le navigateur. Les mini-projets, et leurs deux badges, demandent la version locale.
 
 - **Compte, facultatif** : une connexion GitHub ou Discord sauvegarde ta progression et la partage avec l'extension VS Code. Tu choisis un pseudo à la première connexion, et tu peux supprimer ton compte à tout moment depuis ton profil. Détails : [docs/COMPTES.md](docs/COMPTES.md).
 - **Passer à VS Code** : le bouton « Ouvrir dans VS Code » d'un exercice récupère le projet et l'ouvre au bon endroit. L'extension se télécharge depuis le site (fichier `.vsix`).
