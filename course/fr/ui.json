@@ -472,5 +472,20 @@
   "bug.server_late": "Réparé, mais le serveur a compté plus de cinq minutes : ce temps ne compte pas au classement du jour.",
   "bug.server_no_start": "Le serveur n'a pas vu le départ du chrono (lancé hors connexion ?) : cette partie ne compte pas au classement du jour.",
   "site.playground_down": "Le Playground Rust (le compilateur en ligne) ne répond pas. Ton code n'est pas en cause : réessaie dans une minute.",
-  "site.server_too_fast": "Réussi, mais trop vite pour être tapé à la main : le serveur le compte hors temps, sans record."
+  "site.server_too_fast": "Réussi, mais trop vite pour être tapé à la main : le serveur le compte hors temps, sans record.",
+  "streak.tip": "Série : {n} jour(s) de suite.",
+  "streak.tip_risk": "Série : {n} jour(s). Joue aujourd'hui pour la garder !",
+  "streak.tip_freeze": "Gels : {n} sur {max}.",
+  "streak.saved": "Un gel a sauvé ta série ({n} jour(s) manqué(s)).",
+  "streak.freeze_won": "Gel de série gagné !",
+  "streak.freeze_won_line": "Il sauvera ta série si tu manques un jour. Tu en as {n} sur {max}.",
+  "streak.title": "Ta série",
+  "streak.days": "jour(s) de suite",
+  "streak.freezes": "Gels de série : {n} sur {max}. Chaque défi réussi en donne un (un par jour) ; un gel couvre un jour manqué.",
+  "reminder.label": "Me le rappeler chaque jour à",
+  "reminder.button": "Télécharger le rappel",
+  "reminder.note": "Un rendez-vous quotidien à ajouter à ton agenda (fichier .ics), avec le lien du Bug du jour. Rien n'est envoyé.",
+  "reminder.summary": "Bug du jour, Rouille Academy",
+  "reminder.description": "Le code cassé d'aujourd'hui t'attend : cinq minutes pour le réparer.",
+  "reminder.done": "Rappel téléchargé pour {time} : ouvre le fichier pour l'ajouter à ton agenda."
 }

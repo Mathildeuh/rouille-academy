@@ -724,6 +724,39 @@ function staticStats(always) {
     progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
   };
 }
+/**
+ * Gel de série : réussir un défi en gagne un (deux au plus, un par jour). Au démarrage, si des jours manquent
+ * depuis la dernière partie et qu'il y a assez de gels, ils les couvrent : la série continue. Les jours gelés
+ * rejoignent « days » (synchronisé avec le compte) ; le stock de gels reste dans ce navigateur.
+ */
+const FREEZE_MAX = 2;
+function freezeState() {
+  const f = local.get('freeze', {});
+  return { n: Math.max(0, Math.min(FREEZE_MAX, Number(f.n) || 0)), earned: typeof f.earned === 'string' ? f.earned : '', used: Array.isArray(f.used) ? f.used : [] };
+}
+function earnFreeze() {
+  const f = freezeState();
+  const today = dayKey(new Date());
+  if (f.earned === today || f.n >= FREEZE_MAX) return false;
+  local.set('freeze', { ...f, n: f.n + 1, earned: today });
+  return true;
+}
+/** Couvre les jours manqués avec des gels ; renvoie le nombre de jours sauvés. */
+function applyFreezes() {
+  const f = freezeState();
+  const days = new Set(local.get('days', []));
+  if (!f.n || !days.size) return 0;
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  const missed = [];
+  while (!days.has(dayKey(d)) && missed.length <= f.n) { missed.push(dayKey(d)); d.setDate(d.getDate() - 1); }
+  if (!missed.length || missed.length > f.n || !days.has(dayKey(d))) return 0;
+  missed.forEach((k) => days.add(k));
+  local.set('days', [...days].sort());
+  local.set('freeze', { ...f, n: f.n - missed.length, used: f.used.concat(missed).slice(-30) });
+  return missed.length;
+}
+
 function staticDone(e, hintUsed, solutionSeen) {
   const prev = S.stats || staticStats(true);
   const done = local.get('done', {});
@@ -895,6 +928,7 @@ async function boot() {
       getJSON(asset(base + 'course.json')), getJSON(asset(base + 'ui.json')),
       getJSON(asset(base + 'errors.json')).catch(() => ({})), getJSON(asset(base + 'lints.json')).catch(() => []),
     ]);
+    S.frozen = applyFreezes();
     S.stats = staticStats();
   }
   if (S.mode === 'local') {
@@ -1012,11 +1046,21 @@ function renderHeader() {
     (named ? ' aria-label="' + esc(tip) + '"' : '') + '>' + text + '</a>';
   // Le nom se replie en icône sur petit écran (le profil reste à un clic) ; le nom accessible garde tout.
   const who = (cls, name) => chip(cls, prof, t('site.profile') + ' : ' + name, PERSON + '<span class="chip-txt">' + esc(name) + '</span>', true);
-  $('#me').innerHTML = (user ? who('who', accountName(user)) : '') +
+  // la série : une flamme qui grandit (1, 3, 7 jours) ; en pointillés si on n'a pas encore joué aujourd'hui
+  const streak = s ? s.streak || 0 : 0;
+  const playedToday = S.mode !== 'static' || local.get('days', []).includes(dayKey(new Date()));
+  const flame = streak > 0 ? chip('streak f' + (streak >= 7 ? 3 : streak >= 3 ? 2 : 1) + (playedToday ? '' : ' risk'), prof,
+    t(playedToday ? 'streak.tip' : 'streak.tip_risk', { n: streak }) + (S.mode === 'static' ? ' ' + t('streak.tip_freeze', { n: freezeState().n, max: FREEZE_MAX }) : ''),
+    FLAME + '<span>' + streak + '</span>', true) : '';
+  $('#me').innerHTML = flame + (user ? who('who', accountName(user)) : '') +
     (guest ? who('guest', t('site.guest')) : '') +
     (s ? chip('xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : ''), accountEnabled() ? ' href="#/classement"' : prof,
         t('level') + ' ' + s.level + ', ' + s.xp + ' XP' + (accountEnabled() ? ', ' + t('site.rank_title') : ''), s.xp + ' XP', true) : '');
   lastXp = s ? s.xp : null;
+  if (S.frozen) {
+    toast('<b>' + esc(t('streak.saved', { n: S.frozen })) + '</b>', 6000);
+    S.frozen = 0;
+  }
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="lang-btn acct-btn" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
   requestAnimationFrame(fitHeader);
@@ -1040,6 +1084,7 @@ function renderHeader() {
 }
 
 const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>';
+const FLAME = '<svg class="chip-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5 2c.6 3.4 4.9 5.6 4.9 11a5.4 5.4 0 01-10.8 0c0-2.4 1.1-4 2.3-5.1.1 2.2 1.1 3.4 2.3 3.4-.4-3.2-.1-6.3 1.3-9.3z"/></svg>';
 const PERSON = '<svg class="chip-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 
 // ------------------------------------------------------------------ sons (synthétisés, façon borne d'arcade)
@@ -1983,7 +2028,11 @@ function pageProfile() {
   const stats = S.stats || staticStats(true);
   const quiz = (stats.progress && stats.progress.quiz) || {};
   const end = pathComplete() ? '<p class="end-link"><a class="btn primary" href="#/fin">' + esc(t('site.fin_go')) + '</a></p>' : '';
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) +
+  const fz = freezeState();
+  const streakBox = '<section class="well streak-box" aria-labelledby="streak-h"><div><h2 id="streak-h">' + esc(t('streak.title')) + '</h2>' +
+    '<p class="streak-n"><span class="figure">' + (stats.streak || 0) + '</span> ' + esc(t('streak.days')) + '</p>' +
+    (S.mode === 'static' ? '<p class="muted">' + esc(t('streak.freezes', { n: fz.n, max: FREEZE_MAX })) + '</p>' : '') + '</div>' + reminderHtml() + '</section>';
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) + streakBox +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
@@ -1991,6 +2040,7 @@ function pageProfile() {
     }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
+  bindReminder(app);
 }
 
 // ------------------------------------------------------------------ classement
@@ -3077,6 +3127,7 @@ async function pageDefi(id) {
             local.set('days', [...days]);
             S.stats = staticStats();
             rewards({ xp_gained: S.stats.xp - prev.xp, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
+            if (earnFreeze()) toast('<b>' + esc(t('streak.freeze_won')) + '</b><br><small>' + esc(t('streak.freeze_won_line', { n: freezeState().n, max: FREEZE_MAX })) + '</small>', 6000);
             finish(ms, ms <= d.time * 1000, rec, true);
           } else {
             out.innerHTML = runOutputHtml(r);
@@ -3184,6 +3235,52 @@ async function shareBug(today, rec) {
   }
 }
 
+/** Texte d'agenda : antislash, point-virgule, virgule et retour à la ligne échappés (RFC 5545). */
+function icsText(s) {
+  return String(s).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+}
+/**
+ * Rappel quotidien sans serveur : un fichier d'agenda (.ics) avec un rendez-vous chaque jour à l'heure choisie,
+ * à l'heure locale de l'appareil, et le lien du Bug du jour. Rien n'est envoyé nulle part.
+ */
+function downloadReminder(hhmm) {
+  const [hh, mm] = /^\d{2}:\d{2}$/.test(hhmm) ? hhmm.split(':') : ['18', '00'];
+  const now = new Date();
+  const date = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate());
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const url = ((window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0]) + '#/bug';
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rouille Academy//Bug du jour//' + S.lang.toUpperCase(), 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    'UID:bug-du-jour-' + date + '-' + Math.random().toString(36).slice(2, 10) + '@rouille-academy',
+    'DTSTAMP:' + stamp, 'DTSTART:' + date + 'T' + hh + mm + '00', 'DURATION:PT10M', 'RRULE:FREQ=DAILY',
+    'SUMMARY:' + icsText(t('reminder.summary')), 'DESCRIPTION:' + icsText(t('reminder.description') + ' ' + url), 'URL:' + url,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(t('reminder.summary')), 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+  a.download = 'rouille-bug-du-jour.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(esc(t('reminder.done', { time: hh + ':' + mm })));
+}
+function reminderHtml() {
+  return '<form class="reminder" data-reminder><label>' + esc(t('reminder.label')) + ' <input type="time" name="at" value="' + esc(local.get('reminder_at', '18:00')) + '" required></label>' +
+    '<button class="btn" type="submit">' + esc(t('reminder.button')) + '</button><small class="muted">' + esc(t('reminder.note')) + '</small></form>';
+}
+function bindReminder(root) {
+  const f = $('[data-reminder]', root);
+  if (!f) return;
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const at = f.elements.at.value;
+    local.set('reminder_at', at);
+    downloadReminder(at);
+  });
+}
+
 async function bugSolution(id) {
   const rel = 'solutions/bugs/' + id + '.rs';
   const r = await fetch(asset(S.lang === 'fr' ? rel : 'course/' + S.lang + '/' + rel), FRESH);
@@ -3201,8 +3298,10 @@ function bugEnd(today, rec) {
     '<p>' + esc(rec.won ? t('bug.won_line', { n: rec.tries.length, max: BUG_TRIES, time: fmtMs(rec.ms) }) : t(why)) + '</p>' +
     '<p class="muted" id="bug-next">' + esc(t('bug.next', { time: untilMidnight() })) + '</p>' +
     '<div class="defi-end-actions"><button class="btn primary" type="button" data-bug-share>' + esc(t('bug.share')) + '</button>' +
-    '<a class="btn" href="#/defis">' + esc(t('site.defis_cta')) + '</a><a class="btn" href="#/parcours">' + esc(t('site.nav.path')) + '</a></div></div>';
+    '<a class="btn" href="#/defis">' + esc(t('site.defis_cta')) + '</a><a class="btn" href="#/parcours">' + esc(t('site.nav.path')) + '</a></div>' +
+    reminderHtml() + '</div>';
   $('[data-bug-share]', box).addEventListener('click', () => shareBug(today, rec));
+  bindReminder(box);
   const next = $('#bug-next');
   timers.push(setInterval(() => {
     if (dayKey(new Date()) !== today.day) return route();

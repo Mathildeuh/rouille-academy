@@ -472,5 +472,20 @@
   "bug.server_late": "Fixed, but the server counted more than five minutes: this time does not count on today's leaderboard.",
   "bug.server_no_start": "The server did not see the clock start (started while signed out?): this game does not count on today's leaderboard.",
   "site.playground_down": "The Rust Playground (the online compiler) is not responding. Your code is not the problem: try again in a minute.",
-  "site.server_too_fast": "Passed, but too fast to have been typed by hand: the server counts it as out of time, with no record."
+  "site.server_too_fast": "Passed, but too fast to have been typed by hand: the server counts it as out of time, with no record.",
+  "streak.tip": "Streak: {n} day(s) in a row.",
+  "streak.tip_risk": "Streak: {n} day(s). Play today to keep it!",
+  "streak.tip_freeze": "Freezes: {n} of {max}.",
+  "streak.saved": "A freeze saved your streak ({n} missed day(s)).",
+  "streak.freeze_won": "Streak freeze earned!",
+  "streak.freeze_won_line": "It will save your streak if you miss a day. You have {n} of {max}.",
+  "streak.title": "Your streak",
+  "streak.days": "day(s) in a row",
+  "streak.freezes": "Streak freezes: {n} of {max}. Every challenge you pass gives one (one a day); a freeze covers one missed day.",
+  "reminder.label": "Remind me every day at",
+  "reminder.button": "Download the reminder",
+  "reminder.note": "A daily event to add to your calendar (.ics file), with the link to the Daily bug. Nothing is sent.",
+  "reminder.summary": "Daily bug, Rouille Academy",
+  "reminder.description": "Today's broken code is waiting: five minutes to fix it.",
+  "reminder.done": "Reminder downloaded for {time}: open the file to add it to your calendar."
 }
