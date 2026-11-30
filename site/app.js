@@ -835,8 +835,9 @@ async function boot() {
   $('.brand').setAttribute('aria-label', t('site.brand_home'));
   renderFooter();
   window.addEventListener('hashchange', route);
-  route();
+  // la connexion aux comptes démarre avant la première page : le classement l'attend
   Account.ready = accountInit();
+  route();
 }
 
 async function refreshStats() {
