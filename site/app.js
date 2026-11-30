@@ -6,18 +6,17 @@
 const S = { mode: 'static', lang: 'fr', course: null, ui: {}, errors: {}, lints: [], stats: null, root: '' };
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = $('#app');
-const BADGE_ICONS = {
-  first_step: '🐣', five: '🔥', twenty: '🚀', clean10: '🧠', owner: '📦', traits: '🧬', lifetimes: '⏳',
-  fearless: '🧵', builder: '🛠️', architect: '🏗️', quiz1: '🎓', quiz_all: '📚', defi1: '⏱️', speed: '⚡',
-  streak3: '📅', streak7: '🗓️', complete: '👑',
-};
+const REPO = 'https://github.com/Mathildeuh/rouille-academy';
+const CRAB = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7c-4.4 0-7.5 2.6-7.5 5.6 0 1.2.5 2.3 1.4 3.2L4 18.3l1.2.9 1.9-2.4c1.3.7 3 1.2 4.9 1.2s3.6-.5 4.9-1.2l1.9 2.4 1.2-.9-1.9-2.5c.9-.9 1.4-2 1.4-3.2C19.5 9.6 16.4 7 12 7zm-2.5 4a1 1 0 110 2 1 1 0 010-2zm5 0a1 1 0 110 2 1 1 0 010-2zM3.5 4.5C2 5.6 1.6 7.8 2.7 9.3L4.3 8C3.8 7.4 3.9 6.4 4.5 5.9l1 1.3L6.6 6 4.7 3.6zm17 0L19.3 3.6 17.4 6l1.1 1.2 1-1.3c.6.5.7 1.5.2 2.1l1.6 1.3c1.1-1.5.7-3.7-.8-4.8zM2 13h2.3v1.4H2zm17.7 0H22v1.4h-2.3z"/></svg>';
+const PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
 
 // ------------------------------------------------------------------ utilitaires
 
+/** Texte d'interface. Les pictogrammes (utiles dans le terminal) sont retirés sur le site. */
 function t(key, args) {
   let s = S.ui[key] !== undefined ? S.ui[key] : key;
   if (args) for (const [k, v] of Object.entries(args)) s = s.split('{' + k + '}').join(String(v));
-  return s;
+  return s.replace(PICTO, '').replace(/ {2,}/g, ' ').trim();
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -39,12 +38,12 @@ async function getJSON(url, opts) {
 function post(url, body) {
   return getJSON(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 }
-function stars(n) {
-  return '<span class="stars">' + '★'.repeat(n || 1) + '</span>';
+function pad2(n) {
+  return String(n).padStart(2, '0');
 }
 function fmtTime(s) {
   s = Math.max(0, Math.floor(s));
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  return Math.floor(s / 60) + ':' + pad2(s % 60);
 }
 function toast(html, ms = 4500) {
   const el = h('<div class="toast">' + html + '</div>');
@@ -52,16 +51,17 @@ function toast(html, ms = 4500) {
   setTimeout(() => el.remove(), ms);
 }
 function confetti() {
-  const items = ['🦀', '✨', '🎉', '⭐', '🧡'];
-  for (let i = 0; i < 28; i++) {
-    const el = h('<div class="confetti">' + items[i % items.length] + '</div>');
-    el.style.left = Math.random() * 100 + 'vw';
-    el.style.animationDuration = 1.6 + Math.random() * 1.8 + 's';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 36; i++) {
+    const el = h('<div class="confetti ' + 'abc'[i % 3] + '"></div>');
+    el.style.left = Math.random() * 100 + '%';
+    el.style.animationDuration = 1.4 + Math.random() * 1.6 + 's';
     el.style.animationDelay = Math.random() * 0.4 + 's';
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    setTimeout(() => el.remove(), 3600);
   }
 }
+const loadingHtml = '<div class="loading" role="status" aria-label="Chargement">' + CRAB + '</div>';
 const local = {
   get(k, d) {
     try { return JSON.parse(localStorage.getItem('rouille.' + k)) ?? d; } catch (_) { return d; }
@@ -174,7 +174,7 @@ function markdown(src) {
       html += '<pre class="code"><code>' + highlight(buf.join('\n')) + '</code></pre>';
     } else if (/^#{1,4} /.test(l)) {
       const n = l.match(/^#+/)[0].length;
-      html += '<h' + n + '>' + inline(l.slice(n + 1)) + '</h' + n + '>';
+      html += '<h' + n + '>' + inline(l.slice(n + 1).replace(PICTO, '').trim()) + '</h' + n + '>';
       i++;
     } else if (/^> ?/.test(l)) {
       const buf = [];
@@ -228,6 +228,9 @@ async function boot() {
     getJSON(base + 'lints.json').catch(() => []),
   ]);
   document.documentElement.lang = S.lang;
+  $('.skip').textContent = t('site.skip');
+  $('.brand').setAttribute('aria-label', t('site.brand_home'));
+  renderFooter();
   window.addEventListener('hashchange', route);
   route();
 }
@@ -241,34 +244,47 @@ async function refreshStats() {
 }
 
 function rewards(r) {
-  if (r.xp_gained) toast('✨ <b>+' + r.xp_gained + ' XP</b>');
+  if (r.xp_gained) toast('<b>+' + r.xp_gained + ' XP</b>');
   if (r.level_up && r.stats) {
-    toast('🎉 ' + esc(t('level_up', { n: r.stats.level, title: r.stats.level_title })), 6000);
+    toast(esc(t('level_up', { n: r.stats.level, title: r.stats.level_title })), 6000);
     confetti();
   }
-  for (const b of r.new_badges || []) toast((BADGE_ICONS[b.id] || '🏅') + ' <b>' + esc(b.name) + '</b><br><small>' + esc(b.desc) + '</small>', 6000);
+  for (const b of r.new_badges || []) toast('<b>' + esc(b.name) + '</b><br><small>' + esc(b.desc) + '</small>', 6000);
   if (r.stats) S.stats = r.stats;
   renderHeader();
 }
 
-// ------------------------------------------------------------------ en-tête / routes
+// ------------------------------------------------------------------ en-tête, pied de page, routes
+
+const NAV = [
+  ['#/parcours', 'site.nav.path'],
+  ['#/defis', 'site.nav.defis'],
+  ['#/playground', 'site.nav.playground'],
+  ['#/erreurs', 'site.nav.errors'],
+];
 
 function renderHeader() {
-  const links = [
-    ['#/', t('site.nav.home')],
-    ['#/parcours', t('site.nav.path')],
-    ['#/defis', t('site.nav.defis')],
-    ['#/playground', t('site.nav.playground')],
-    ['#/erreurs', t('site.nav.errors')],
-  ];
   const cur = location.hash || '#/';
-  $('#nav').innerHTML = links
-    .map(([href, label]) => '<a href="' + href + '" class="' + (cur === href || (href !== '#/' && cur.startsWith(href)) ? 'on' : '') + '">' + esc(label) + '</a>')
+  const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
+  $('#nav').innerHTML = NAV
+    .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
   const s = S.stats;
   $('#me').innerHTML = s
-    ? '<span class="pill">🦀 ' + esc(t('level')) + ' ' + s.level + '</span><span class="pill xp">' + s.xp + ' XP</span>' + (s.streak ? '<span class="pill">🔥 ' + s.streak + '</span>' : '')
-    : '<span class="pill">' + esc(t('site.static_mode')) + '</span>';
+    ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>'
+    : '<span class="chip mode">' + esc(t('site.static_mode')) + '</span>';
+  $('#me').setAttribute('aria-label', s ? t('site.profile') : t('site.static_mode'));
+  if (!s) $('#me').removeAttribute('href');
+  else $('#me').setAttribute('href', '#/profil');
+}
+
+function renderFooter() {
+  $('#foot').innerHTML = '<div class="container">' +
+    '<p class="mast" aria-hidden="true">Rouille<b>Academy</b></p>' +
+    '<nav class="foot-links" aria-label="Pied de page">' +
+    NAV.map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
+    '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a></nav>' +
+    '<p class="legal">' + esc(t('site.foot_legal')) + '</p></div>';
 }
 
 function route() {
@@ -294,81 +310,126 @@ function stopTimers() {
 }
 
 function staticBanner() {
-  return S.mode === 'static' ? '<div class="banner">' + t('site.static_banner') + '</div>' : '';
+  return S.mode === 'static' ? '<p class="well banner">' + t('site.static_banner') + '</p>' : '';
+}
+
+// ------------------------------------------------------------------ blocs partagés
+
+function lessons() {
+  return S.course.chapters.filter((c) => c.kind !== 'project');
+}
+function projects() {
+  return S.course.chapters.filter((c) => c.kind === 'project');
+}
+function nextExercise() {
+  const all = allExercises();
+  if (S.stats && S.stats.next) return all.find((e) => e.id === S.stats.next);
+  return all.find((e) => e.kind !== 'step' && !isDone(e.id));
+}
+
+/** Une ligne du menu (chapitre ou projet). */
+function chapterRow(ch, idx, cursor) {
+  const exs = ch.exercises || [];
+  const done = exs.filter((e) => isDone(e.id)).length;
+  const all = exs.length && done === exs.length;
+  const meta = S.stats
+    ? (all ? '<span class="done-tag">' + esc(t('site.done_tag')) + '</span>' : '<span class="figure">' + done + '/' + exs.length + '</span>')
+    : '<span class="figure">' + exs.length + '</span>' + esc(t('site.exercises'));
+  return '<li><a class="item' + (cursor ? ' cursor' : '') + '" href="#/c/' + esc(ch.id) + '"' + (cursor ? ' aria-current="step"' : '') + '>' +
+    '<span class="num" aria-hidden="true">' + pad2(idx + 1) + '</span>' +
+    '<span class="t"><h3>' + esc(ch.title) + '</h3><p>' + esc(ch.summary || '') + '</p></span>' +
+    '<span class="meta">' + meta + '</span></a></li>';
+}
+function chapterMenu(list) {
+  const nx = nextExercise();
+  return '<ol class="menu">' + list.map((c, i) => chapterRow(c, i, nx && nx.chapter === c.id)).join('') + '</ol>';
+}
+
+/** La ligne de score : la progression du joueur, sinon ce que contient le cours. */
+function scoreHtml() {
+  const s = S.stats;
+  const fig = (n, key) => '<div><span class="figure">' + n + '</span><small>' + esc(t(key)) + '</small></div>';
+  if (!s) {
+    const exs = allExercises().filter((e) => e.kind !== 'step').length;
+    return '<div class="score">' + fig(lessons().length, 'site.fig.chapters') + fig(exs, 'site.fig.exercises') +
+      fig((S.course.defis || []).length, 'site.fig.defis') + fig(projects().length, 'site.fig.projects') + '</div>';
+  }
+  const span = (s.next_xp || s.xp) - s.level_xp;
+  const pct = s.next_xp ? Math.min(100, Math.round(((s.xp - s.level_xp) / Math.max(1, span)) * 100)) : 100;
+  return '<div class="score-head"><h2>' + esc(t('site.score_title', { n: s.level, title: s.level_title })) + '</h2>' +
+    '<span class="muted">' + s.xp + (s.next_xp ? ' / ' + s.next_xp : '') + ' XP</span></div>' +
+    '<div class="levelbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="transform:scaleX(' + pct / 100 + ')"></i></div>' +
+    '<div class="score">' + fig(s.level, 'site.fig.level') + fig(s.xp, 'site.fig.xp') + fig(s.done + '/' + s.total, 'site.fig.done') + fig(s.streak, 'site.fig.streak') + '</div>';
 }
 
 // ------------------------------------------------------------------ accueil
 
-function chapterCard(ch, idx) {
-  const exs = ch.exercises || [];
-  const done = exs.filter((e) => isDone(e.id)).length;
-  const pct = exs.length ? Math.round((done / exs.length) * 100) : 0;
-  const all = exs.length && done === exs.length;
-  return (
-    '<a class="card chap ' + (all ? 'done' : '') + '" href="#/c/' + esc(ch.id) + '">' +
-    '<span class="num">' + (ch.kind === 'project' ? '🛠️' : String(idx + 1).padStart(2, '0')) + '</span>' +
-    '<span class="em">' + esc(ch.emoji) + '</span><h3>' + esc(ch.title) + '</h3>' +
-    '<p>' + esc(ch.summary || '') + '</p>' +
-    (S.stats ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small class="muted">' + done + '/' + exs.length + ' ' + esc(t('site.exercises')) + '</small>' : '<small class="muted">' + exs.length + ' ' + esc(t('site.exercises')) + '</small>') +
-    '</a>'
-  );
-}
-
-function levelCard() {
-  const s = S.stats;
-  if (!s) {
-    return '<div class="card levelcard"><div class="lvl">' + esc(t('site.get_started')) + '</div><pre class="code"><code>' +
-      esc('git clone https://github.com/Mathildeuh/rouille-academy.git\ncd rouille-academy\ncargo rouille site\ncargo rouille vscode') + '</code></pre></div>';
-  }
-  const span = (s.next_xp || s.xp) - s.level_xp;
-  const pct = s.next_xp ? Math.round(((s.xp - s.level_xp) / Math.max(1, span)) * 100) : 100;
-  const next = allExercises().find((e) => e.id === s.next);
-  return (
-    '<div class="card levelcard"><div class="lvl">' + esc(t('level')) + ' ' + s.level + '</div>' +
-    '<div class="title">' + esc(s.level_title) + '</div>' +
-    '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="statline"><span>⭐ ' + s.xp + (s.next_xp ? ' / ' + s.next_xp : '') + ' XP</span><span>✅ ' + esc(t('stats.done', { done: s.done, total: s.total })) + '</span><span>🔥 ' + esc(t('stats.streak', { n: s.streak })) + '</span></div>' +
-    (next ? '<div class="row"><a class="btn primary" href="#/c/' + esc(next.chapter) + '">▶ ' + esc(t('site.continue')) + ' : ' + esc(next.title || next.id) + '</a></div>' : '<div>' + esc(t('all_done')) + '</div>') +
-    '</div>'
-  );
-}
-
 function pageHome() {
-  const chapters = S.course.chapters;
-  const lessons = chapters.filter((c) => c.kind !== 'project');
-  const projects = chapters.filter((c) => c.kind === 'project');
+  const nx = nextExercise();
+  const nxCh = nx && S.course.chapters.find((c) => c.id === nx.chapter);
+  const defis = (S.course.defis || []).length;
   app.innerHTML =
-    staticBanner() +
-    '<section class="hero"><div><h1>' + t('site.hero_title') + '</h1><p class="lead">' + esc(t('site.hero_lead')) + '</p>' +
-    '<div class="row"><a class="btn primary" href="#/parcours">' + esc(t('site.start')) + '</a><a class="btn" href="#/defis">⏱️ ' + esc(t('site.nav.defis')) + '</a><a class="btn" href="#/playground">🧪 ' + esc(t('site.nav.playground')) + '</a></div></div>' +
-    levelCard() + '</section>' +
-    '<h2>📚 ' + esc(t('site.chapters')) + '</h2><div class="grid">' + lessons.map((c, i) => chapterCard(c, i)).join('') + '</div>' +
-    (projects.length ? '<h2>🛠️ ' + esc(t('site.projects')) + '</h2><div class="grid">' + projects.map((c, i) => chapterCard(c, i)).join('') + '</div>' : '') +
-    (S.stats && (S.stats.badges || []).length ? '<h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml() : '');
+    '<section class="hero"><div class="container">' +
+    '<h1>' + esc(t('site.hero_title')) + '</h1>' +
+    '<div class="hero-in"><p class="lead">' + esc(t('site.hero_lead')) + '</p>' +
+    '<div class="actions"><a class="btn primary" href="#/parcours">' + esc(t('site.start')) + '</a>' +
+    '<a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div></div></section>' +
+
+    '<section class="live" aria-labelledby="live-h"><div class="container live-in">' +
+    '<div class="live-text"><h2 id="live-h">' + esc(t('site.home_next_title')) + '</h2>' +
+    (nx ? '<p class="lead">' + esc(t('site.home_next_line')) + '</p>' +
+      (nxCh ? '<a class="chapter-link" href="#/c/' + esc(nxCh.id) + '">' + esc(t('site.home_next_chapter', { title: nxCh.title })) + '</a>' : '')
+      : '<p class="lead">' + esc(t('all_done')) + '</p>') +
+    '</div><div id="live-ex"></div></div></section>' +
+
+    '<section class="band section tight"><div class="container">' + scoreHtml() + '</div></section>' +
+
+    '<section class="section" aria-labelledby="ch-h"><div class="container">' +
+    '<div class="head"><h2 id="ch-h">' + esc(t('site.chapters')) + '</h2><p class="lead">' + esc(t('site.path_lead')) + '</p></div>' +
+    chapterMenu(lessons()) + '</div></section>' +
+
+    (defis ? '<section class="ember section tight"><div class="container ember-in">' +
+      '<p class="display">' + esc(t('site.defis_band', { n: defis })) + '</p>' +
+      '<a class="btn" href="#/defis">' + esc(t('site.defis_cta')) + '</a></div></section>' : '') +
+
+    (projects().length ? '<section class="section" aria-labelledby="pj-h"><div class="container side-rows">' +
+      '<div class="head"><h2 id="pj-h">' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
+      chapterMenu(projects()) + '</div></section>' : '') +
+
+    '<section class="section band" aria-labelledby="lo-h"><div class="container home-local">' +
+    '<div class="head"><h2 id="lo-h">' + esc(t('site.home_local_title')) + '</h2><p class="lead">' + esc(t('site.home_local_line')) + '</p>' +
+    '<pre class="code"><code>' + esc('git clone ' + REPO + '.git\ncd rouille-academy\ncargo rouille site') + '</code></pre></div>' +
+    '<ul>' + [['site.local_cli', 'site.local_cli_line'], ['site.local_vscode', 'site.local_vscode_line'], ['site.local_site', 'site.local_site_line']]
+      .map(([a, b]) => '<li><b>' + esc(t(a)) + '</b>' + esc(t(b)) + '</li>').join('') + '</ul></div></section>';
+  if (nx) $('#live-ex').appendChild(exerciseCard(nx, true));
 }
 
 function badgesHtml() {
-  return '<div class="badges">' + (S.stats.badges || []).map((b) =>
-    '<div class="card badge ' + (b.unlocked ? '' : 'locked') + '"><span class="ico">' + (BADGE_ICONS[b.id] || '🏅') + '</span><div><b>' + esc(b.name) + '</b><small>' + esc(b.desc) + '</small></div></div>'
-  ).join('') + '</div>';
+  return '<ul class="badges">' + (S.stats.badges || []).map((b) =>
+    '<li class="well badge ' + (b.unlocked ? 'on' : 'locked') + '"><b>' + esc(b.name) + '</b><small>' + esc(b.desc) + '</small></li>'
+  ).join('') + '</ul>';
+}
+
+function pageHead(title, lead) {
+  return '<div class="page-head"><h1 class="h-page">' + esc(title) + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + '</div>';
 }
 
 function pagePath() {
-  const lessons = S.course.chapters.filter((c) => c.kind !== 'project');
-  const projects = S.course.chapters.filter((c) => c.kind === 'project');
-  app.innerHTML = staticBanner() + '<h1>🗺️ ' + esc(t('site.nav.path')) + '</h1><p class="muted">' + esc(t('site.path_lead')) + '</p>' +
-    '<div class="grid">' + lessons.map((c, i) => chapterCard(c, i)).join('') + '</div>' +
-    '<h2>🛠️ ' + esc(t('site.projects')) + '</h2><div class="grid">' + projects.map((c, i) => chapterCard(c, i)).join('') + '</div>';
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.path'), esc(t('site.path_lead'))) + chapterMenu(lessons()) +
+    '<div class="head" style="margin-top:var(--section-gap-s)"><h2>' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
+    chapterMenu(projects()) + '</div>';
 }
 
 function pageProfile() {
   if (!S.stats) return pageHome();
   const quiz = (S.stats.progress && S.stats.progress.quiz) || {};
-  app.innerHTML = '<h1>🦀 ' + esc(t('site.profile')) + '</h1><div class="hero">' + levelCard() + '<div class="card"><h3>🎓 Quiz</h3>' +
-    (Object.keys(quiz).length ? Object.entries(quiz).map(([id, q]) => {
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + scoreHtml() +
+    '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
+    (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
-      return '<div class="row"><span>' + esc(ch ? ch.emoji + ' ' + ch.title : id) + '</span><span class="tag">' + q.best + '/' + q.total + '</span></div>';
-    }).join('') : '<p class="muted">—</p>') + '</div></div>' + ((S.stats.badges || []).length ? '<h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml() : '');
+      return '<li><span>' + esc(ch ? ch.title : id) + '</span><b>' + q.best + '/' + q.total + '</b></li>';
+    }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
+    ((S.stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) + '</h2></div>' + badgesHtml() : '') + '</div>';
 }
 
 // ------------------------------------------------------------------ chapitre
@@ -376,41 +437,62 @@ function pageProfile() {
 async function pageChapter(id) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
-  app.innerHTML = '<div class="chapter"><article class="lesson" id="lesson"><div class="loading">🦀</div></article><aside class="side" id="side"></aside></div>';
+  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml + '</article><aside class="side" id="side"></aside></div>';
+  renderSide(ch);
   let md = '';
   try {
     const r = await fetch('course/' + S.lang + '/' + ch.lesson);
     md = r.ok ? await r.text() : '';
   } catch (_) { /* rien */ }
   const lesson = $('#lesson');
+  if (!lesson) return;
   lesson.innerHTML = markdown(md || '# ' + ch.title);
+  const h1 = $('h1', lesson);
+  const nEx = (ch.exercises || []).length;
+  if (h1 && nEx) {
+    const head = h('<div class="lesson-head"></div>');
+    h1.replaceWith(head);
+    const jump = h('<button class="btn small" type="button">' + esc(t('site.to_exercises', { n: nEx })) + '</button>');
+    jump.onclick = () => {
+      const target = $('.ex.current', $('#side')) || $('.ex', $('#side'));
+      target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      $('.ex-head', target).focus({ preventScroll: true });
+    };
+    head.append(h1, jump);
+  }
   if ((ch.quiz || []).length) lesson.appendChild(quizBox(ch));
   const idx = S.course.chapters.indexOf(ch);
   const prev = S.course.chapters[idx - 1];
   const next = S.course.chapters[idx + 1];
-  lesson.appendChild(h('<div class="row" style="margin-top:32px">' +
-    (prev ? '<a class="btn" href="#/c/' + esc(prev.id) + '">← ' + esc(prev.emoji + ' ' + prev.title) + '</a>' : '') +
-    '<span style="flex:1"></span>' +
-    (next ? '<a class="btn" href="#/c/' + esc(next.id) + '">' + esc(next.emoji + ' ' + next.title) + ' →</a>' : '') + '</div>'));
-  renderSide(ch);
+  lesson.appendChild(h('<nav class="pager" aria-label="Chapitres">' +
+    (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
+    (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
 }
 
 function renderSide(ch) {
   const side = $('#side');
   const firstOpen = (ch.exercises || []).find((e) => !isDone(e.id));
-  side.innerHTML = '<div class="row"><span class="tag ' + (ch.kind === 'project' ? 'project' : '') + '">' + esc(ch.kind === 'project' ? t('site.project') : t('site.chapter')) + '</span><b>' + esc(ch.emoji + ' ' + ch.title) + '</b></div>' + staticBanner();
+  side.innerHTML = '<div class="side-head"><span class="tag ' + (ch.kind === 'project' ? 'project' : '') + '">' + esc(ch.kind === 'project' ? t('site.project') : t('site.chapter')) + '</span><b>' + esc(ch.title) + '</b></div>';
   for (const e of ch.exercises || []) side.appendChild(exerciseCard(e, firstOpen && firstOpen.id === e.id));
+  side.insertAdjacentHTML('beforeend', staticBanner());
+}
+
+function doneTag() {
+  return '<span class="tag ok">' + esc(t('site.done_tag')) + '</span>';
 }
 
 function exerciseCard(e, current) {
   const done = isDone(e.id);
-  const el = h('<div class="card ex ' + (current ? 'current open' : '') + '">' +
-    '<div class="ex-head"><span class="st">' + (done ? '✅' : current ? '👉' : '⬜') + '</span><b>' + esc(e.title || e.id) + '</b>' + stars(e.difficulty) + '</div>' +
-    '<div class="ex-body"><div class="file">' + esc(e.file) + (e.tests ? ' · tests: ' + esc(e.tests.join(', ')) : '') + '</div>' +
-    '<div class="row" style="margin-top:10px"></div><pre class="code"><code>…</code></pre><div class="res"></div></div></div>');
+  const el = h('<div class="ex ' + (current ? 'current open' : '') + '">' +
+    '<button class="ex-head" type="button" aria-expanded="' + !!current + '"><b>' + esc(e.title || e.id) + '</b><span class="xp">+' + (e.difficulty || 1) * 10 + ' XP</span>' +
+    '<span class="st">' + (done ? doneTag() : '') + '<span class="tag">' + esc(t('site.difficulty', { n: e.difficulty || 1 })) + '</span></span></button>' +
+    '<div class="ex-body"><div class="file">' + esc(e.file) + (e.tests ? ', tests : ' + esc(e.tests.join(', ')) : '') + '</div>' +
+    '<div class="row"></div><pre class="code"><code>…</code></pre><div class="res" aria-live="polite"></div></div></div>');
   const body = $('.ex-body', el);
   const actions = $('.row', body);
   const res = $('.res', body);
+  const head = $('.ex-head', el);
+  const markDone = () => { const st = $('.st', el); if (!$('.ok', st)) st.insertAdjacentHTML('afterbegin', doneTag()); };
   let loaded = false;
   const load = async () => {
     if (loaded || (S.mode === 'static' && e.kind !== 'step')) return;
@@ -426,57 +508,58 @@ function exerciseCard(e, current) {
         code = await (await fetch(e.file)).text();
       }
       $('pre code', body).innerHTML = highlight(code);
-      if (abs) {
-        const link = h('<a class="btn small" href="vscode://file/' + encodeURI(abs) + '">🧩 ' + esc(t('site.open_vscode')) + '</a>');
-        actions.prepend(link);
-      }
+      if (abs) actions.append(h('<a class="btn small" href="vscode://file/' + encodeURI(abs) + '">' + esc(t('site.open_vscode')) + '</a>'));
     } catch (err) {
       $('pre code', body).textContent = err.message;
     }
   };
-  $('.ex-head', el).onclick = () => { el.classList.toggle('open'); if (el.classList.contains('open')) load(); };
+  head.onclick = () => {
+    el.classList.toggle('open');
+    head.setAttribute('aria-expanded', el.classList.contains('open'));
+    if (el.classList.contains('open')) load();
+  };
   if (current) load();
 
   if (S.mode === 'local') {
-    const bCheck = h('<button class="btn small primary">▶ ' + esc(t('site.check')) + '</button>');
+    const bCheck = h('<button class="btn small primary" type="button">' + esc(t('site.check')) + '</button>');
     bCheck.onclick = async () => {
       bCheck.disabled = true;
-      res.innerHTML = '<div class="result warn">⏳ ' + esc(t('checking', { id: e.id })) + '</div>';
+      res.innerHTML = '<div class="result warn">' + esc(t('checking', { id: e.id })) + '</div>';
       try {
         const r = await post('/api/check/' + encodeURIComponent(e.id));
         res.innerHTML = resultHtml(r);
         if (r.status === 'success') {
           confetti();
           rewards(r);
-          $('.st', el).textContent = '✅';
+          markDone();
         }
       } catch (err) {
         res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
       }
       bCheck.disabled = false;
     };
-    const bHint = h('<button class="btn small">💡 ' + esc(t('site.hint')) + '</button>');
+    const bHint = h('<button class="btn small" type="button">' + esc(t('site.hint')) + '</button>');
     bHint.onclick = async () => {
       const r = await post('/api/hint/' + encodeURIComponent(e.id));
-      res.innerHTML = '<div class="result warn">💡 ' + esc(r.hint) + '</div>';
+      res.innerHTML = '<div class="result warn">' + esc(r.hint) + '</div>';
     };
-    const bSol = h('<button class="btn small">🏳 ' + esc(t('site.solution')) + '</button>');
+    const bSol = h('<button class="btn small" type="button">' + esc(t('site.solution')) + '</button>');
     bSol.onclick = async () => {
       if (!confirm(t('vs.solution_confirm'))) return;
       const r = await post('/api/solution/' + encodeURIComponent(e.id));
       res.innerHTML = '<div class="result warn"><b>' + esc(r.file) + '</b><pre class="code"><code>' + highlight(r.code) + '</code></pre></div>';
     };
-    actions.append(bCheck, bHint, bSol);
+    actions.prepend(bCheck, bHint, bSol);
   } else if (e.kind === 'step') {
-    actions.innerHTML = '<span class="muted" style="font-size:13px">' + t('site.project_offline') + '</span>';
+    actions.innerHTML = '<p class="note">' + t('site.project_offline') + '</p>';
   } else {
-    staticExercise(e, el, body, actions, res);
+    staticExercise(e, el, body, actions, res, markDone);
   }
   return el;
 }
 
 /** Mode statique : l'exercice devient éditable, vérifié par le Playground Rust officiel. */
-function staticExercise(e, el, body, actions, res) {
+function staticExercise(e, el, body, actions, res, markDone) {
   const draftKey = 'draft.' + e.id;
   let original = null;
   let ed = null;
@@ -490,6 +573,7 @@ function staticExercise(e, el, body, actions, res) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
       return;
     }
+    if (ed) return;
     ed = editor(local.get(draftKey, original), check);
     ed.addEventListener('input', () => local.set(draftKey, ed.value()));
     pre.replaceWith(ed);
@@ -500,32 +584,34 @@ function staticExercise(e, el, body, actions, res) {
     if (!ed) return;
     local.set(draftKey, ed.value());
     bCheck.disabled = true;
-    res.innerHTML = '<div class="result warn">⏳ ' + esc(t('checking', { id: e.id })) + '</div>';
+    bCheck.setAttribute('aria-busy', 'true');
+    res.innerHTML = '<div class="result warn">' + esc(t('checking', { id: e.id })) + '</div>';
     try {
       const r = await execute(ed.value(), true);
       if (r.status === 'success' && !/FAILED|panicked/.test(r.output)) {
-        res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b></div>' + coachHints(ed.value());
+        res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         const gained = staticDone(e, hintUsed);
         if (gained) rewards(gained);
-        $('.st', el).textContent = '✅';
+        markDone();
       } else {
         res.innerHTML = '<div class="out">' + runOutputHtml(r) + '</div>';
       }
     } catch (err) {
-      res.innerHTML = '<div class="result ko">⚠️ ' + esc(err.message) + '</div>';
+      res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
     }
     bCheck.disabled = false;
+    bCheck.removeAttribute('aria-busy');
   };
-  const bCheck = h('<button class="btn small primary">▶ ' + esc(t('site.check')) + '</button>');
+  const bCheck = h('<button class="btn small primary" type="button">' + esc(t('site.check')) + '</button>');
   bCheck.onclick = check;
-  const bHint = h('<button class="btn small">💡 ' + esc(t('site.hint')) + '</button>');
+  const bHint = h('<button class="btn small" type="button">' + esc(t('site.hint')) + '</button>');
   bHint.onclick = () => {
     hintUsed = true;
     local.set('hint.' + e.id, true);
-    res.innerHTML = '<div class="result warn">💡 ' + inline(e.hint || '') + '</div>';
+    res.innerHTML = '<div class="result warn">' + inline(e.hint || '') + '</div>';
   };
-  const bReset = h('<button class="btn small">↺ ' + esc(t('site.reset')) + '</button>');
+  const bReset = h('<button class="btn small" type="button">' + esc(t('site.reset')) + '</button>');
   bReset.onclick = async () => {
     await mount();
     if (!ed || !confirm(t('site.reset') + ' ?')) return;
@@ -541,19 +627,19 @@ function staticExercise(e, el, body, actions, res) {
 
 function explainHtml(code, e) {
   if (!e) return '';
-  return '<div class="explain"><b>🦀 [' + esc(code) + '] ' + esc(e.title) + '</b><br>' + esc(e.explain) + (e.fix ? '<br>👉 ' + esc(e.fix) : '') + '</div>';
+  return '<div class="explain"><b>[' + esc(code) + '] ' + esc(e.title) + '</b><br>' + esc(e.explain) + (e.fix ? '<br>' + esc(e.fix) : '') + '</div>';
 }
 
 function resultHtml(r) {
   const diags = (r.diagnostics || []).filter((d) => d.severity === 'error' && d.code !== 'test');
   if (r.status === 'success') {
-    let html = '<div class="result ok">✅ <b>' + esc(t('res.success', { id: r.id })) + '</b>';
+    let html = '<div class="result ok"><b>' + esc(t('res.success', { id: r.id })) + '</b>';
     for (const a of r.advice || []) html += '<pre>' + esc(a.rendered) + '</pre>' + explainHtml(a.code, a.explanation);
     return html + '</div>';
   }
   if (r.status === 'test_failed') {
     return '<div class="result warn"><b>' + esc(t('res.test_failed', { id: r.id })) + '</b>' +
-      (r.failed_tests || []).map((f) => '<pre>❌ ' + esc(f.name) + '\n' + esc(f.message) + '</pre>').join('') + '</div>';
+      (r.failed_tests || []).map((f) => '<pre>' + esc(f.name) + '\n' + esc(f.message) + '</pre>').join('') + '</div>';
   }
   if (r.status === 'timeout') return '<div class="result ko">' + esc(t('res.timeout')) + '</div>';
   return '<div class="result ko"><b>' + esc(t('res.compile_error', { id: r.id })) + '</b>' +
@@ -565,13 +651,13 @@ function resultHtml(r) {
 
 function quizBox(ch) {
   const qs = ch.quiz;
-  const box = h('<section class="card quiz" style="margin-top:40px"></section>');
+  const box = h('<section class="well quiz" aria-live="polite"></section>');
   let i = 0;
   let score = 0;
   const show = () => {
     if (i >= qs.length) {
-      box.innerHTML = '<h3>🎓 ' + esc(t('quiz.score', { score, total: qs.length })) + '</h3>';
-      const again = h('<button class="btn">↻ ' + esc(t('site.retry')) + '</button>');
+      box.innerHTML = '<h3>' + esc(t('quiz.score', { score, total: qs.length })) + '</h3>';
+      const again = h('<button class="btn" type="button">' + esc(t('site.retry')) + '</button>');
       again.onclick = () => { i = 0; score = 0; show(); };
       box.appendChild(again);
       if (score === qs.length) confetti();
@@ -588,10 +674,10 @@ function quizBox(ch) {
       return;
     }
     const q = qs[i];
-    box.innerHTML = '<h3>🎓 Quiz <span class="muted" style="font-size:14px">' + (i + 1) + '/' + qs.length + '</span></h3><div class="q">' + inline(q.q) + '</div>' +
+    box.innerHTML = '<h3>' + esc(t('site.quiz')) + ' <small>' + (i + 1) + '/' + qs.length + '</small></h3><div class="q">' + inline(q.q) + '</div>' +
       (q.code ? '<pre class="code"><code>' + highlight(q.code) + '</code></pre>' : '');
     q.choices.forEach((c, j) => {
-      const b = h('<button class="choice">' + inline(c) + '</button>');
+      const b = h('<button class="choice" type="button">' + inline(c) + '</button>');
       b.onclick = () => {
         box.querySelectorAll('.choice').forEach((x, k) => {
           x.disabled = true;
@@ -600,9 +686,10 @@ function quizBox(ch) {
         if (j === q.answer) score++;
         else b.classList.add('wrong');
         if (q.explain) box.appendChild(h('<div class="why">' + inline(q.explain) + '</div>'));
-        const nx = h('<button class="btn primary">' + esc(i + 1 < qs.length ? t('site.next_q') : t('site.finish')) + '</button>');
+        const nx = h('<button class="btn primary" type="button">' + esc(i + 1 < qs.length ? t('site.next_q') : t('site.finish')) + '</button>');
         nx.onclick = () => { i++; show(); };
         box.appendChild(nx);
+        nx.focus();
       };
       box.appendChild(b);
     });
@@ -660,7 +747,7 @@ function coachHints(code) {
     const m = re.exec(masked);
     if (m) {
       const line = masked.slice(0, m.index).split('\n').length;
-      out.push('<div class="coach">🦀 L' + line + ' — ' + esc(rule.message) + '</div>');
+      out.push('<div class="coach">L' + line + ' : ' + esc(rule.message) + '</div>');
     }
   }
   return out.join('');
@@ -690,13 +777,13 @@ function runOutputHtml(r) {
     html += explainHtml(d.code, d.explanation);
   }
   if (r.output) html += esc(r.output);
-  const head = { success: '✅ OK', compile_error: '❌ ' + t('site.compile_error'), test_failed: t('site.tests_failed'), runtime_error: '💥 ' + t('site.runtime_error'), timeout: '⏳ ' + t('res.timeout') }[r.status] || r.status;
-  return '<b>' + esc(head) + '</b>\n\n' + (html || '—');
+  const head = { success: 'OK', compile_error: t('site.compile_error'), test_failed: t('site.tests_failed'), runtime_error: t('site.runtime_error'), timeout: t('res.timeout') }[r.status] || r.status;
+  return '<b>' + esc(head) + '</b>\n\n' + (html || '');
 }
 
 // ------------------------------------------------------------------ playground
 
-const PLAYGROUND_DEFAULT = `// 🦀 Bac à sable : écris du Rust, Ctrl+Entrée pour exécuter.
+const PLAYGROUND_DEFAULT = `// Bac à sable : écris du Rust, Ctrl+Entrée pour exécuter.
 fn main() {
     let langages = vec!["Rust", "Rouille", "🦀"];
     for (i, nom) in langages.iter().enumerate() {
@@ -707,26 +794,26 @@ fn main() {
 
 function pagePlayground() {
   const saved = local.get('playground', PLAYGROUND_DEFAULT);
-  app.innerHTML = '<h1>🧪 ' + esc(t('site.nav.playground')) + '</h1><p class="muted">' + esc(S.mode === 'local' ? t('site.pg_local') : t('site.pg_remote')) + '</p>' +
-    '<div class="row" style="margin-bottom:12px" id="pgbar"></div><div class="split"><div id="pged"></div><div><div class="out" id="pgout">—</div><div id="pgcoach"></div></div></div>';
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.playground'), esc(S.mode === 'local' ? t('site.pg_local') : t('site.pg_remote'))) +
+    '<div class="toolbar" id="pgbar"></div><div class="split"><div id="pged"></div><div><div class="out" id="pgout" aria-live="polite"></div><div id="pgcoach"></div></div></div></div>';
   const out = $('#pgout');
   const run = async (test) => {
     local.set('playground', ed.value());
-    out.innerHTML = '⏳ ' + esc(t('site.running'));
+    out.innerHTML = esc(t('site.compiling'));
     $('#pgcoach').innerHTML = coachHints(ed.value());
     try {
       out.innerHTML = runOutputHtml(await execute(ed.value(), test));
     } catch (e) {
-      out.textContent = '⚠️ ' + e.message;
+      out.textContent = e.message;
     }
   };
   const ed = editor(saved, () => run(false));
   $('#pged').appendChild(ed);
-  const bRun = h('<button class="btn primary">▶ ' + esc(t('site.run')) + '</button>');
+  const bRun = h('<button class="btn primary" type="button">' + esc(t('site.run')) + '</button>');
   bRun.onclick = () => run(false);
-  const bTest = h('<button class="btn">🧪 ' + esc(t('site.test')) + '</button>');
+  const bTest = h('<button class="btn" type="button">' + esc(t('site.test')) + '</button>');
   bTest.onclick = () => run(true);
-  const bReset = h('<button class="btn">↺ ' + esc(t('site.reset')) + '</button>');
+  const bReset = h('<button class="btn" type="button">' + esc(t('site.reset')) + '</button>');
   bReset.onclick = () => ed.setValue(PLAYGROUND_DEFAULT);
   $('#pgbar').append(bRun, bTest, bReset);
   $('#pgcoach').innerHTML = coachHints(saved);
@@ -743,21 +830,24 @@ function defiBest(id) {
 }
 
 function pageDefis() {
-  app.innerHTML = staticBanner() + '<h1>⏱️ ' + esc(t('defi.title')) + '</h1><p class="muted">' + esc(t('site.defis_lead')) + '</p><div class="grid">' +
-    (S.course.defis || []).map((d) => {
+  app.innerHTML = '<div class="container page">' + pageHead(t('defi.title'), esc(t('site.defis_lead'))) + staticBanner() +
+    '<ol class="menu defis">' + (S.course.defis || []).map((d) => {
       const best = defiBest(d.id);
-      return '<a class="card chap" href="#/defi/' + esc(d.id) + '"><span class="em">' + (best !== undefined ? '🏆' : '⏱️') + '</span><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p>' +
-        '<div class="row">' + stars(d.difficulty) + '<span class="tag">⏳ ' + fmtTime(d.time) + '</span>' + (best !== undefined ? '<span class="tag">🏆 ' + fmtTime(best) + '</span>' : '') + '</div></a>';
-    }).join('') + '</div>';
+      return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +
+        '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
+        '<span class="meta">' + (best !== undefined ? esc(t('site.best', { time: fmtTime(best) })) : esc(t('site.difficulty', { n: d.difficulty }))) + '</span></a></li>';
+    }).join('') + '</ol></div>';
 }
 
 async function pageDefi(id) {
   const d = (S.course.defis || []).find((x) => x.id === id);
   if (!d) return pageDefis();
-  app.innerHTML = '<div class="row"><a class="btn small" href="#/defis">← ' + esc(t('defi.title')) + '</a></div><h1>⏱️ ' + esc(d.title) + '</h1><p class="lead muted">' + esc(d.description) + '</p>' +
-    '<div class="card" id="intro"><div class="row">' + stars(d.difficulty) + '<span class="tag">⏳ ' + fmtTime(d.time) + '</span></div><p>' + esc(t('site.defi_ready')) + '</p></div>';
-  const go = h('<button class="btn primary">🚀 ' + esc(t('site.defi_go')) + '</button>');
-  $('#intro').appendChild(go);
+  app.innerHTML = '<div class="container page" id="defi"><p><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
+    '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p></div>' +
+    '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(d.time) + '</span><br><small class="muted">' + esc(t('site.time')) + ', ' + esc(t('site.difficulty', { n: d.difficulty })) + '</small></div>' +
+    '<p>' + esc(t('site.defi_ready')) + '</p></div></div>';
+  const go = h('<button class="btn primary" type="button">' + esc(t('site.defi_go')) + '</button>');
+  $('#intro').appendChild(h('<div></div>')).appendChild(go);
   go.onclick = async () => {
     let code;
     let start;
@@ -771,22 +861,23 @@ async function pageDefi(id) {
         start = Date.now();
       }
     } catch (e) {
-      return toast('⚠️ ' + esc(e.message));
+      return toast(esc(e.message));
     }
     $('#intro').remove();
-    const area = h('<div><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="timer" id="timer"></span><span class="row" id="dbar"></span></div><div class="split"><div id="ded"></div><div class="out" id="dout">' + esc(t('site.defi_help')) + '</div></div></div>');
-    app.appendChild(area);
+    const area = h('<div><div class="defi-bar"><span class="timer" id="timer" role="timer"></span><span class="row" id="dbar"></span></div>' +
+      '<div class="split"><div id="ded"></div><div class="out" id="dout" aria-live="polite">' + esc(t('site.defi_help')) + '</div></div></div>');
+    $('#defi').appendChild(area);
     const timerEl = $('#timer');
     const tick = () => {
       const rem = d.time - (Date.now() - start) / 1000;
-      timerEl.textContent = rem >= 0 ? '⏳ ' + fmtTime(rem) : '⌛ +' + fmtTime(-rem);
+      timerEl.textContent = rem >= 0 ? fmtTime(rem) : '+' + fmtTime(-rem);
       timerEl.classList.toggle('late', rem < 0);
     };
     tick();
     timers.push(setInterval(tick, 250));
     const out = $('#dout');
     const verify = async () => {
-      out.innerHTML = '⏳ ' + esc(t('checking_defi'));
+      out.innerHTML = esc(t('checking_defi'));
       try {
         if (S.mode === 'local') {
           const r = await post('/api/defi/check', { code: ed.value() });
@@ -813,14 +904,14 @@ async function pageDefi(id) {
           }
         }
       } catch (e) {
-        out.textContent = '⚠️ ' + e.message;
+        out.textContent = e.message;
       }
     };
     const ed = editor(code, verify);
     $('#ded').appendChild(ed);
-    const bCheck = h('<button class="btn primary">▶ ' + esc(t('site.check')) + '</button>');
+    const bCheck = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
     bCheck.onclick = verify;
-    const bQuit = h('<button class="btn">⏹ ' + esc(t('vs.lens.abandon')) + '</button>');
+    const bQuit = h('<button class="btn" type="button">' + esc(t('vs.lens.abandon')) + '</button>');
     bQuit.onclick = async () => {
       if (S.mode === 'local') await post('/api/defi/abandon').catch(() => {});
       location.hash = '#/defis';
@@ -833,13 +924,14 @@ async function pageDefi(id) {
 
 function pageErrors() {
   const entries = Object.entries(S.errors);
-  app.innerHTML = '<h1>📖 ' + esc(t('site.nav.errors')) + '</h1><p class="muted">' + esc(t('site.errors_lead')) + '</p><input class="search" id="q" placeholder="' + esc(t('site.search')) + '"><div class="grid" id="errs"></div>';
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.errors'), esc(t('site.errors_lead'))) +
+    '<input class="search" id="q" type="search" aria-label="' + esc(t('site.search_label')) + '" placeholder="' + esc(t('site.search')) + '"><ul class="errs" id="errs"></ul></div>';
   const render = (q) => {
     q = q.toLowerCase();
     $('#errs').innerHTML = entries
       .filter(([k, e]) => !q || (k + ' ' + e.title + ' ' + e.explain).toLowerCase().includes(q))
-      .map(([k, e]) => '<div class="card err"><h3><code>' + esc(k) + '</code></h3><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p>👉 ' + esc(e.fix) + '</p>' : '') +
-        (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">doc.rust-lang.org →</a>' : '') + '</div>')
+      .map(([k, e]) => '<li><code>' + esc(k) + '</code><div><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + esc(e.fix) + '</p>' : '') +
+        (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">' + esc(t('site.doc_link', { code: k })) + '</a>' : '') + '</div></li>')
       .join('');
   };
   $('#q').addEventListener('input', (e) => render(e.target.value));
@@ -847,5 +939,5 @@ function pageErrors() {
 }
 
 boot().catch((e) => {
-  app.innerHTML = '<div class="card">⚠️ ' + esc(e.message) + '</div>';
+  app.innerHTML = '<div class="container page"><p class="well banner">' + esc(e.message) + '</p></div>';
 });
