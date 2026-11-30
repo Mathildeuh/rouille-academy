@@ -200,6 +200,8 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .menu a.item:hover .meta .figure, .menu a.item.cursor .meta .figure { color: var(--color-accent-ink); }
 .menu .done-tag { color: var(--color-ok); }
 .menu a.item:hover .done-tag, .menu a.item.cursor .done-tag { color: var(--color-accent-ink); }
+.menu.defis a.item { grid-template-columns: calc(var(--text-2xl) * 4) minmax(0, 1fr) auto; }
+.menu.defis .num { font-size: var(--text-2xl); white-space: nowrap; }
 
 /* ---------- ember band ---------- */
 .ember { background: var(--color-accent); color: var(--color-accent-ink); }
