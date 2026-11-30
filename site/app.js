@@ -929,9 +929,40 @@ function renderHeader() {
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
   if (lang && !lang.firstChild) {
-    lang.innerHTML = langButton();
-    lang.firstChild.addEventListener('click', (ev) => setLang(ev.currentTarget.dataset.lang));
+    lang.innerHTML = themeButton() + langButton();
+    lang.querySelector('[data-lang]').addEventListener('click', (ev) => setLang(ev.currentTarget.dataset.lang));
+    lang.querySelector('[data-theme-toggle]').addEventListener('click', toggleTheme);
   }
+}
+
+// Thème clair ou sombre : le choix enregistré (appliqué dès index.html), sinon celui du système.
+const SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>';
+
+function currentTheme() {
+  const set = document.documentElement.dataset.theme;
+  if (set === 'light' || set === 'dark') return set;
+  return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+/** Le bouton propose l'autre thème : un soleil en sombre, une lune en clair. */
+function themeButton() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const label = t(next === 'light' ? 'site.theme_light' : 'site.theme_dark');
+  return '<button type="button" class="lang-btn theme-btn" data-theme-toggle aria-label="' + esc(label) + '" title="' + esc(label) + '">' + (next === 'light' ? SUN : MOON) + '</button>';
+}
+
+function toggleTheme(ev) {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  local.set('theme', next);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = next === 'light' ? '#f8f6f1' : '#16131b';
+  const b = ev.currentTarget;
+  b.outerHTML = themeButton();
+  const nb = $('#lang [data-theme-toggle]');
+  nb.addEventListener('click', toggleTheme);
+  nb.focus();
 }
 
 function renderFooter() {

@@ -20,3 +20,27 @@
   --shadow-card: 6px 6px 0 var(--color-accent-2);
   --tracking-display: 0; --display-weight: 400;
 }
+
+/* Mode clair : choisi dans l'en-tête (data-theme), sinon celui du système. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-error: oklch(52% 0.18 27); --color-success: oklch(50% 0.13 150);
+  --color-paper: oklch(97.5% 0.008 85); --color-paper-2: oklch(94.5% 0.01 85); --color-paper-3: oklch(90.5% 0.013 85);
+  --color-ink: oklch(22% 0.02 300); --color-ink-2: oklch(33% 0.02 300); --color-muted: oklch(47% 0.02 300);
+  --color-rule: oklch(84% 0.014 85);
+  --color-accent: oklch(52% 0.1 195); --color-accent-2: oklch(56% 0.12 70); --color-accent-ink: oklch(98.5% 0.005 85);
+  --color-focus: oklch(50% 0.12 70);
+  --color-crt-r: oklch(60% 0.15 30); --color-crt-g: oklch(58% 0.13 140); --color-crt-b: oklch(52% 0.14 265); --color-crt-c: oklch(52% 0.09 200); --color-shade: oklch(82% 0.012 85);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --color-error: oklch(52% 0.18 27); --color-success: oklch(50% 0.13 150);
+    --color-paper: oklch(97.5% 0.008 85); --color-paper-2: oklch(94.5% 0.01 85); --color-paper-3: oklch(90.5% 0.013 85);
+    --color-ink: oklch(22% 0.02 300); --color-ink-2: oklch(33% 0.02 300); --color-muted: oklch(47% 0.02 300);
+    --color-rule: oklch(84% 0.014 85);
+    --color-accent: oklch(52% 0.1 195); --color-accent-2: oklch(56% 0.12 70); --color-accent-ink: oklch(98.5% 0.005 85);
+    --color-focus: oklch(50% 0.12 70);
+    --color-crt-r: oklch(60% 0.15 30); --color-crt-g: oklch(58% 0.13 140); --color-crt-b: oklch(52% 0.14 265); --color-crt-c: oklch(52% 0.09 200); --color-shade: oklch(82% 0.012 85);
+  }
+}
