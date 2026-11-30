@@ -626,8 +626,14 @@ async function login() {
     { placeHolder: t('vs.account_pick', { host: acct.host }) }
   );
   if (!pick) return;
-  const back = await vscode.env.asExternalUri(vscode.Uri.parse(vscode.env.uriScheme + '://' + extId + '/auth'));
-  const url = acct.beginLogin(pick.v, back.toString(true));
+  // Adresse de retour exacte, telle qu'autorisée dans Supabase (Redirect URLs). Sur un poste local, on évite
+  // asExternalUri : il y ajoute « ?windowId=… » et Supabase, ne la reconnaissant plus, renvoie vers le site.
+  let back = vscode.env.uriScheme + '://' + extId + '/auth';
+  if (vscode.env.remoteName || (vscode.UIKind && vscode.env.uiKind === vscode.UIKind.Web)) {
+    back = (await vscode.env.asExternalUri(vscode.Uri.parse(back))).toString(true);
+  }
+  output.appendLine('[compte] connexion ' + pick.v + ', retour attendu : ' + back);
+  const url = acct.beginLogin(pick.v, back);
   // Chaîne et non Uri : Uri.parse réencoderait la requête (redirect_to, code_challenge).
   await vscode.env.openExternal(url);
   vscode.window.showInformationMessage(t('vs.account_wait'));
