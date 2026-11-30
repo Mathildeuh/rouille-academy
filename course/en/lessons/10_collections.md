@@ -30,8 +30,8 @@ if let Some(s) = scores.get("Léa") {
     println!("Léa: {s}");
 }
 
-for (nom, score) in &scores {
-    println!("{nom} → {score}");
+for (name, score) in &scores {
+    println!("{name} → {score}");
 }
 ```
 
@@ -40,9 +40,9 @@ for (nom, score) in &scores {
 To "insert if missing, then modify" with a single lookup:
 
 ```rust
-let mut compte = HashMap::new();
-for mot in "a b a".split_whitespace() {
-    *compte.entry(mot).or_insert(0) += 1;
+let mut account = HashMap::new();
+for word in "a b a".split_whitespace() {
+    *account.entry(word).or_insert(0) += 1;
 }
 // {"a": 2, "b": 1}
 ```
@@ -56,7 +56,7 @@ use std::collections::HashSet;
 
 let a: HashSet<i32> = [1, 2, 3].into_iter().collect();
 let b: HashSet<i32> = [2, 3, 4].into_iter().collect();
-let communs: Vec<_> = a.intersection(&b).collect();   // [2, 3] (any order)
+let common: Vec<_> = a.intersection(&b).collect();   // [2, 3] (any order)
 ```
 
 Ideal to remove duplicates or test membership very quickly.

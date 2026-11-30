@@ -17,7 +17,7 @@ The condition must be a **`bool`**: `if 1 { }` doesn't compile (no magic convers
 ### `if` is an expression
 
 ```rust
-let parite = if n % 2 == 0 { "even" } else { "odd" };
+let parity = if n % 2 == 0 { "even" } else { "odd" };
 ```
 
 Every branch must then return the **same type**, and the `else` becomes required (otherwise what would the expression be worth?).
@@ -46,11 +46,11 @@ while n > 0 {
 ### `loop`: forever (until `break`)
 
 ```rust
-let mut essais = 0;
-let resultat = loop {
-    essais += 1;
-    if essais == 3 {
-        break essais * 10;   // the loop is worth 30
+let mut attempts = 0;
+let result = loop {
+    attempts += 1;
+    if attempts == 3 {
+        break attempts * 10;   // the loop is worth 30
     }
 };
 ```
@@ -64,10 +64,10 @@ let resultat = loop {
 To leave an outer loop from an inner loop:
 
 ```rust
-'externe: for x in 0..10 {
+'outer: for x in 0..10 {
     for y in 0..10 {
         if x * y == 42 {
-            break 'externe;
+            break 'outer;
         }
     }
 }

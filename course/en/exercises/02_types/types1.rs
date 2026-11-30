@@ -5,13 +5,13 @@
 // A u32 divided by an f64 doesn't compile!
 // Convert explicitly with `as`: `(x as f64)`.
 
-fn moyenne(a: u32, b: u32, c: u32) -> f64 {
-    let somme = a + b + c;
-    somme / 3.0
+fn average(a: u32, b: u32, c: u32) -> f64 {
+    let sum = a + b + c;
+    sum / 3.0
 }
 
 fn main() {
-    println!("Moyenne : {:.2}", moyenne(12, 15, 17));
+    println!("Average: {:.2}", average(12, 15, 17));
 }
 
 #[cfg(test)]
@@ -19,8 +19,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn moyenne_de_trois() {
-        assert_eq!(moyenne(10, 10, 10), 10.0);
-        assert!((moyenne(12, 15, 17) - 14.666).abs() < 0.01);
+    fn average_of_three() {
+        assert_eq!(average(10, 10, 10), 10.0);
+        assert!((average(12, 15, 17) - 14.666).abs() < 0.01);
     }
 }

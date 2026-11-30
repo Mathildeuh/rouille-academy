@@ -1,34 +1,34 @@
 // 🦀 box1 — Box<T> and recursive types
 //
 // `Box<T>` puts a value on the heap and keeps a fixed-size
-// pointer. Essential for recursive types: without Box, a `Liste`
-// holding a `Liste` would have an infinite size!
+// pointer. Essential for recursive types: without Box, a `List`
+// holding a `List` would have an infinite size!
 //
-// 1. Fix the definition of `Liste` with a Box.
-// 2. Complete `somme` (sum, recursive) and `longueur` (length).
+// 1. Fix the definition of `List` with a Box.
+// 2. Complete `sum` (recursive) and `length`.
 
 #[derive(Debug)]
-enum Liste {
-    Element(i32, Liste),
-    Vide,
+enum List {
+    Element(i32, List),
+    Empty,
 }
 
-use Liste::{Element, Vide};
+use List::{Element, Empty};
 
-fn somme(l: &Liste) -> i32 {
+fn sum(l: &List) -> i32 {
     todo!()
 }
 
-fn longueur(l: &Liste) -> usize {
+fn length(l: &List) -> usize {
     todo!()
 }
 
-fn exemple() -> Liste {
-    Element(1, Box::new(Element(2, Box::new(Element(3, Box::new(Vide))))))
+fn example() -> List {
+    Element(1, Box::new(Element(2, Box::new(Element(3, Box::new(Empty))))))
 }
 
 fn main() {
-    println!("{:?}", exemple());
+    println!("{:?}", example());
 }
 
 #[cfg(test)]
@@ -36,9 +36,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn calculs() {
-        assert_eq!(somme(&exemple()), 6);
-        assert_eq!(longueur(&exemple()), 3);
-        assert_eq!(somme(&Vide), 0);
+    fn calculations() {
+        assert_eq!(sum(&example()), 6);
+        assert_eq!(length(&example()), 3);
+        assert_eq!(sum(&Empty), 0);
     }
 }

@@ -3,25 +3,25 @@
 // A struct can be generic too: `struct Boite<T> { contenu: T }`.
 // The impl block must then declare T: `impl<T> Boite<T> { ... }`.
 // You can even add methods only for some T:
-//     impl Paire<f64> { ... }   or   impl<T: Display> Paire<T> { ... }
+//     impl Pair<f64> { ... }   or   impl<T: Display> Pair<T> { ... }
 //
-// Complete `Paire<T>` (pair):
-//   - `nouvelle(a, b)`   : constructor
-//   - `echanger(self)`   : returns a Paire with a and b swapped
-//   - `plus_grand(&self) -> &T` : only if T: PartialOrd
+// Complete `Pair<T>`:
+//   - `new(a, b)`   : constructor
+//   - `swap(self)`   : returns a Pair with a and b swapped
+//   - `largest(&self) -> &T` : only if T: PartialOrd
 
 #[derive(Debug, PartialEq)]
-struct Paire<T> {
+struct Pair<T> {
     a: T,
     b: T,
 }
 
-// TODO: impl<T> Paire<T> { nouvelle, echanger }
-// TODO: impl<T: PartialOrd> Paire<T> { plus_grand }
+// TODO: impl<T> Pair<T> { new, swap }
+// TODO: impl<T: PartialOrd> Pair<T> { largest }
 
 fn main() {
-    let p = Paire::nouvelle(1, 2);
-    println!("{:?}", p.echanger());
+    let p = Pair::new(1, 2);
+    println!("{:?}", p.swap());
 }
 
 #[cfg(test)]
@@ -29,14 +29,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn echange() {
-        assert_eq!(Paire::nouvelle(1, 2).echanger(), Paire { a: 2, b: 1 });
-        assert_eq!(Paire::nouvelle("x", "y").echanger(), Paire { a: "y", b: "x" });
+    fn swaps() {
+        assert_eq!(Pair::new(1, 2).swap(), Pair { a: 2, b: 1 });
+        assert_eq!(Pair::new("x", "y").swap(), Pair { a: "y", b: "x" });
     }
 
     #[test]
-    fn plus_grand() {
-        assert_eq!(*Paire::nouvelle(3, 9).plus_grand(), 9);
-        assert_eq!(*Paire::nouvelle("zèbre", "abeille").plus_grand(), "zèbre");
+    fn largest() {
+        assert_eq!(*Pair::new(3, 9).largest(), 9);
+        assert_eq!(*Pair::new("zebra", "bee").largest(), "zebra");
     }
 }

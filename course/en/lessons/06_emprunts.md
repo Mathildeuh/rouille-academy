@@ -5,13 +5,13 @@ Giving your value away at every function call is tiring. You can **lend** it ins
 ## Immutable reference: `&T`
 
 ```rust
-fn longueur(s: &String) -> usize {
+fn length(s: &String) -> usize {
     s.len()
 }
 
-let nom = String::from("Ferris");
-let n = longueur(&nom);   // we lend nom
-println!("{nom}: {n}");   // ✅ nom still belongs to us
+let name = String::from("Ferris");
+let n = length(&name);   // we lend nom
+println!("{name}: {n}");   // ✅ nom still belongs to us
 ```
 
 The function can **read**, not modify.
@@ -19,12 +19,12 @@ The function can **read**, not modify.
 ## Mutable reference: `&mut T`
 
 ```rust
-fn ajouter_point(s: &mut String) {
+fn add_point(s: &mut String) {
     s.push('.');
 }
 
-let mut phrase = String::from("Hello");
-ajouter_point(&mut phrase);
+let mut sentence = String::from("Hello");
+add_point(&mut sentence);
 ```
 
 Three `mut`s are needed: the variable, the parameter type and the call. It's explicit: you see right away who can modify what.
@@ -38,14 +38,14 @@ At any given moment, you can have **either**:
 
 ```rust
 let mut v = vec![1, 2, 3];
-let premier = &v[0];     // borrowed for reading…
+let first = &v[0];     // borrowed for reading…
 v.push(4);               // ❌ E0502: …during a modification!
-println!("{premier}");
+println!("{first}");
 ```
 
-Why is it dangerous? `push` may **move** the vector in memory to grow it: `premier` would then point to freed memory. In C, that's a classic bug; in Rust, it doesn't compile.
+Why is it dangerous? `push` may **move** the vector in memory to grow it: `first` would then point to freed memory. In C, that's a classic bug; in Rust, it doesn't compile.
 
-Solution: finish using `premier` before the `push`, or copy the value (`let premier = v[0];`).
+Solution: finish using `first` before the `push`, or copy the value (`let first = v[0];`).
 
 ## No dangling references
 

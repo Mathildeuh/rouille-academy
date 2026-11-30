@@ -6,14 +6,14 @@
 //
 // Turn `n` (a &str) into a number with `.parse()` before multiplying it.
 
-fn doubler(texte: &str) -> i32 {
-    let n = texte;
+fn double(text: &str) -> i32 {
+    let n = text;
     // TODO: declare `n` again here so it becomes an i32.
     n * 2
 }
 
 fn main() {
-    println!("{}", doubler("21"));
+    println!("{}", double("21"));
 }
 
 #[cfg(test)]
@@ -21,8 +21,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn double_un_texte() {
-        assert_eq!(doubler("21"), 42);
-        assert_eq!(doubler("-5"), -10);
+    fn double_a_text() {
+        assert_eq!(double("21"), 42);
+        assert_eq!(double("-5"), -10);
     }
 }

@@ -11,14 +11,14 @@ let handle = thread::spawn(|| {
     println!("from another thread!");
     42
 });
-let resultat = handle.join().unwrap();   // waits for the end, gets 42
+let result = handle.join().unwrap();   // waits for the end, gets 42
 ```
 
 The closure often has to be `move`: the thread can live longer than the function that spawned it, so it must **own** what it uses.
 
 ```rust
-let donnees = vec![1, 2, 3];
-let h = thread::spawn(move || donnees.iter().sum::<i32>());
+let data = vec![1, 2, 3];
+let h = thread::spawn(move || data.iter().sum::<i32>());
 ```
 
 ## Channels: talking through messages
@@ -44,16 +44,16 @@ for msg in rx {                      // stops when every sender is closed
 ```rust
 use std::sync::{Arc, Mutex};
 
-let compteur = Arc::new(Mutex::new(0));
+let counter = Arc::new(Mutex::new(0));
 let mut handles = vec![];
 for _ in 0..10 {
-    let c = Arc::clone(&compteur);
+    let c = Arc::clone(&counter);
     handles.push(thread::spawn(move || {
         *c.lock().unwrap() += 1;     // the lock is released at the end of the statement
     }));
 }
 for h in handles { h.join().unwrap(); }
-println!("{}", *compteur.lock().unwrap()); // 10
+println!("{}", *counter.lock().unwrap()); // 10
 ```
 
 - `Arc` = `Rc` with an **atomic** counter (safe across threads).

@@ -5,10 +5,10 @@
 //   - implements `std::fmt::Display` (message for the user),
 //   - implements `From<OtherError>` so `?` converts on its own.
 //
-// `lire_temperature("21.5C")` must return Ok(21.5).
+// `read_temperature("21.5C")` must return Ok(21.5).
 // Possible errors:
-//   - no "C" suffix      → TempErreur::Unite
-//   - invalid number      → TempErreur::Nombre (via From<ParseFloatError>)
+//   - no "C" suffix      → TempError::Unit
+//   - invalid number      → TempError::Number (via From<ParseFloatError>)
 //
 // Complete the Display impl and the From impl, then use `?`.
 
@@ -16,31 +16,31 @@ use std::fmt;
 use std::num::ParseFloatError;
 
 #[derive(Debug, PartialEq)]
-enum TempErreur {
-    Unite,
-    Nombre(ParseFloatError),
+enum TempError {
+    Unit,
+    Number(ParseFloatError),
 }
 
-impl fmt::Display for TempErreur {
+impl fmt::Display for TempError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        // TODO: "unité manquante (attendu : C)" for Unite,
-        //       "nombre invalide" for Nombre (the tests expect these French messages)
+        // TODO: "missing unit (expected: C)" for Unit,
+        //       "invalid number" for Number
         todo!()
     }
 }
 
-// TODO: impl From<ParseFloatError> for TempErreur { ... }
+// TODO: impl From<ParseFloatError> for TempError { ... }
 
-fn lire_temperature(s: &str) -> Result<f64, TempErreur> {
-    let nombre = s.strip_suffix('C').ok_or(TempErreur::Unite)?;
-    let valeur: f64 = nombre.trim().parse()?;
-    Ok(valeur)
+fn read_temperature(s: &str) -> Result<f64, TempError> {
+    let number = s.strip_suffix('C').ok_or(TempError::Unit)?;
+    let value: f64 = number.trim().parse()?;
+    Ok(value)
 }
 
 fn main() {
-    match lire_temperature("21.5C") {
+    match read_temperature("21.5C") {
         Ok(t) => println!("{t} °C"),
-        Err(e) => println!("Erreur : {e}"),
+        Err(e) => println!("Error: {e}"),
     }
 }
 
@@ -49,21 +49,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn valide() {
-        assert_eq!(lire_temperature("21.5C"), Ok(21.5));
-        assert_eq!(lire_temperature("-3 C"), Ok(-3.0));
+    fn valid() {
+        assert_eq!(read_temperature("21.5C"), Ok(21.5));
+        assert_eq!(read_temperature("-3 C"), Ok(-3.0));
     }
 
     #[test]
-    fn erreurs() {
-        assert_eq!(lire_temperature("21.5"), Err(TempErreur::Unite));
-        assert!(matches!(lire_temperature("chaudC"), Err(TempErreur::Nombre(_))));
+    fn errors() {
+        assert_eq!(read_temperature("21.5"), Err(TempError::Unit));
+        assert!(matches!(read_temperature("hotC"), Err(TempError::Number(_))));
     }
 
     #[test]
     fn messages() {
-        assert_eq!(TempErreur::Unite.to_string(), "unité manquante (attendu : C)");
-        let e = lire_temperature("xC").unwrap_err();
-        assert_eq!(e.to_string(), "nombre invalide");
+        assert_eq!(TempError::Unit.to_string(), "missing unit (expected: C)");
+        let e = read_temperature("xC").unwrap_err();
+        assert_eq!(e.to_string(), "invalid number");
     }
 }

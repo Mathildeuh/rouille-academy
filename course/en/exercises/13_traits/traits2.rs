@@ -3,42 +3,42 @@
 // A trait can provide a DEFAULT implementation of a method,
 // often built from the required methods.
 //
-// 1. In the `Animal` trait, give `presentation` a default
+// 1. In the `Animal` trait, give `intro` a default
 //    implementation that returns "Je suis {nom} et je fais {cri}" (I'm {name} and I go {cry}).
-// 2. `Chat` (cat) uses the default version.
-// 3. `Perroquet` (parrot) overrides `presentation`: it repeats its cry twice:
-//    "Coco ! Coco !"
+// 2. `Cat` uses the default version.
+// 3. `Parrot` overrides `intro`: it repeats its cry twice:
+//    "Coco! Coco!"
 
 trait Animal {
-    fn nom(&self) -> String;
-    fn cri(&self) -> String;
-    fn presentation(&self) -> String;
+    fn name(&self) -> String;
+    fn sound(&self) -> String;
+    fn intro(&self) -> String;
 }
 
-struct Chat;
-struct Perroquet;
+struct Cat;
+struct Parrot;
 
-impl Animal for Chat {
-    fn nom(&self) -> String {
+impl Animal for Cat {
+    fn name(&self) -> String {
         "Minou".into()
     }
-    fn cri(&self) -> String {
-        "miaou".into()
+    fn sound(&self) -> String {
+        "meow".into()
     }
 }
 
-impl Animal for Perroquet {
-    fn nom(&self) -> String {
+impl Animal for Parrot {
+    fn name(&self) -> String {
         "Coco".into()
     }
-    fn cri(&self) -> String {
-        "Coco !".into()
+    fn sound(&self) -> String {
+        "Coco!".into()
     }
     // TODO: override presentation
 }
 
 fn main() {
-    println!("{}", Chat.presentation());
+    println!("{}", Cat.intro());
 }
 
 #[cfg(test)]
@@ -46,12 +46,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chat() {
-        assert_eq!(Chat.presentation(), "Je suis Minou et je fais miaou");
+    fn cat() {
+        assert_eq!(Cat.intro(), "I am Minou and I say meow");
     }
 
     #[test]
-    fn perroquet() {
-        assert_eq!(Perroquet.presentation(), "Coco ! Coco !");
+    fn parrot() {
+        assert_eq!(Parrot.intro(), "Coco! Coco!");
     }
 }

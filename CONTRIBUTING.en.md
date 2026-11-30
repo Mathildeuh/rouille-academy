@@ -4,7 +4,7 @@
 
 Thank you! 🦀 Every contribution is welcome: typos, new exercises, better explanations, translations.
 
-> The course was written in French first, and French (`course/fr/`) stays the reference: exercise code, file names and identifiers are French. You can contribute in English all the same; just keep both languages in step (see [Translating](#translating)).
+> The course was written in French first, and French (`course/fr/`) stays the reference: file names and ids are French. The English version translates everything else, code included (names, strings, tests). You can contribute in English all the same; just keep both languages in step (see [Translating](#translating)).
 
 ## The golden rule
 
@@ -40,7 +40,7 @@ CI runs the same command on Linux, macOS and Windows.
    { "id": "name", "title": "Short title", "file": "exercises/NN_chapter/name.rs", "difficulty": 2, "hint": "A hint that unblocks without giving everything away." }
    ```
    Difficulty goes from 1 to 5, and the XP earned is difficulty × 10.
-4. **Add the English copy** in `course/en/exercises/NN_chapter/name.rs`: the same file, with only the `//` comments translated.
+4. **Add the English version** in `course/en/exercises/NN_chapter/name.rs` (everything translated: comments, names, strings and tests) and its solution in `course/en/solutions/NN_chapter/name.rs`, with the same tests.
 5. **Run `cargo rouille sync`**, then **`cargo rouille selftest`**.
 
 ## Adding a mini-project step
@@ -59,7 +59,7 @@ The `src/lib.rs` skeleton must compile: use `todo!()`. The full solution goes in
 ## Adding a challenge
 
 1. Write `course/fr/defis/<id>.rs`: a skeleton with `todo!()` and its tests, starting with its statement in comments (`## Énoncé`, `## Exemples`, `## Piste`).
-2. Write `course/en/defis/<id>.rs`: the same code, with the statement in English (`## Task`, `## Examples`, `## Hint`).
+2. Write `course/en/defis/<id>.rs`: the same challenge translated (statement `## Task`, `## Examples`, `## Hint`, names and strings in the code), and its solution `course/en/solutions/defis/<id>.rs`.
 3. Write the solution, `solutions/defis/<id>.rs`.
 4. Declare the challenge in the `defis` list of each `course.json`:
    ```json
@@ -96,13 +96,16 @@ All the text lives in `course/<lang>/`. French (`fr`) is the reference; English 
 
 1. Copy `course/en/` (or `course/fr/`) to `course/<lang>/` and translate `ui.json`, `errors.json`, `lints.json`, `course.json`, the lessons and the challenge statements (`defis/`).
 2. Keep the same `id`s, the same file paths and the same quiz answers.
-3. **Commented exercises**: `course/<lang>/exercises/…` and `course/<lang>/projets/…` are copies of the exercises where **only the `//` comments** are translated. Code, names and strings stay identical (tests often check French messages).
+3. **Exercises**: `course/<lang>/exercises/…`, `course/<lang>/projets/…` (code and `tests/`) and `course/<lang>/defis/…` are the translated exercises. Two ways to do it:
+   - **translate everything** (like English): comments, names, strings and tests, with the solutions in `course/<lang>/solutions/…` (same layout as `solutions/`);
+   - **only the `//` comments**: the code stays the French one, and the French solutions are used.
 4. Run `ROUILLE_LANG=<lang> cargo rouille selftest`. For every language other than `fr`, it checks:
    - every key of `ui.json`;
    - the same chapters, exercises, quizzes and challenges as in French, and that the lessons exist;
-   - that the code of the translated challenges and exercises is exactly the original's, comments and blank lines aside.
+   - if `course/<lang>/solutions/` exists: that every exercise and challenge has a translated solution, and that the projects' tests are translated; those solutions must pass their tests (`cargo rouille sync` writes their `Cargo.toml`);
+   - otherwise: that the code of the translated challenges and exercises is exactly the original's, comments and blank lines aside.
 
-To switch language: `cargo rouille lang <lang>` (or the `ROUILLE_LANG` environment variable). Exercises that are still untouched are replaced by their version in the new language; a modified file, even by a single comment, is never touched. `cargo rouille reset <id>` restores the version in the chosen language. On the site, the language is picked from the header or the footer, and listed in `LANGS` in `site/app.js`.
+To switch language: `cargo rouille lang <lang>` (or the `ROUILLE_LANG` environment variable). Exercises that are still untouched are replaced by their version in the new language (with a project's tests); a modified file, even by a single comment, is never touched. `cargo rouille reset <id>` restores the version in the chosen language. On the site, the language is picked from the header or the footer, and listed in `LANGS` in `site/app.js`.
 
 ## Working on the tools
 

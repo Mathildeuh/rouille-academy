@@ -4,19 +4,19 @@
 // Set operations: `a.intersection(&b)`, `a.union(&b)`,
 // `a.difference(&b)`…
 //
-// `amis_communs` (mutual friends) returns the friends present in BOTH lists, sorted
+// `common_friends` returns the friends present in BOTH lists, sorted
 // in alphabetical order.
 
 use std::collections::HashSet;
 
-fn amis_communs(a: &[&str], b: &[&str]) -> Vec<String> {
+fn common_friends(a: &[&str], b: &[&str]) -> Vec<String> {
     // TODO: create two HashSets, compute their intersection,
     //       turn the result into a sorted Vec<String>.
     vec![]
 }
 
 fn main() {
-    println!("{:?}", amis_communs(&["léa", "max", "zoé"], &["zoé", "tom", "léa"]));
+    println!("{:?}", common_friends(&["léa", "max", "zoé"], &["zoé", "tom", "léa"]));
 }
 
 #[cfg(test)]
@@ -24,9 +24,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn communs() {
-        assert_eq!(amis_communs(&["léa", "max", "zoé"], &["zoé", "tom", "léa"]), vec!["léa", "zoé"]);
-        assert_eq!(amis_communs(&["a", "a"], &["a"]), vec!["a"]);
-        assert!(amis_communs(&["a"], &["b"]).is_empty());
+    fn common() {
+        assert_eq!(common_friends(&["léa", "max", "zoé"], &["zoé", "tom", "léa"]), vec!["léa", "zoé"]);
+        assert_eq!(common_friends(&["a", "a"], &["a"]), vec!["a"]);
+        assert!(common_friends(&["a"], &["b"]).is_empty());
     }
 }

@@ -15,7 +15,7 @@ cargo rouille watch
 
 All you need is [Rust](https://rustup.rs) (1.85 or newer) and git. No Node, no dependency to download: the `rouille` tool is written in pure Rust, using only the standard library.
 
-> "Rouille" is French for "rust". The course was written in French first: function and variable names in the exercises stay French in both versions, so everyone shares the same code. Every comment, lesson, quiz, hint and error explanation is in English.
+> "Rouille" is French for "rust". The course was written in French first, but this English version is fully in English: the code of the exercises (names, strings, tests), comments, lessons, quizzes, hints and error explanations. Only file and folder names stay French.
 
 ---
 

@@ -9,25 +9,25 @@
 //   - `ident` : an identifier (a variable or function name)
 //   - `ty`    : a type, `tt`: any token…
 //
-// The `carre!` (square) macro captures an `ident`… but it's called with numbers!
+// The `square!` macro captures an `ident`… but it's called with numbers!
 // Pick the right fragment.
 
-macro_rules! carre {
+macro_rules! square {
     ($x:ident) => {
         $x * $x
     };
 }
 
 fn main() {
-    println!("{}", carre!(2 + 1));
+    println!("{}", square!(2 + 1));
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn carres() {
-        assert_eq!(carre!(4), 16);
-        assert_eq!(carre!(2 + 1), 9);
-        assert_eq!(carre!(1.5), 2.25);
+    fn squares() {
+        assert_eq!(square!(4), 16);
+        assert_eq!(square!(2 + 1), 9);
+        assert_eq!(square!(1.5), 2.25);
     }
 }

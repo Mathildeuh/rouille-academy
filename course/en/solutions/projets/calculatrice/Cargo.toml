@@ -1,0 +1,22 @@
+# Généré par `cargo rouille sync` à partir de course/*/course.json — ne pas modifier à la main.
+[package]
+name = "calculatrice"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autotests = false
+
+[lib]
+path = "src/lib.rs"
+
+[[test]]
+name = "etape1"
+path = "../../../projets/calculatrice/tests/etape1.rs"
+
+[[test]]
+name = "etape2"
+path = "../../../projets/calculatrice/tests/etape2.rs"
+
+[[test]]
+name = "etape3"
+path = "../../../projets/calculatrice/tests/etape3.rs"

@@ -9,7 +9,7 @@
         { "id": "variables1", "title": "Declaring a variable", "file": "exercises/01_variables/variables1.rs", "difficulty": 1, "after": 0, "hint": "A variable is declared with the `let` keyword: `let x = 42;`." },
         { "id": "variables2", "title": "Mutability", "file": "exercises/01_variables/variables2.rs", "difficulty": 1, "after": 1, "hint": "To be able to change a variable, declare it with `let mut`." },
         { "id": "variables3", "title": "Shadowing", "file": "exercises/01_variables/variables3.rs", "difficulty": 1, "after": 2, "hint": "Add `let n: i32 = n.parse().unwrap();`: the new `n` (an i32) shadows the old one (a &str)." },
-        { "id": "constantes1", "title": "Constants", "file": "exercises/01_variables/constantes1.rs", "difficulty": 1, "after": 3, "hint": "A constant must have an explicit type: `const SECONDES_PAR_MINUTE: u32 = 60;`." }
+        { "id": "constantes1", "title": "Constants", "file": "exercises/01_variables/constantes1.rs", "difficulty": 1, "after": 3, "hint": "A constant must have an explicit type: `const SECONDS_PER_MINUTE: u32 = 60;`." }
       ],
       "quiz": [
         { "q": "What happens at compile time?", "code": "let x = 5;\nx = 6;", "choices": ["x is 6", "Error: x is immutable", "x is 5", "Just a warning"], "answer": 1, "explain": "Variables are immutable by default. You need `let mut x = 5;` to be able to change it." },
@@ -21,7 +21,7 @@
       "id": "types", "emoji": "🔢", "title": "Basic types", "lesson": "lessons/02_types.md",
       "summary": "Integers, floats, booleans, characters, tuples and arrays. And no magic conversions!",
       "exercises": [
-        { "id": "types1", "title": "Integers and floats", "file": "exercises/02_types/types1.rs", "difficulty": 1, "after": 2, "hint": "Convert the sum to a float before dividing: `somme as f64 / 3.0`." },
+        { "id": "types1", "title": "Integers and floats", "file": "exercises/02_types/types1.rs", "difficulty": 1, "after": 2, "hint": "Convert the sum to a float before dividing: `sum as f64 / 3.0`." },
         { "id": "types2", "title": "Booleans and characters", "file": "exercises/02_types/types2.rs", "difficulty": 1, "after": 3, "hint": "`matches!(c, 'a' | 'e' | 'i' | 'o' | 'u' | 'y')` returns a bool directly." },
         { "id": "tuples1", "title": "Tuples", "file": "exercises/02_types/tuples1.rs", "difficulty": 1, "after": 4, "hint": "The return type must be a tuple of two i32s: `-> (i32, i32)`." },
         { "id": "tableaux1", "title": "Arrays", "file": "exercises/02_types/tableaux1.rs", "difficulty": 2, "after": 5, "hint": "`let mut t = scores; t.sort();` then return `[t[4], t[3], t[2]]`." }
@@ -37,9 +37,9 @@
       "id": "fonctions", "emoji": "🧩", "title": "Functions and expressions", "lesson": "lessons/03_fonctions.md",
       "summary": "Typed parameters, return values, and the key idea: almost everything is an expression.",
       "exercises": [
-        { "id": "fonctions1", "title": "Parameters", "file": "exercises/03_fonctions/fonctions1.rs", "difficulty": 1, "after": 0, "hint": "Every parameter needs a type: `fn carre(n: i32) -> i32`." },
+        { "id": "fonctions1", "title": "Parameters", "file": "exercises/03_fonctions/fonctions1.rs", "difficulty": 1, "after": 0, "hint": "Every parameter needs a type: `fn square(n: i32) -> i32`." },
         { "id": "fonctions2", "title": "Return value", "file": "exercises/03_fonctions/fonctions2.rs", "difficulty": 1, "after": 1, "hint": "Remove the `;` from the last line: an expression without a semicolon is returned." },
-        { "id": "fonctions3", "title": "Everything is an expression", "file": "exercises/03_fonctions/fonctions3.rs", "difficulty": 2, "after": 2, "hint": "`fn prix_ttc(ht: f64, tva: f64) -> f64 { let ttc = ht * (1.0 + tva / 100.0); (ttc * 100.0).round() / 100.0 }`" }
+        { "id": "fonctions3", "title": "Everything is an expression", "file": "exercises/03_fonctions/fonctions3.rs", "difficulty": 2, "after": 2, "hint": "`fn price_with_tax(net: f64, vat: f64) -> f64 { let with_tax = net * (1.0 + vat / 100.0); (with_tax * 100.0).round() / 100.0 }`" }
       ],
       "quiz": [
         { "q": "What does this function return?", "code": "fn f() -> i32 {\n    let x = 3;\n    x + 1\n}", "choices": ["3", "4", "()", "Compile error"], "answer": 1, "explain": "`x + 1` without `;` is the last expression: it's the returned value." },
@@ -51,9 +51,9 @@
       "id": "controle", "emoji": "🔀", "title": "Control flow", "lesson": "lessons/04_controle.md",
       "summary": "if as an expression, for, while and loop… and break that returns a value.",
       "exercises": [
-        { "id": "if1", "title": "if is an expression", "file": "exercises/04_controle/if1.rs", "difficulty": 1, "after": 0, "hint": "Add `else if n < 100 { \"moyen\" } else { \"grand\" }`: every branch must return a value." },
+        { "id": "if1", "title": "if is an expression", "file": "exercises/04_controle/if1.rs", "difficulty": 1, "after": 0, "hint": "Add `else if n < 100 { \"medium\" } else { \"big\" }`: every branch must return a value." },
         { "id": "boucles1", "title": "The for loop", "file": "exercises/04_controle/boucles1.rs", "difficulty": 1, "after": 1, "hint": "`for i in 1..=n { total += i; }`" },
-        { "id": "boucles2", "title": "while", "file": "exercises/04_controle/boucles2.rs", "difficulty": 2, "after": 1, "hint": "In the loop: `n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }; etapes += 1;` and remove the `break`." },
+        { "id": "boucles2", "title": "while", "file": "exercises/04_controle/boucles2.rs", "difficulty": 2, "after": 1, "hint": "In the loop: `n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }; steps += 1;` and remove the `break`." },
         { "id": "boucles3", "title": "loop and break with a value", "file": "exercises/04_controle/boucles3.rs", "difficulty": 2, "after": 1, "hint": "In the loop: `if p > n { break p; } p *= 2;`" }
       ],
       "quiz": [
@@ -66,8 +66,8 @@
       "id": "ownership", "emoji": "🔑", "title": "Ownership", "lesson": "lessons/05_ownership.md",
       "summary": "The concept at the heart of Rust: a single owner, moved values, Copy and Clone.",
       "exercises": [
-        { "id": "move1", "title": "Moves", "file": "exercises/05_ownership/move1.rs", "difficulty": 2, "after": 1, "hint": "Clone the string for the first call: `saluer(nom.clone())`, then give the original to the second one." },
-        { "id": "move2", "title": "Giving ownership back", "file": "exercises/05_ownership/move2.rs", "difficulty": 2, "after": 2, "hint": "`ajouter_fruit` must return `Vec<String>` (last line: `fruits`), and in `panier`: `let fruits = ajouter_fruit(fruits, \"pomme\");`." },
+        { "id": "move1", "title": "Moves", "file": "exercises/05_ownership/move1.rs", "difficulty": 2, "after": 1, "hint": "Clone the string for the first call: `greet(name.clone())`, then give the original to the second one." },
+        { "id": "move2", "title": "Giving ownership back", "file": "exercises/05_ownership/move2.rs", "difficulty": 2, "after": 2, "hint": "`add_fruit` must return `Vec<String>` (last line: `fruits`), and in `basket`: `let fruits = add_fruit(fruits, \"apple\");`." },
         { "id": "copy1", "title": "Copy and Clone", "file": "exercises/05_ownership/copy1.rs", "difficulty": 2, "after": 3, "hint": "Add `Clone, Copy` to Point's `#[derive(...)]`." }
       ],
       "quiz": [
@@ -80,9 +80,9 @@
       "id": "emprunts", "emoji": "🤝", "title": "References and borrowing", "lesson": "lessons/06_emprunts.md",
       "summary": "Lending rather than giving: & and &mut, and the borrow checker's golden rule.",
       "exercises": [
-        { "id": "emprunt1", "title": "Borrowing with &", "file": "exercises/06_emprunts/emprunt1.rs", "difficulty": 2, "after": 0, "hint": "The signature becomes `fn longueur(s: &String)` (or `&str`) and the call `longueur(&mot)`." },
-        { "id": "emprunt2", "title": "Mutable borrow &mut", "file": "exercises/06_emprunts/emprunt2.rs", "difficulty": 2, "after": 1, "hint": "Three changes: `s: &mut String`, `let mut texte` and `crier(&mut texte)`." },
-        { "id": "emprunt3", "title": "The golden rule", "file": "exercises/06_emprunts/emprunt3.rs", "difficulty": 3, "after": 2, "hint": "`nombres[0]` is an i32 (Copy): `let premier = nombres[0];` copies the value instead of keeping a reference." }
+        { "id": "emprunt1", "title": "Borrowing with &", "file": "exercises/06_emprunts/emprunt1.rs", "difficulty": 2, "after": 0, "hint": "The signature becomes `fn length(s: &String)` (or `&str`) and the call `length(&word)`." },
+        { "id": "emprunt2", "title": "Mutable borrow &mut", "file": "exercises/06_emprunts/emprunt2.rs", "difficulty": 2, "after": 1, "hint": "Three changes: `s: &mut String`, `let mut text` and `shout(&mut text)`." },
+        { "id": "emprunt3", "title": "The golden rule", "file": "exercises/06_emprunts/emprunt3.rs", "difficulty": 3, "after": 2, "hint": "`numbers[0]` is an i32 (Copy): `let first = numbers[0];` copies the value instead of keeping a reference." }
       ],
       "quiz": [
         { "q": "How many `&mut` references to the same data can you have at once?", "choices": ["0", "1", "2", "As many as you like"], "answer": 1, "explain": "Only one at a time, and no `&` meanwhile. That's what prevents data races." },
@@ -94,10 +94,10 @@
       "id": "slices", "emoji": "✂️", "title": "Strings and slices", "lesson": "lessons/07_slices.md",
       "summary": "String or &str? Slices, UTF-8, and why you can't index a string.",
       "exercises": [
-        { "id": "chaines1", "title": "String or &str?", "file": "exercises/07_slices/chaines1.rs", "difficulty": 2, "after": 1, "hint": "Return a `String` built with `format!(\"Je m'appelle {prenom} et j'ai {age} ans\")`." },
+        { "id": "chaines1", "title": "String or &str?", "file": "exercises/07_slices/chaines1.rs", "difficulty": 2, "after": 1, "hint": "Return a `String` built with `format!(\"My name is {first_name} and I am {age} years old\")`." },
         { "id": "slices1", "title": "Slices", "file": "exercises/07_slices/slices1.rs", "difficulty": 2, "after": 2, "hint": "`match s.find(' ') { Some(i) => &s[..i], None => s }`" },
         { "id": "slices2", "title": "Array slices", "file": "exercises/07_slices/slices2.rs", "difficulty": 2, "after": 2, "hint": "If `v.len() < 3`, return 0; otherwise `v[1..v.len() - 1].iter().sum()`." },
-        { "id": "chaines2", "title": "Unicode and characters", "file": "exercises/07_slices/chaines2.rs", "difficulty": 3, "after": 3, "hint": "`premier.to_uppercase().collect::<String>() + lettres.as_str()`" }
+        { "id": "chaines2", "title": "Unicode and characters", "file": "exercises/07_slices/chaines2.rs", "difficulty": 3, "after": 3, "hint": "`first.to_uppercase().collect::<String>() + letters.as_str()`" }
       ],
       "quiz": [
         { "q": "What is the type of the literal `\"hello\"`?", "choices": ["`String`", "`&str`", "`char`", "`[char]`"], "answer": 1, "explain": "It's a `&'static str`: a view on text stored in the binary." },
@@ -109,13 +109,13 @@
       "id": "structs", "emoji": "🏗️", "title": "Structs", "lesson": "lessons/08_structs.md",
       "summary": "Grouping data, adding methods with impl, and giving meaning to types.",
       "exercises": [
-        { "id": "structs1", "title": "Defining a struct", "file": "exercises/08_structs/structs1.rs", "difficulty": 1, "after": 0, "hint": "`struct Personnage { nom: String, vie: u32, niveau: u8 }`" },
-        { "id": "structs2", "title": "Methods with impl", "file": "exercises/08_structs/structs2.rs", "difficulty": 2, "after": 1, "hint": "`fn aire(&self) -> u32 { self.largeur * self.hauteur }` and `fn agrandir(&mut self, f: u32)` modifies `self.largeur` and `self.hauteur`." },
-        { "id": "structs3", "title": "Tuple structs", "file": "exercises/08_structs/structs3.rs", "difficulty": 3, "after": 2, "hint": "`struct Metres(f64);` then `d.0 / t.0`. And `Profil { pro: true, ..base }`." }
+        { "id": "structs1", "title": "Defining a struct", "file": "exercises/08_structs/structs1.rs", "difficulty": 1, "after": 0, "hint": "`struct Character { name: String, life: u32, level: u8 }`" },
+        { "id": "structs2", "title": "Methods with impl", "file": "exercises/08_structs/structs2.rs", "difficulty": 2, "after": 1, "hint": "`fn area(&self) -> u32 { self.width * self.height }` and `fn grow(&mut self, f: u32)` modifies `self.width` and `self.height`." },
+        { "id": "structs3", "title": "Tuple structs", "file": "exercises/08_structs/structs3.rs", "difficulty": 3, "after": 2, "hint": "`struct Meters(f64);` then `d.0 / t.0`. And `Profile { pro: true, ..base }`." }
       ],
       "quiz": [
         { "q": "Which signature lets a method MODIFY the object?", "choices": ["`fn f(self)`", "`fn f(&self)`", "`fn f(&mut self)`", "`fn f()`"], "answer": 2, "explain": "`&mut self` borrows the object mutably." },
-        { "q": "How do you call an associated function `nouveau` (without self)?", "choices": ["`p.nouveau()`", "`Personnage::nouveau()`", "`Personnage.nouveau()`", "`new Personnage()`"], "answer": 1, "explain": "Associated functions are called with `Type::function()`." },
+        { "q": "How do you call an associated function `new` (without self)?", "choices": ["`p.new()`", "`Character::new()`", "`Character.new()`", "`new Character()`"], "answer": 1, "explain": "Associated functions are called with `Type::function()`." },
         { "q": "What is `#[derive(Debug)]` for?", "choices": ["Turning on debug mode", "Being able to print the struct with `{:?}`", "Making the struct public", "Copying the struct"], "answer": 1, "explain": "derive generates the Debug trait implementation automatically." }
       ]
     },
@@ -123,10 +123,10 @@
       "id": "enums", "emoji": "🎭", "title": "Enums, match and Option", "lesson": "lessons/09_enums.md",
       "summary": "Types with variants, a match that forgets nothing, and Option instead of null.",
       "exercises": [
-        { "id": "enums1", "title": "Exhaustive match", "file": "exercises/09_enums/enums1.rs", "difficulty": 1, "after": 1, "hint": "Add the arms `Direction::Est => Direction::Ouest` and `Direction::Ouest => Direction::Est`." },
-        { "id": "enums2", "title": "Variants with data", "file": "exercises/09_enums/enums2.rs", "difficulty": 2, "after": 1, "hint": "`Forme::Rectangle { largeur, hauteur } => largeur * hauteur,` and the triangle: `base * hauteur / 2.0`." },
+        { "id": "enums1", "title": "Exhaustive match", "file": "exercises/09_enums/enums1.rs", "difficulty": 1, "after": 1, "hint": "Add the arms `Direction::East => Direction::West` and `Direction::West => Direction::East`." },
+        { "id": "enums2", "title": "Variants with data", "file": "exercises/09_enums/enums2.rs", "difficulty": 2, "after": 1, "hint": "`Shape::Rectangle { width, height } => width * height,` and the triangle: `base * height / 2.0`." },
         { "id": "option1", "title": "Option", "file": "exercises/09_enums/option1.rs", "difficulty": 2, "after": 2, "hint": "Wrap the value you found: `return Some(n);`, and `None` at the end." },
-        { "id": "option2", "title": "Using an Option", "file": "exercises/09_enums/option2.rs", "difficulty": 2, "after": 3, "hint": "`pseudo.unwrap_or(\"anonyme\").to_string()` and `pseudo.map(|p| p.len()).unwrap_or(0)`." }
+        { "id": "option2", "title": "Using an Option", "file": "exercises/09_enums/option2.rs", "difficulty": 2, "after": 3, "hint": "`username.unwrap_or(\"anonymous\").to_string()` and `username.map(|p| p.len()).unwrap_or(0)`." }
       ],
       "quiz": [
         { "q": "What happens if a `match` forgets a variant?", "choices": ["Nothing", "A panic at runtime", "A compile error", "The variant is ignored"], "answer": 2, "explain": "The match must be exhaustive (error E0004). No case can be forgotten." },
@@ -140,7 +140,7 @@
       "exercises": [
         { "id": "vec1", "title": "Vec<T>", "file": "exercises/10_collections/vec1.rs", "difficulty": 1, "after": 0, "hint": "The vector must be `mut` so you can `push` into it." },
         { "id": "vec2", "title": "Working with a vector", "file": "exercises/10_collections/vec2.rs", "difficulty": 2, "after": 0, "hint": "`scores.retain(|&s| s >= 0); scores.sort(); scores.dedup();`" },
-        { "id": "hashmap1", "title": "HashMap", "file": "exercises/10_collections/hashmap1.rs", "difficulty": 2, "after": 1, "hint": "`*compte.entry(mot.to_lowercase()).or_insert(0) += 1;`" },
+        { "id": "hashmap1", "title": "HashMap", "file": "exercises/10_collections/hashmap1.rs", "difficulty": 2, "after": 1, "hint": "`*account.entry(word.to_lowercase()).or_insert(0) += 1;`" },
         { "id": "hashset1", "title": "HashSet", "file": "exercises/10_collections/hashset1.rs", "difficulty": 3, "after": 2, "hint": "`let sa: HashSet<&str> = a.iter().copied().collect();` same for b, then `sa.intersection(&sb).map(|s| s.to_string()).collect()` and `sort()`." }
       ],
       "quiz": [
@@ -153,9 +153,9 @@
       "id": "erreurs", "emoji": "🚨", "title": "Error handling", "lesson": "lessons/11_erreurs.md",
       "summary": "panic! or Result? The ? operator, and your own error types.",
       "exercises": [
-        { "id": "result1", "title": "Result<T, E>", "file": "exercises/11_erreurs/result1.rs", "difficulty": 2, "after": 1, "hint": "`if age < 0 { Err(AgeErreur::Negatif) } else if age > 150 { Err(AgeErreur::TropVieux) } else { Ok(age as u32) }`" },
+        { "id": "result1", "title": "Result<T, E>", "file": "exercises/11_erreurs/result1.rs", "difficulty": 2, "after": 1, "hint": "`if age < 0 { Err(AgeError::Negative) } else if age > 150 { Err(AgeError::TooOld) } else { Ok(age as u32) }`" },
         { "id": "interrogation1", "title": "The ? operator", "file": "exercises/11_erreurs/interrogation1.rs", "difficulty": 2, "after": 2, "hint": "Add `?` after each parse: `let x: i32 = a.parse()?;`" },
-        { "id": "erreurs_perso1", "title": "Your own errors", "file": "exercises/11_erreurs/erreurs_perso1.rs", "difficulty": 3, "after": 3, "hint": "In fmt: `match self { TempErreur::Unite => write!(f, \"...\"), TempErreur::Nombre(_) => write!(f, \"...\") }`. And `impl From<ParseFloatError> for TempErreur { fn from(e: ParseFloatError) -> Self { TempErreur::Nombre(e) } }`." }
+        { "id": "erreurs_perso1", "title": "Your own errors", "file": "exercises/11_erreurs/erreurs_perso1.rs", "difficulty": 3, "after": 3, "hint": "In fmt: `match self { TempError::Unit => write!(f, \"...\"), TempError::Number(_) => write!(f, \"...\") }`. And `impl From<ParseFloatError> for TempError { fn from(e: ParseFloatError) -> Self { TempError::Number(e) } }`." }
       ],
       "quiz": [
         { "q": "What does `?` do on an `Err(e)`?", "choices": ["Panics", "Ignores the error", "Returns `Err(e)` from the function right away", "Replaces it with a default value"], "answer": 2, "explain": "`?` passes the error up to the caller (converting it with From if needed)." },
@@ -168,7 +168,7 @@
       "summary": "mod, pub, use: organising your code, encapsulating your data, and understanding crates.",
       "exercises": [
         { "id": "modules1", "title": "Visibility", "file": "exercises/12_modules/modules1.rs", "difficulty": 2, "after": 1, "hint": "Add `pub` before `fn croissant`, before `mod four` and before `fn temperature`. Not before recette_secrete!" },
-        { "id": "modules2", "title": "use and paths", "file": "exercises/12_modules/modules2.rs", "difficulty": 3, "after": 2, "hint": "`pub struct Compte { pub titulaire: String, solde: i64 }`, `pub fn` for the methods, `pub mod guichet` with `use super::Compte;`, and `use banque::Compte;` at the root." }
+        { "id": "modules2", "title": "use and paths", "file": "exercises/12_modules/modules2.rs", "difficulty": 3, "after": 2, "hint": "`pub struct Account { pub owner: String, balance: i64 }`, `pub fn` for the methods, `pub mod teller` with `use super::Account;`, and `use bank::Account;` at the root." }
       ],
       "quiz": [
         { "q": "By default, a function in a module is…", "choices": ["Public", "Private", "Public within the crate", "Static"], "answer": 1, "explain": "Everything is private by default; `pub` makes it public." },
@@ -180,10 +180,10 @@
       "id": "traits", "emoji": "🧬", "title": "Traits", "lesson": "lessons/13_traits.md",
       "summary": "Shared behaviour: impl Trait, default methods, Display and dyn Trait.",
       "exercises": [
-        { "id": "traits1", "title": "Implementing a trait", "file": "exercises/13_traits/traits1.rs", "difficulty": 2, "after": 0, "hint": "`impl Decrire for Crabe { fn decrire(&self) -> String { format!(\"{} a {} pattes\", self.nom, self.pattes) } }`" },
-        { "id": "traits2", "title": "Default methods", "file": "exercises/13_traits/traits2.rs", "difficulty": 2, "after": 0, "hint": "In the trait: `fn presentation(&self) -> String { format!(\"Je suis {} et je fais {}\", self.nom(), self.cri()) }`. The parrot: `format!(\"{} {}\", self.cri(), self.cri())`." },
-        { "id": "traits3", "title": "Display", "file": "exercises/13_traits/traits3.rs", "difficulty": 2, "after": 2, "hint": "`impl fmt::Display for Heure { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, \"{:02}:{:02}\", self.h, self.m) } }`" },
-        { "id": "traits4", "title": "dyn Trait", "file": "exercises/13_traits/traits4.rs", "difficulty": 3, "after": 3, "hint": "`fn formes() -> Vec<Box<dyn Forme>>` and `formes.iter().map(|f| f.aire()).sum()`." }
+        { "id": "traits1", "title": "Implementing a trait", "file": "exercises/13_traits/traits1.rs", "difficulty": 2, "after": 0, "hint": "`impl Describe for Crab { fn describe(&self) -> String { format!(\"{} has {} legs\", self.name, self.legs) } }`" },
+        { "id": "traits2", "title": "Default methods", "file": "exercises/13_traits/traits2.rs", "difficulty": 2, "after": 0, "hint": "In the trait: `fn intro(&self) -> String { format!(\"I am {} and I say {}\", self.name(), self.sound()) }`. The parrot: `format!(\"{} {}\", self.sound(), self.sound())`." },
+        { "id": "traits3", "title": "Display", "file": "exercises/13_traits/traits3.rs", "difficulty": 2, "after": 2, "hint": "`impl fmt::Display for Time { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, \"{:02}:{:02}\", self.h, self.m) } }`" },
+        { "id": "traits4", "title": "dyn Trait", "file": "exercises/13_traits/traits4.rs", "difficulty": 3, "after": 3, "hint": "`fn shapes() -> Vec<Box<dyn Shape>>` and `shapes.iter().map(|f| f.area()).sum()`." }
       ],
       "quiz": [
         { "q": "Which trait lets you print a value with `{}`?", "choices": ["`Debug`", "`Display`", "`ToString`", "`Print`"], "answer": 1, "explain": "`Display` (you implement it yourself). `ToString` comes for free from Display." },
@@ -195,8 +195,8 @@
       "id": "generiques", "emoji": "🧪", "title": "Generics", "lesson": "lessons/14_generiques.md",
       "summary": "Writing code once for every type, with trait bounds.",
       "exercises": [
-        { "id": "generiques1", "title": "Trait bounds", "file": "exercises/14_generiques/generiques1.rs", "difficulty": 2, "after": 1, "hint": "`fn plus_grand<T: PartialOrd + Copy>(liste: &[T]) -> T`" },
-        { "id": "generiques2", "title": "Generic structs", "file": "exercises/14_generiques/generiques2.rs", "difficulty": 3, "after": 2, "hint": "`impl<T> Paire<T> { fn nouvelle(a: T, b: T) -> Self { Paire { a, b } } fn echanger(self) -> Self { Paire { a: self.b, b: self.a } } }` then `impl<T: PartialOrd> Paire<T> { ... }`." },
+        { "id": "generiques1", "title": "Trait bounds", "file": "exercises/14_generiques/generiques1.rs", "difficulty": 2, "after": 1, "hint": "`fn largest<T: PartialOrd + Copy>(list: &[T]) -> T`" },
+        { "id": "generiques2", "title": "Generic structs", "file": "exercises/14_generiques/generiques2.rs", "difficulty": 3, "after": 2, "hint": "`impl<T> Pair<T> { fn new(a: T, b: T) -> Self { Pair { a, b } } fn swap(self) -> Self { Pair { a: self.b, b: self.a } } }` then `impl<T: PartialOrd> Pair<T> { ... }`." },
         { "id": "generiques3", "title": "where clauses", "file": "exercises/14_generiques/generiques3.rs", "difficulty": 3, "after": 2, "hint": "Build a `Vec<String>` with `elements.iter().map(|e| e.to_string()).collect()`, then `format!(\"[{}]\", v.join(\", \"))`." }
       ],
       "quiz": [
@@ -209,13 +209,13 @@
       "id": "lifetimes", "emoji": "⏳", "title": "Lifetimes", "lesson": "lessons/15_lifetimes.md",
       "summary": "Labelling how long references live so the compiler can check everything.",
       "exercises": [
-        { "id": "lifetimes1", "title": "Annotating a lifetime", "file": "exercises/15_lifetimes/lifetimes1.rs", "difficulty": 2, "after": 1, "hint": "`fn le_plus_long<'a>(x: &'a str, y: &'a str) -> &'a str`" },
-        { "id": "lifetimes2", "title": "Struct holding a reference", "file": "exercises/15_lifetimes/lifetimes2.rs", "difficulty": 3, "after": 3, "hint": "`struct Extrait<'a> { texte: &'a str }`, `impl<'a> Extrait<'a>`, and `self.texte.split('.').next().unwrap_or(self.texte)`." },
-        { "id": "lifetimes3", "title": "No reference to a local", "file": "exercises/15_lifetimes/lifetimes3.rs", "difficulty": 2, "after": 3, "hint": "Return a `String`: `fn salutation(nom: &str) -> String { format!(...) }`." }
+        { "id": "lifetimes1", "title": "Annotating a lifetime", "file": "exercises/15_lifetimes/lifetimes1.rs", "difficulty": 2, "after": 1, "hint": "`fn longest<'a>(x: &'a str, y: &'a str) -> &'a str`" },
+        { "id": "lifetimes2", "title": "Struct holding a reference", "file": "exercises/15_lifetimes/lifetimes2.rs", "difficulty": 3, "after": 3, "hint": "`struct Excerpt<'a> { text: &'a str }`, `impl<'a> Excerpt<'a>`, and `self.text.split('.').next().unwrap_or(self.text)`." },
+        { "id": "lifetimes3", "title": "No reference to a local", "file": "exercises/15_lifetimes/lifetimes3.rs", "difficulty": 2, "after": 3, "hint": "Return a `String`: `fn greeting(name: &str) -> String { format!(...) }`." }
       ],
       "quiz": [
         { "q": "Do lifetimes change how the program behaves at runtime?", "choices": ["Yes", "No, they're annotations checked at compile time", "Only in release", "They free memory earlier"], "answer": 1, "explain": "They describe relationships between references; they change nothing in the generated code." },
-        { "q": "Why doesn't `fn premier(s: &str) -> &str` need an annotation?", "choices": ["&str is special", "A single input reference: the output takes its lifetime (elision)", "The compiler ignores function lifetimes", "It does need one"], "answer": 1, "explain": "That's the 2nd elision rule." },
+        { "q": "Why doesn't `fn first(s: &str) -> &str` need an annotation?", "choices": ["&str is special", "A single input reference: the output takes its lifetime (elision)", "The compiler ignores function lifetimes", "It does need one"], "answer": 1, "explain": "That's the 2nd elision rule." },
         { "q": "What does `'static` mean?", "choices": ["Global variable", "Valid for the whole program", "Constant", "Allocated on the stack"], "answer": 1, "explain": "String literals are `&'static str`: they're stored in the binary." }
       ]
     },
@@ -226,8 +226,8 @@
         { "id": "closures1", "title": "Closures", "file": "exercises/16_iterateurs/closures1.rs", "difficulty": 2, "after": 0, "hint": "Put `move` before the closure: `move |x| x + n`." },
         { "id": "iter1", "title": "map, filter, collect", "file": "exercises/16_iterateurs/iter1.rs", "difficulty": 2, "after": 1, "hint": "Insert `.filter(|&&x| x % 2 == 0)` before the `.map(...)`." },
         { "id": "iter2", "title": "sum and Option", "file": "exercises/16_iterateurs/iter2.rs", "difficulty": 2, "after": 1, "hint": "Start with `if notes.is_empty() { return None; }` then annotate: `let total: f64 = notes.iter().sum();`." },
-        { "id": "iter3", "title": "Advanced adapters", "file": "exercises/16_iterateurs/iter3.rs", "difficulty": 3, "after": 1, "hint": "`a.iter().zip(b).map(|(x, y)| x * y).sum()`, `texte.split_whitespace().rev().max_by_key(|m| m.chars().count())`, `v.iter().rev().take(n).copied().collect()`." },
-        { "id": "iter4", "title": "Writing your own iterator", "file": "exercises/16_iterateurs/iter4.rs", "difficulty": 3, "after": 2, "hint": "In `next`: keep `actuel`, move forward (`actuel = suivant`, `suivant = ancien + suivant`), return `Some(ancien)`." }
+        { "id": "iter3", "title": "Advanced adapters", "file": "exercises/16_iterateurs/iter3.rs", "difficulty": 3, "after": 1, "hint": "`a.iter().zip(b).map(|(x, y)| x * y).sum()`, `text.split_whitespace().rev().max_by_key(|m| m.chars().count())`, `v.iter().rev().take(n).copied().collect()`." },
+        { "id": "iter4", "title": "Writing your own iterator", "file": "exercises/16_iterateurs/iter4.rs", "difficulty": 3, "after": 2, "hint": "In `next`: keep `current`, move forward (`current = next_val`, `next_val = old + next_val`), return `Some(old)`." }
       ],
       "quiz": [
         { "q": "What does `move` before a closure do?", "choices": ["Makes it faster", "It takes ownership of the captured variables", "It becomes asynchronous", "It can be moved into a Vec"], "answer": 1, "explain": "Essential when the closure must outlive the local variables (thread, returned value)." },
@@ -239,10 +239,10 @@
       "id": "tests", "emoji": "✅", "title": "Writing tests", "lesson": "lessons/17_tests.md",
       "summary": "#[test], assertions, should_panic and integration tests: proving your code works.",
       "exercises": [
-        { "id": "tests1", "title": "Writing a test", "file": "exercises/17_tests/tests1.rs", "difficulty": 1, "after": 0, "hint": "`assert!(est_majeur(18));`, `assert!(!est_majeur(17));`, `assert_eq!(est_majeur(40), true);`" },
-        { "id": "tests2", "title": "should_panic", "file": "exercises/17_tests/tests2.rs", "difficulty": 2, "after": 2, "hint": "Add `#[should_panic(expected = \"zéro\")]` under `#[test]`." },
-        { "id": "tests3", "title": "Tests that return Result", "file": "exercises/17_tests/tests3.rs", "difficulty": 2, "after": 3, "hint": "`fn coordonnees() -> Result<(), String> { ... Ok(()) }`" },
-        { "id": "tests4", "title": "Tests reveal a bug", "file": "exercises/17_tests/tests4.rs", "difficulty": 2, "after": 3, "hint": "`phrase.split_whitespace().rev().collect::<Vec<_>>().join(\" \")`" }
+        { "id": "tests1", "title": "Writing a test", "file": "exercises/17_tests/tests1.rs", "difficulty": 1, "after": 0, "hint": "`assert!(is_adult(18));`, `assert!(!is_adult(17));`, `assert_eq!(is_adult(40), true);`" },
+        { "id": "tests2", "title": "should_panic", "file": "exercises/17_tests/tests2.rs", "difficulty": 2, "after": 2, "hint": "Add `#[should_panic(expected = \"zero\")]` under `#[test]`." },
+        { "id": "tests3", "title": "Tests that return Result", "file": "exercises/17_tests/tests3.rs", "difficulty": 2, "after": 3, "hint": "`fn coords() -> Result<(), String> { ... Ok(()) }`" },
+        { "id": "tests4", "title": "Tests reveal a bug", "file": "exercises/17_tests/tests4.rs", "difficulty": 2, "after": 3, "hint": "`sentence.split_whitespace().rev().collect::<Vec<_>>().join(\" \")`" }
       ],
       "quiz": [
         { "q": "Where do unit tests usually go?", "choices": ["In another repository", "In a `#[cfg(test)] mod tests` module in the same file", "In main()", "In Cargo.toml"], "answer": 1, "explain": "They're only compiled for `cargo test` and can reach the module's private code." },
@@ -254,8 +254,8 @@
       "id": "smart_pointers", "emoji": "🧠", "title": "Smart pointers", "lesson": "lessons/18_smart_pointers.md",
       "summary": "Box, Rc and RefCell: the heap, shared ownership and interior mutability.",
       "exercises": [
-        { "id": "box1", "title": "Box and recursive types", "file": "exercises/18_smart_pointers/box1.rs", "difficulty": 3, "after": 0, "hint": "`Element(i32, Box<Liste>)`, then `match l { Element(v, reste) => v + somme(reste), Vide => 0 }`." },
-        { "id": "rc1", "title": "Rc: several owners", "file": "exercises/18_smart_pointers/rc1.rs", "difficulty": 3, "after": 1, "hint": "The field becomes `terrain: Rc<Terrain>`, `let stade = Rc::new(...)`, then `Rc::clone(&stade)` for the first team." },
+        { "id": "box1", "title": "Box and recursive types", "file": "exercises/18_smart_pointers/box1.rs", "difficulty": 3, "after": 0, "hint": "`Element(i32, Box<List>)`, then `match l { Element(v, rest) => v + sum(rest), Empty => 0 }`." },
+        { "id": "rc1", "title": "Rc: several owners", "file": "exercises/18_smart_pointers/rc1.rs", "difficulty": 3, "after": 1, "hint": "The field becomes `field: Rc<Field>`, `let stadium = Rc::new(...)`, then `Rc::clone(&stadium)` for the first team." },
         { "id": "refcell1", "title": "RefCell", "file": "exercises/18_smart_pointers/refcell1.rs", "difficulty": 3, "after": 2, "hint": "`messages: RefCell<Vec<String>>`, `RefCell::new(Vec::new())`, then `self.messages.borrow_mut().push(...)` and `self.messages.borrow().len()`." }
       ],
       "quiz": [
@@ -270,7 +270,7 @@
       "exercises": [
         { "id": "threads1", "title": "Spawning threads", "file": "exercises/19_concurrence/threads1.rs", "difficulty": 3, "after": 0, "hint": "`thread::spawn(move || ...)` then, in the final loop, `total += h.join().unwrap();`." },
         { "id": "canaux1", "title": "Channels", "file": "exercises/19_concurrence/canaux1.rs", "difficulty": 3, "after": 1, "hint": "At the start of each loop iteration: `let tx = tx.clone();`. (And `drop(tx);` after the loop, as a good habit.)" },
-        { "id": "arc_mutex1", "title": "Arc<Mutex<T>>", "file": "exercises/19_concurrence/arc_mutex1.rs", "difficulty": 3, "after": 2, "hint": "`use std::sync::{Arc, Mutex};`, `Arc::new(Mutex::new(0))`, `Arc::clone(&compteur)` and `*c.lock().unwrap() += 1`." }
+        { "id": "arc_mutex1", "title": "Arc<Mutex<T>>", "file": "exercises/19_concurrence/arc_mutex1.rs", "difficulty": 3, "after": 2, "hint": "`use std::sync::{Arc, Mutex};`, `Arc::new(Mutex::new(0))`, `Arc::clone(&counter)` and `*c.lock().unwrap() += 1`." }
       ],
       "quiz": [
         { "q": "Why do you often need `move` in `thread::spawn`?", "choices": ["For performance", "The thread may outlive the function: it must own its data", "It's required for every closure", "To be able to join"], "answer": 1, "explain": "spawn requires a 'static closure: it can't borrow local variables." },
@@ -284,7 +284,7 @@
       "exercises": [
         { "id": "macros1", "title": "Fragments", "file": "exercises/20_macros/macros1.rs", "difficulty": 2, "after": 2, "hint": "Replace `$x:ident` with `$x:expr`." },
         { "id": "macros2", "title": "Repetitions", "file": "exercises/20_macros/macros2.rs", "difficulty": 3, "after": 3, "hint": "`( $( $x:expr ),* $(,)? ) => { 0 $( + $x )* };`" },
-        { "id": "macros3", "title": "Building a HashMap", "file": "exercises/20_macros/macros3.rs", "difficulty": 3, "after": 3, "hint": "`macro_rules! dico { ( $( $k:expr => $v:expr ),* $(,)? ) => {{ let mut m = ::std::collections::HashMap::new(); $( m.insert($k, $v); )* m }}; }`" }
+        { "id": "macros3", "title": "Building a HashMap", "file": "exercises/20_macros/macros3.rs", "difficulty": 3, "after": 3, "hint": "`macro_rules! dict { ( $( $k:expr => $v:expr ),* $(,)? ) => {{ let mut m = ::std::collections::HashMap::new(); $( m.insert($k, $v); )* m }}; }`" }
       ],
       "quiz": [
         { "q": "What does the `$x:expr` fragment capture?", "choices": ["An identifier", "An expression", "A type", "A block"], "answer": 1, "explain": "expr = an expression like `1 + 2` or `f(x)`." },
@@ -297,26 +297,26 @@
       "summary": "Tokenizer, recursive descent parser and clean errors: a real calculator.",
       "exercises": [
         { "id": "calculatrice1", "kind": "step", "package": "calculatrice", "tests": ["etape1"], "title": "Step 1: the tokenizer", "file": "projets/calculatrice/src/lib.rs", "difficulty": 3, "after": 0, "hint": "Go through `expr.chars().peekable()`. For a digit, build up a String while `peek()` gives a digit or '.', then `parse::<f64>()`. Don't forget to call `chars.next()` to move forward!" },
-        { "id": "calculatrice2", "kind": "step", "package": "calculatrice", "tests": ["etape1", "etape2"], "title": "Step 2: precedence", "file": "projets/calculatrice/src/lib.rs", "difficulty": 4, "after": 1, "hint": "Follow the lesson's grammar: `expression` loops over + and - calling `terme`, `terme` loops over * and / calling `facteur`, and `facteur` handles Nombre, '-' and '(' expression ')'." },
-        { "id": "calculatrice3", "kind": "step", "package": "calculatrice", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: errors", "file": "projets/calculatrice/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Division by zero: test the divisor in `terme`. Parenthesis: after `expression()` in `facteur`, the next token must be ParenD. And in `evaluer`, check that no token is left." }
+        { "id": "calculatrice2", "kind": "step", "package": "calculatrice", "tests": ["etape1", "etape2"], "title": "Step 2: precedence", "file": "projets/calculatrice/src/lib.rs", "difficulty": 4, "after": 1, "hint": "Follow the lesson's grammar: `expression` loops over + and - calling `term`, `term` loops over * and / calling `factor`, and `factor` handles Number, '-' and '(' expression ')'." },
+        { "id": "calculatrice3", "kind": "step", "package": "calculatrice", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: errors", "file": "projets/calculatrice/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Division by zero: test the divisor in `term`. Parenthesis: after `expression()` in `factor`, the next token must be RParen. And in `evaluate`, check that no token is left." }
       ]
     },
     {
       "id": "projet_taches", "kind": "project", "emoji": "✅", "title": "Project: the task manager", "lesson": "lessons/p2_taches.md",
       "summary": "A real to-do list library: operations, sorting, search and saving.",
       "exercises": [
-        { "id": "taches1", "kind": "step", "package": "taches", "tests": ["etape1"], "title": "Step 1: add, complete, delete", "file": "projets/taches/src/lib.rs", "difficulty": 3, "after": 0, "hint": "`iter().find(|t| t.id == id)`, `iter_mut().find(...)` to modify, `.ok_or(TacheErreur::Introuvable(id))?` to convert the Option, and `position` + `remove` to delete." },
-        { "id": "taches2", "kind": "step", "package": "taches", "tests": ["etape1", "etape2"], "title": "Step 2: sort and search", "file": "projets/taches/src/lib.rs", "difficulty": 3, "after": 1, "hint": "`v.sort_by(|a, b| b.priorite.cmp(&a.priorite).then(a.id.cmp(&b.id)))`; for the search, compare the `to_lowercase()` versions." },
-        { "id": "taches3", "kind": "step", "package": "taches", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: saving", "file": "projets/taches/src/lib.rs", "difficulty": 4, "after": 2, "hint": "`texte.lines().enumerate()`, skip empty lines, `ligne.splitn(4, '|')` then a match on each piece. Update `prochain_id = prochain_id.max(id + 1)`." }
+        { "id": "taches1", "kind": "step", "package": "taches", "tests": ["etape1"], "title": "Step 1: add, complete, delete", "file": "projets/taches/src/lib.rs", "difficulty": 3, "after": 0, "hint": "`iter().find(|t| t.id == id)`, `iter_mut().find(...)` to modify, `.ok_or(TaskError::NotFound(id))?` to convert the Option, and `position` + `remove` to delete." },
+        { "id": "taches2", "kind": "step", "package": "taches", "tests": ["etape1", "etape2"], "title": "Step 2: sort and search", "file": "projets/taches/src/lib.rs", "difficulty": 3, "after": 1, "hint": "`v.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.id.cmp(&b.id)))`; for the search, compare the `to_lowercase()` versions." },
+        { "id": "taches3", "kind": "step", "package": "taches", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: saving", "file": "projets/taches/src/lib.rs", "difficulty": 4, "after": 2, "hint": "`text.lines().enumerate()`, skip empty lines, `line.splitn(4, '|')` then a match on each piece. Update `next_id = next_id.max(id + 1)`." }
       ]
     },
     {
       "id": "projet_donjon", "kind": "project", "emoji": "⚔️", "title": "Project: the dungeon", "lesson": "lessons/p3_donjon.md",
       "summary": "The engine of a turn-based role-playing game: characters, fights and inventory.",
       "exercises": [
-        { "id": "donjon1", "kind": "step", "package": "donjon", "tests": ["etape1"], "title": "Step 1: the character", "file": "projets/donjon/src/lib.rs", "difficulty": 2, "after": 0, "hint": "`let degats = puissance.saturating_sub(self.defense).max(1).min(self.pv);` then `self.pv -= degats;`. To heal: `montant.min(self.pv_max - self.pv)`." },
-        { "id": "donjon2", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2"], "title": "Step 2: the fight", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 1, "hint": "A `loop`: count the turns, `b.subir(a.attaque)`, if b is dead a wins; otherwise `a.subir(b.attaque)`, if a is dead b wins." },
-        { "id": "donjon3", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: the inventory", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Check `index < self.inventaire.len()`, then `match self.inventaire.remove(index) { Objet::Potion(n) => { self.soigner(n); } ... }`." }
+        { "id": "donjon1", "kind": "step", "package": "donjon", "tests": ["etape1"], "title": "Step 1: the character", "file": "projets/donjon/src/lib.rs", "difficulty": 2, "after": 0, "hint": "`let damage = power.saturating_sub(self.defense).max(1).min(self.hp);` then `self.hp -= damage;`. To heal: `amount.min(self.max_hp - self.hp)`." },
+        { "id": "donjon2", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2"], "title": "Step 2: the fight", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 1, "hint": "A `loop`: count the turns, `b.take_hit(a.attack)`, if b is dead a wins; otherwise `a.take_hit(b.attack)`, if a is dead b wins." },
+        { "id": "donjon3", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: the inventory", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Check `index < self.inventory.len()`, then `match self.inventory.remove(index) { Object::Potion(n) => { self.heal(n); } ... }`." }
       ]
     }
   ],

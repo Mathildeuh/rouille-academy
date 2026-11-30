@@ -4,39 +4,39 @@
 // one collection, you use "trait objects": `Box<dyn Trait>`.
 // The method call is then resolved at runtime.
 //
-// 1. The `formes` (shapes) vector must hold a Carre (square) AND a Cercle (circle):
-//    change its type to `Vec<Box<dyn Forme>>`.
-// 2. Complete `aire_totale` (total area).
+// 1. The `shapes` vector must hold a Square AND a Circle:
+//    change its type to `Vec<Box<dyn Shape>>`.
+// 2. Complete `total_area`.
 
-trait Forme {
-    fn aire(&self) -> f64;
+trait Shape {
+    fn area(&self) -> f64;
 }
 
-struct Carre(f64);
-struct Cercle(f64);
+struct Square(f64);
+struct Circle(f64);
 
-impl Forme for Carre {
-    fn aire(&self) -> f64 {
+impl Shape for Square {
+    fn area(&self) -> f64 {
         self.0 * self.0
     }
 }
 
-impl Forme for Cercle {
-    fn aire(&self) -> f64 {
+impl Shape for Circle {
+    fn area(&self) -> f64 {
         3.0 * self.0 * self.0 // an approximation of π to keep it simple!
     }
 }
 
-fn formes() -> Vec<Carre> {
-    vec![Box::new(Carre(2.0)), Box::new(Cercle(1.0))]
+fn shapes() -> Vec<Square> {
+    vec![Box::new(Square(2.0)), Box::new(Circle(1.0))]
 }
 
-fn aire_totale(formes: &[Box<dyn Forme>]) -> f64 {
+fn total_area(shapes: &[Box<dyn Shape>]) -> f64 {
     todo!()
 }
 
 fn main() {
-    println!("{}", aire_totale(&formes()));
+    println!("{}", total_area(&shapes()));
 }
 
 #[cfg(test)]
@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn total() {
-        assert_eq!(aire_totale(&formes()), 7.0);
-        assert_eq!(aire_totale(&[]), 0.0);
+        assert_eq!(total_area(&shapes()), 7.0);
+        assert_eq!(total_area(&[]), 0.0);
     }
 }

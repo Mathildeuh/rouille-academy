@@ -13,18 +13,18 @@ struct Point {
     y: i32,
 }
 
-fn deplacer(p: Point, dx: i32) -> Point {
+fn shift_by(p: Point, dx: i32) -> Point {
     Point { x: p.x + dx, y: p.y }
 }
 
-fn trajet() -> (Point, Point) {
-    let depart = Point { x: 0, y: 0 };
-    let arrivee = deplacer(depart, 5);
-    (depart, arrivee)
+fn trip() -> (Point, Point) {
+    let start = Point { x: 0, y: 0 };
+    let end = shift_by(start, 5);
+    (start, end)
 }
 
 fn main() {
-    println!("{:?}", trajet());
+    println!("{:?}", trip());
 }
 
 #[cfg(test)]
@@ -32,8 +32,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn depart_intact() {
-        let (a, b) = trajet();
+    fn start_intact() {
+        let (a, b) = trip();
         assert_eq!(a, Point { x: 0, y: 0 });
         assert_eq!(b, Point { x: 5, y: 0 });
     }

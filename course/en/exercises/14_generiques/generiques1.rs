@@ -4,12 +4,12 @@
 // But Rust must know what T can do! You say so with
 // trait bounds: `fn f<T: PartialOrd + Copy>(x: T)`.
 //
-// `plus_grand` (largest) must work with integers, floats and chars.
+// `largest` must work with integers, floats and chars.
 // Add the right bounds (the compiler will tell you which).
 
-fn plus_grand<T>(liste: &[T]) -> T {
-    let mut max = liste[0];
-    for &x in liste {
+fn largest<T>(list: &[T]) -> T {
+    let mut max = list[0];
+    for &x in list {
         if x > max {
             max = x;
         }
@@ -18,7 +18,7 @@ fn plus_grand<T>(liste: &[T]) -> T {
 }
 
 fn main() {
-    println!("{}", plus_grand(&[3, 7, 2]));
+    println!("{}", largest(&[3, 7, 2]));
 }
 
 #[cfg(test)]
@@ -26,13 +26,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn entiers() {
-        assert_eq!(plus_grand(&[3, 7, 2]), 7);
+    fn integers() {
+        assert_eq!(largest(&[3, 7, 2]), 7);
     }
 
     #[test]
-    fn flottants_et_chars() {
-        assert_eq!(plus_grand(&[1.5, -2.0, 0.3]), 1.5);
-        assert_eq!(plus_grand(&['r', 'u', 's', 't']), 'u');
+    fn floats_and_chars() {
+        assert_eq!(largest(&[1.5, -2.0, 0.3]), 1.5);
+        assert_eq!(largest(&['r', 'u', 's', 't']), 'u');
     }
 }

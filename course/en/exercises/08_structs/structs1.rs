@@ -1,23 +1,23 @@
 // 🦀 structs1 — Defining a struct
 //
 // A struct groups named data:
-//     struct Joueur { nom: String, score: u32 }
+//     struct Player { name: String, score: u32 }
 //
-// Define the struct `Personnage` (character) with three fields:
-//   - nom   : String   (name)
-//   - vie   : u32      (life)
-//   - niveau: u8       (level)
+// Define the struct `Character` with three fields:
+//   - name : String
+//   - life : u32
+//   - level: u8
 // so the rest of the code compiles.
 
-// TODO: define `Personnage` here.
+// TODO: define `Character` here.
 
-fn heros() -> Personnage {
-    Personnage { nom: String::from("Ferris"), vie: 100, niveau: 1 }
+fn hero() -> Character {
+    Character { name: String::from("Ferris"), life: 100, level: 1 }
 }
 
 fn main() {
-    let h = heros();
-    println!("{} a {} PV", h.nom, h.vie);
+    let h = hero();
+    println!("{} has {} HP", h.name, h.life);
 }
 
 #[cfg(test)]
@@ -26,9 +26,9 @@ mod tests {
 
     #[test]
     fn creation() {
-        let h = heros();
-        assert_eq!(h.nom, "Ferris");
-        assert_eq!(h.vie, 100);
-        assert_eq!(h.niveau, 1);
+        let h = hero();
+        assert_eq!(h.name, "Ferris");
+        assert_eq!(h.life, 100);
+        assert_eq!(h.level, 1);
     }
 }

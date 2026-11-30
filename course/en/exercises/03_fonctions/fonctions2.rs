@@ -5,12 +5,12 @@
 // which returns nothing (the "empty" type `()`).
 // A single character is one too many here…
 
-fn est_pair(n: i32) -> bool {
+fn is_even(n: i32) -> bool {
     n % 2 == 0;
 }
 
 fn main() {
-    println!("{}", est_pair(4));
+    println!("{}", is_even(4));
 }
 
 #[cfg(test)]
@@ -18,9 +18,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pairs_et_impairs() {
-        assert!(est_pair(4));
-        assert!(!est_pair(7));
-        assert!(est_pair(0));
+    fn evens_and_odds() {
+        assert!(is_even(4));
+        assert!(!is_even(7));
+        assert!(is_even(0));
     }
 }

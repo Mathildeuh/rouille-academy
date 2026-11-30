@@ -4,22 +4,22 @@
 //   - `Ok(value)` on success
 //   - `Err(error)` on failure
 //
-// `valider_age` returns the age if it's valid, or an error:
-//   - `AgeErreur::Negatif` if the age is < 0
-//   - `AgeErreur::TropVieux` if it's > 150
+// `validate_age` returns the age if it's valid, or an error:
+//   - `AgeError::Negative` if the age is < 0
+//   - `AgeError::TooOld` if it's > 150
 
 #[derive(Debug, PartialEq)]
-enum AgeErreur {
-    Negatif,
-    TropVieux,
+enum AgeError {
+    Negative,
+    TooOld,
 }
 
-fn valider_age(age: i32) -> Result<u32, AgeErreur> {
+fn validate_age(age: i32) -> Result<u32, AgeError> {
     age as u32
 }
 
 fn main() {
-    println!("{:?}", valider_age(30));
+    println!("{:?}", validate_age(30));
 }
 
 #[cfg(test)]
@@ -27,15 +27,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn valides() {
-        assert_eq!(valider_age(0), Ok(0));
-        assert_eq!(valider_age(42), Ok(42));
-        assert_eq!(valider_age(150), Ok(150));
+    fn valid_inputs() {
+        assert_eq!(validate_age(0), Ok(0));
+        assert_eq!(validate_age(42), Ok(42));
+        assert_eq!(validate_age(150), Ok(150));
     }
 
     #[test]
-    fn invalides() {
-        assert_eq!(valider_age(-1), Err(AgeErreur::Negatif));
-        assert_eq!(valider_age(151), Err(AgeErreur::TropVieux));
+    fn invalid_inputs() {
+        assert_eq!(validate_age(-1), Err(AgeError::Negative));
+        assert_eq!(validate_age(151), Err(AgeError::TooOld));
     }
 }

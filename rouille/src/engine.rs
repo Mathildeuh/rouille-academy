@@ -126,9 +126,17 @@ pub fn reset(c: &Course, ex: &Exercise) -> Result<(), String> {
     if !st.status.success() {
         return Err(String::from_utf8_lossy(&st.stderr).into_owned());
     }
-    // Dans une autre langue, l'état d'origine est la version traduite (commentaires traduits).
+    // Dans une autre langue, l'état d'origine est la version traduite.
     if let Ok(src) = std::fs::read_to_string(c.root.join("course").join(&c.lang).join(&ex.file)) {
         std::fs::write(c.abs(&ex.file), src).map_err(|e| e.to_string())?;
+    }
+    // Les tests d'un projet suivent la langue de son code (mêmes noms de fonctions).
+    if ex.kind == crate::course::Kind::Step {
+        for t in c.project_tests(&ex.package) {
+            if let Some(src) = original(c, &t, &c.lang) {
+                std::fs::write(c.abs(&t), src).map_err(|e| e.to_string())?;
+            }
+        }
     }
     Ok(())
 }
@@ -216,8 +224,20 @@ pub fn switch_lang(c: &Course, to: &str) -> Result<usize, String> {
         let pristine = langs
             .iter()
             .any(|l| original(c, &e.file, l).is_some_and(|o| norm(&o) == cur));
-        if pristine && cur != norm(&src) && std::fs::write(&path, src).is_ok() {
+        if !pristine {
+            continue;
+        }
+        if cur != norm(&src) && std::fs::write(&path, src).is_ok() {
             n += 1;
+        }
+        // Les tests d'un projet suivent son code : ils appellent les mêmes noms, traduits eux aussi.
+        // Un projet commencé garde donc ses tests dans la langue de son code.
+        if e.kind == crate::course::Kind::Step {
+            for t in c.project_tests(&e.package) {
+                if let Some(s) = original(c, &t, to) {
+                    let _ = std::fs::write(c.abs(&t), s);
+                }
+            }
         }
     }
     Ok(n)

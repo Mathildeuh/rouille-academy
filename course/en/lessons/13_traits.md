@@ -5,34 +5,34 @@ A **trait** defines **shared behaviour**: a list of methods a type promises to p
 ## Defining and implementing
 
 ```rust
-trait Saluer {
-    fn nom(&self) -> String;
+trait Greet {
+    fn name(&self) -> String;
 
     // method with a default implementation
-    fn saluer(&self) -> String {
-        format!("Hello, I'm {}", self.nom())
+    fn greet(&self) -> String {
+        format!("Hello, I'm {}", self.name())
     }
 }
 
-struct Crabe;
+struct Crab;
 
-impl Saluer for Crabe {
-    fn nom(&self) -> String {
+impl Greet for Crab {
+    fn name(&self) -> String {
         "Ferris".into()
     }
-    // saluer() comes from the default version
+    // greet() comes from the default version
 }
 ```
 
 ## Traits as parameters
 
 ```rust
-fn presenter(x: &impl Saluer) {        // "any type that implements Saluer"
-    println!("{}", x.saluer());
+fn introduce(x: &impl Greet) {        // "any type that implements Saluer"
+    println!("{}", x.greet());
 }
 
-fn presenter2<T: Saluer>(x: &T) {      // same thing, generic syntax
-    println!("{}", x.saluer());
+fn introduce2<T: Greet>(x: &T) {      // same thing, generic syntax
+    println!("{}", x.greet());
 }
 ```
 
@@ -67,9 +67,9 @@ impl fmt::Display for Euros {
 For a collection of **different** types sharing a trait:
 
 ```rust
-let animaux: Vec<Box<dyn Saluer>> = vec![Box::new(Crabe), Box::new(Robot)];
-for a in &animaux {
-    println!("{}", a.saluer());   // the right method is picked at runtime
+let animals: Vec<Box<dyn Greet>> = vec![Box::new(Crab), Box::new(Robot)];
+for a in &animals {
+    println!("{}", a.greet());   // the right method is picked at runtime
 }
 ```
 

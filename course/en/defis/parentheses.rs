@@ -1,7 +1,7 @@
 // ⏱️ Challenge: Balanced brackets
 //
 // ## Task
-// Write `equilibre(s)` (balanced), which says whether the `()`, `[]` and `{}`
+// Write `balanced(s)`, which says whether the `()`, `[]` and `{}`
 // in the text are properly paired: each opening one has a closing one of the
 // same kind, in the right order.
 // - Other characters are ignored.
@@ -9,11 +9,11 @@
 //
 // ## Examples
 // ```
-// equilibre("{[()()]}")                       → true
-// equilibre("fn main() { let v = vec![1]; }") → true
-// equilibre(")(")                             → false (closed before being opened)
-// equilibre("([)]")                           → false (wrong order)
-// equilibre("(")                              → false (never closed)
+// balanced("{[()()]}")                       → true
+// balanced("fn main() { let v = vec![1]; }") → true
+// balanced(")(")                             → false (closed before being opened)
+// balanced("([)]")                           → false (wrong order)
+// balanced("(")                              → false (never closed)
 // ```
 //
 // ## Hint
@@ -21,12 +21,12 @@
 // `pop` must give back the matching opening bracket, otherwise it's false.
 // At the end, the stack must be empty.
 
-fn equilibre(s: &str) -> bool {
+fn balanced(s: &str) -> bool {
     todo!()
 }
 
 fn main() {
-    println!("{}", equilibre("fn main() { let v = vec![1]; }"));
+    println!("{}", balanced("fn main() { let v = vec![1]; }"));
 }
 
 #[cfg(test)]
@@ -34,18 +34,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn equilibres() {
-        assert!(equilibre(""));
-        assert!(equilibre("()[]{}"));
-        assert!(equilibre("fn main() { let v = vec![1]; }"));
-        assert!(equilibre("{[()()]}"));
+    fn balanced_cases() {
+        assert!(balanced(""));
+        assert!(balanced("()[]{}"));
+        assert!(balanced("fn main() { let v = vec![1]; }"));
+        assert!(balanced("{[()()]}"));
     }
 
     #[test]
-    fn desequilibres() {
-        assert!(!equilibre("("));
-        assert!(!equilibre(")("));
-        assert!(!equilibre("([)]"));
-        assert!(!equilibre("{]"));
+    fn unbalanced() {
+        assert!(!balanced("("));
+        assert!(!balanced(")("));
+        assert!(!balanced("([)]"));
+        assert!(!balanced("{]"));
     }
 }

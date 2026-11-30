@@ -1855,15 +1855,26 @@ async function stepTests(e) {
   return [shown, run];
 }
 
-/** Où est la solution d'un exercice (comme Course::solution_rel dans la CLI). */
-function solutionPath(file) {
-  return 'solutions/' + file.replace(/^exercises\//, '');
+/**
+ * La solution d'un exercice (comme Course::solution_rel dans la CLI) : dans la langue affichée
+ * quand son code est traduit (course/<langue>/solutions/…), sinon la version française.
+ */
+async function solutionSource(file) {
+  const rel = 'solutions/' + file.replace(/^exercises\//, '');
+  if (S.lang !== 'fr') {
+    const r = await fetch('course/' + S.lang + '/' + rel, FRESH);
+    if (r.ok) return ['course/' + S.lang + '/' + rel, await r.text()];
+  }
+  const r = await fetch(rel, FRESH);
+  if (!r.ok) throw new Error(rel + ' : ' + r.status);
+  return [rel, await r.text()];
 }
 
 function staticExercise(e, el, body, actions, res, markDone) {
   const step = e.kind === 'step';
   // Les étapes d'un projet partagent le même fichier, donc le même brouillon.
-  const draftKey = 'draft.' + (step ? e.file : e.id);
+  // Un brouillon par langue : le code (noms, textes, tests) est traduit.
+  const draftKey = 'draft.' + (S.lang === 'fr' ? '' : S.lang + '.') + (step ? e.file : e.id);
   const locked = !/\/\d+_tests\//.test(e.file);
   let tests = '';
   let runTests = '';
@@ -1943,11 +1954,8 @@ function staticExercise(e, el, body, actions, res, markDone) {
   const bSol = h('<button class="btn small" type="button">' + esc(t('site.solution')) + '</button>');
   bSol.onclick = async () => {
     if (!isDone(e.id) && !confirm(t('vs.solution_confirm'))) return;
-    const file = solutionPath(e.file);
     try {
-      const r = await fetch(file, FRESH);
-      if (!r.ok) throw new Error(file + ' : ' + r.status);
-      const code = await r.text();
+      const [file, code] = await solutionSource(e.file);
       if (!isDone(e.id)) local.set('solution.' + e.id, true);
       res.innerHTML = '<div class="result warn"><b>' + esc(file) + '</b><pre class="code"><code>' + highlight(code) + '</code></pre></div>';
     } catch (err) {

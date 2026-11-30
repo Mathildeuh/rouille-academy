@@ -16,9 +16,9 @@ Uses:
 - trait objects: `Box<dyn Trait>`.
 
 ```rust
-enum Liste {
-    Element(i32, Box<Liste>),
-    Vide,
+enum List {
+    Element(i32, Box<List>),
+    Empty,
 }
 ```
 
@@ -29,10 +29,10 @@ enum Liste {
 ```rust
 use std::rc::Rc;
 
-let partage = Rc::new(String::from("shared data"));
-let a = Rc::clone(&partage);   // doesn't copy the string: counter +1
-let b = Rc::clone(&partage);
-println!("{}", Rc::strong_count(&partage)); // 3
+let shared = Rc::new(String::from("shared data"));
+let a = Rc::clone(&shared);   // doesn't copy the string: counter +1
+let b = Rc::clone(&shared);
+println!("{}", Rc::strong_count(&shared)); // 3
 ```
 
 `Rc` only gives **read** access, and it's limited to a single thread.
@@ -44,9 +44,9 @@ The borrowing rules are checked at **runtime** instead of compile time:
 ```rust
 use std::cell::RefCell;
 
-let cellule = RefCell::new(vec![1, 2]);
-cellule.borrow_mut().push(3);       // mutable borrow
-println!("{:?}", cellule.borrow()); // immutable borrow
+let my_cell = RefCell::new(vec![1, 2]);
+my_cell.borrow_mut().push(3);       // mutable borrow
+println!("{:?}", my_cell.borrow()); // immutable borrow
 ```
 
 If you break the golden rule (two `borrow_mut` at the same time), the program **panics** instead of not compiling.
@@ -56,9 +56,9 @@ If you break the golden rule (two `borrow_mut` at the same time), the program **
 Several owners **and** modification: typical of graphs or of shared state in a user interface.
 
 ```rust
-let compte = Rc::new(RefCell::new(0));
-let copie = Rc::clone(&compte);
-*copie.borrow_mut() += 1;
+let account = Rc::new(RefCell::new(0));
+let copy = Rc::clone(&account);
+*copy.borrow_mut() += 1;
 ```
 
 ## Summary

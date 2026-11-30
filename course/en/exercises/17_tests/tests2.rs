@@ -5,18 +5,18 @@
 // panics. You can even check the message:
 //     #[should_panic(expected = "part of the message")]
 //
-// The `division_par_zero` test fails because the function panics (on purpose).
-// Add the right attribute, checking that the message contains "zéro".
+// The `division_by_zero` test fails because the function panics (on purpose).
+// Add the right attribute, checking that the message contains "zero".
 
-fn diviser(a: i32, b: i32) -> i32 {
+fn divide(a: i32, b: i32) -> i32 {
     if b == 0 {
-        panic!("division par zéro interdite");
+        panic!("division by zero is forbidden");
     }
     a / b
 }
 
 fn main() {
-    println!("{}", diviser(10, 2));
+    println!("{}", divide(10, 2));
 }
 
 #[cfg(test)]
@@ -24,12 +24,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn division_normale() {
-        assert_eq!(diviser(10, 2), 5);
+    fn normal_division() {
+        assert_eq!(divide(10, 2), 5);
     }
 
     #[test]
-    fn division_par_zero() {
-        diviser(1, 0);
+    fn division_by_zero() {
+        divide(1, 0);
     }
 }

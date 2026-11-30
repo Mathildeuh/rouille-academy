@@ -184,8 +184,32 @@ impl Course {
         self.root.join(rel)
     }
 
+    /// La solution d'un exercice, dans la langue du cours quand elle est traduite
+    /// (`course/<langue>/solutions/…`, où les noms et les textes du code sont traduits).
     pub fn solution_rel(&self, ex: &Exercise) -> String {
-        format!("solutions/{}", ex.file.trim_start_matches("exercises/"))
+        let rel = format!("solutions/{}", ex.file.trim_start_matches("exercises/"));
+        let tr = format!("course/{}/{rel}", self.lang);
+        if self.lang != "fr" && self.abs(&tr).is_file() {
+            tr
+        } else {
+            rel
+        }
+    }
+
+    /// Les fichiers de tests d'un mini-projet (vide pour un exercice simple).
+    pub fn project_tests(&self, package: &str) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .exercises
+            .iter()
+            .filter(|e| e.kind == Kind::Step && e.package == package)
+            .flat_map(|e| {
+                e.tests
+                    .iter()
+                    .map(|t| format!("projets/{package}/tests/{t}.rs"))
+            })
+            .collect();
+        v.dedup();
+        v
     }
 
     /// Texte d'interface traduit (clé absente => la clé elle-même).

@@ -2,17 +2,17 @@
 //
 // This time, the tests are right… but the function has a bug!
 // Read the failure message carefully ("left" and "right" values),
-// then fix `inverser_mots` (reverse words).
+// then fix `reverse_words`.
 //
 // It must reverse the ORDER of the words, not the letters:
-//   "le crabe danse" → "danse crabe le"
+//   "the crab dances" → "dances crab the"
 
-fn inverser_mots(phrase: &str) -> String {
-    phrase.chars().rev().collect()
+fn reverse_words(sentence: &str) -> String {
+    sentence.chars().rev().collect()
 }
 
 fn main() {
-    println!("{}", inverser_mots("le crabe danse"));
+    println!("{}", reverse_words("the crab dances"));
 }
 
 #[cfg(test)]
@@ -20,17 +20,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inverse_l_ordre() {
-        assert_eq!(inverser_mots("le crabe danse"), "danse crabe le");
+    fn reverses_order() {
+        assert_eq!(reverse_words("the crab dances"), "dances crab the");
     }
 
     #[test]
-    fn espaces_multiples() {
-        assert_eq!(inverser_mots("  un   deux "), "deux un");
+    fn multiple_spaces() {
+        assert_eq!(reverse_words("  one   two "), "two one");
     }
 
     #[test]
-    fn un_seul_mot() {
-        assert_eq!(inverser_mots("Rust"), "Rust");
+    fn single_word() {
+        assert_eq!(reverse_words("Rust"), "Rust");
     }
 }

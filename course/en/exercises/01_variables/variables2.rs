@@ -3,16 +3,16 @@
 // By default, a Rust variable is IMMUTABLE: it can't be changed.
 // Yet this counter wants to change value… Fix the declaration.
 
-fn compter_jusqua_trois() -> u32 {
-    let compteur = 0;
-    compteur += 1;
-    compteur += 1;
-    compteur += 1;
-    compteur
+fn count_to_three() -> u32 {
+    let counter = 0;
+    counter += 1;
+    counter += 1;
+    counter += 1;
+    counter
 }
 
 fn main() {
-    println!("{}", compter_jusqua_trois());
+    println!("{}", count_to_three());
 }
 
 #[cfg(test)]
@@ -20,7 +20,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compte_trois_fois() {
-        assert_eq!(compter_jusqua_trois(), 3);
+    fn counts_three_times() {
+        assert_eq!(count_to_three(), 3);
     }
 }

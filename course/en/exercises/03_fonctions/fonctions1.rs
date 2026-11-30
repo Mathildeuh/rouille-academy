@@ -4,12 +4,12 @@
 // The compiler doesn't infer parameter types (on purpose:
 // a function's signature is a clear contract).
 
-fn carre(n) -> i32 {
+fn square(n) -> i32 {
     n * n
 }
 
 fn main() {
-    println!("{}", carre(7));
+    println!("{}", square(7));
 }
 
 #[cfg(test)]
@@ -17,8 +17,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carres() {
-        assert_eq!(carre(7), 49);
-        assert_eq!(carre(-3), 9);
+    fn squares() {
+        assert_eq!(square(7), 49);
+        assert_eq!(square(-3), 9);
     }
 }

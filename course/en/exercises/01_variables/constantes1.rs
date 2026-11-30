@@ -3,15 +3,15 @@
 // A constant is declared with `const`, in CAPITALS, and its type
 // must ALWAYS be written explicitly. One is missing here!
 
-const SECONDES_PAR_MINUTE = 60;
-const MINUTES_PAR_HEURE: u32 = 60;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR: u32 = 60;
 
-fn secondes_dans(heures: u32) -> u32 {
-    heures * MINUTES_PAR_HEURE * SECONDES_PAR_MINUTE
+fn seconds_in(hours: u32) -> u32 {
+    hours * MINUTES_PER_HOUR * SECONDS_PER_MINUTE
 }
 
 fn main() {
-    println!("Une journée dure {} secondes", secondes_dans(24));
+    println!("A day lasts {} seconds", seconds_in(24));
 }
 
 #[cfg(test)]
@@ -19,8 +19,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn une_heure() {
-        assert_eq!(secondes_dans(1), 3600);
-        assert_eq!(secondes_dans(24), 86_400);
+    fn one_hour() {
+        assert_eq!(seconds_in(1), 3600);
+        assert_eq!(seconds_in(24), 86_400);
     }
 }

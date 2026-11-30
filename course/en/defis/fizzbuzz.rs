@@ -35,7 +35,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cas() {
+    fn cases() {
         assert_eq!(fizzbuzz(1), "1");
         assert_eq!(fizzbuzz(3), "Fizz");
         assert_eq!(fizzbuzz(10), "Buzz");

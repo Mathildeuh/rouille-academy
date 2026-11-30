@@ -1,7 +1,7 @@
 // ⏱️ Challenge: Palindrome
 //
 // ## Task
-// Write `est_palindrome(phrase)` ("is palindrome"), which says whether the
+// Write `is_palindrome(sentence)`, which says whether the
 // sentence reads the same from left to right and from right to left.
 // - Ignore capitals: `"Kayak"` is a palindrome.
 // - Ignore anything that's neither a letter nor a digit (spaces, commas…).
@@ -9,9 +9,9 @@
 //
 // ## Examples
 // ```
-// est_palindrome("kayak")                          → true
-// est_palindrome("Was it a car or a cat I saw")    → true
-// est_palindrome("rust")                           → false
+// is_palindrome("kayak")                          → true
+// is_palindrome("Was it a car or a cat I saw")    → true
+// is_palindrome("rust")                           → false
 // ```
 //
 // ## Hint
@@ -19,12 +19,12 @@
 // (`c.to_lowercase()`), in a `Vec<char>`. Then compare it with its reversed
 // version (`.iter().rev()`).
 
-fn est_palindrome(phrase: &str) -> bool {
+fn is_palindrome(sentence: &str) -> bool {
     todo!()
 }
 
 fn main() {
-    println!("{}", est_palindrome("Esope reste ici et se repose"));
+    println!("{}", is_palindrome("Was it a car or a cat I saw"));
 }
 
 #[cfg(test)]
@@ -32,16 +32,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn oui() {
-        assert!(est_palindrome("kayak"));
-        assert!(est_palindrome("Esope reste ici et se repose"));
-        assert!(est_palindrome("A man, a plan, a canal: Panama"));
-        assert!(est_palindrome(""));
+    fn yes() {
+        assert!(is_palindrome("kayak"));
+        assert!(is_palindrome("Was it a car or a cat I saw"));
+        assert!(is_palindrome("A man, a plan, a canal: Panama"));
+        assert!(is_palindrome(""));
     }
 
     #[test]
-    fn non() {
-        assert!(!est_palindrome("rust"));
-        assert!(!est_palindrome("ab"));
+    fn no() {
+        assert!(!is_palindrome("rust"));
+        assert!(!is_palindrome("ab"));
     }
 }

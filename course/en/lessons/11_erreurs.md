@@ -24,7 +24,7 @@ enum Result<T, E> {
 ```
 
 ```rust
-fn diviser(a: i32, b: i32) -> Result<i32, String> {
+fn divide(a: i32, b: i32) -> Result<i32, String> {
     if b == 0 {
         Err("division by zero".to_string())
     } else {
@@ -32,7 +32,7 @@ fn diviser(a: i32, b: i32) -> Result<i32, String> {
     }
 }
 
-match diviser(10, 0) {
+match divide(10, 0) {
     Ok(r) => println!("{r}"),
     Err(e) => println!("Error: {e}"),
 }
@@ -45,7 +45,7 @@ Writing `match` everywhere would be tedious. `?` passes the error up automatical
 ```rust
 use std::num::ParseIntError;
 
-fn somme(a: &str, b: &str) -> Result<i32, ParseIntError> {
+fn sum(a: &str, b: &str) -> Result<i32, ParseIntError> {
     let x: i32 = a.parse()?;   // on error → return Err(...)
     let y: i32 = b.parse()?;
     Ok(x + y)
@@ -60,16 +60,16 @@ fn somme(a: &str, b: &str) -> Result<i32, ParseIntError> {
 use std::fmt;
 
 #[derive(Debug)]
-enum ConfigErreur {
-    Manquante(String),
-    Invalide { cle: String, valeur: String },
+enum ConfigError {
+    Missing(String),
+    Invalid { key: String, value: String },
 }
 
-impl fmt::Display for ConfigErreur {
+impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            ConfigErreur::Manquante(c) => write!(f, "missing key: {c}"),
-            ConfigErreur::Invalide { cle, valeur } => write!(f, "{cle} = {valeur} is invalid"),
+            ConfigError::Missing(c) => write!(f, "missing key: {c}"),
+            ConfigError::Invalid { key, value } => write!(f, "{key} = {value} is invalid"),
         }
     }
 }

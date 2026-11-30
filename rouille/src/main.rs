@@ -1044,9 +1044,22 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
         if defis(&fr) != defis(&tr) {
             problems.push(format!("{lang}/course.json : défis différents"));
         }
+        // Code traduit (noms et textes) : il faut ses solutions et les tests des projets, traduits
+        // eux aussi (l'étape 2 les fait passer). Sinon, seuls les commentaires changent.
+        let translated = dir.join("solutions").is_dir();
         for (id, file) in defis(&tr) {
             let a = std::fs::read_to_string(course.join("fr").join(&file)).unwrap_or_default();
+            let fname = std::path::Path::new(&file)
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
             match std::fs::read_to_string(dir.join(&file)) {
+                Ok(_) if translated => {
+                    if !dir.join("solutions").join("defis").join(&fname).is_file() {
+                        problems.push(format!("{lang} : solution du défi {id} manquante"));
+                    }
+                }
                 Ok(b) if engine::code_only(&a) == engine::code_only(&b) => {}
                 Ok(_) => {
                     problems.push(format!("{lang} : le code du défi {id} diffère du français"))
@@ -1055,6 +1068,22 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
             }
         }
         for e in &c.exercises {
+            if translated {
+                let sol = format!("solutions/{}", e.file.trim_start_matches("exercises/"));
+                if !dir.join(&e.file).is_file() {
+                    problems.push(format!("{lang} : exercice traduit manquant {}", e.file));
+                }
+                if !dir.join(&sol).is_file() {
+                    problems.push(format!("{lang} : solution traduite manquante {sol}"));
+                }
+                for t in &e.tests {
+                    let rel = format!("projets/{}/tests/{t}.rs", e.package);
+                    if !dir.join(&rel).is_file() {
+                        problems.push(format!("{lang} : tests traduits manquants {rel}"));
+                    }
+                }
+                continue;
+            }
             let Ok(b) = std::fs::read_to_string(dir.join(&e.file)) else {
                 continue;
             };
@@ -1115,18 +1144,28 @@ fn manifests(c: &Course) -> Vec<(std::path::PathBuf, String)> {
                 "\n[[test]]\nname = \"{t}\"\npath = \"../../../projets/{pkg}/tests/{t}.rs\"\n"
             ));
         }
-        out.push((
-            c.root
-                .join("solutions")
-                .join("projets")
-                .join(pkg)
-                .join("Cargo.toml"),
-            m,
-        ));
+        for dir in solution_dirs(c) {
+            out.push((dir.join("projets").join(pkg).join("Cargo.toml"), m.clone()));
+        }
     }
     out.push((c.root.join("exercises").join("Cargo.toml"), ex));
-    out.push((c.root.join("solutions").join("Cargo.toml"), sol));
+    for dir in solution_dirs(c) {
+        out.push((dir.join("Cargo.toml"), sol.clone()));
+    }
     out
+}
+
+/// Les dossiers de solutions : `solutions/` (français) puis `course/<langue>/solutions/`
+/// pour chaque langue dont le code est traduit (noms et textes).
+fn solution_dirs(c: &Course) -> Vec<std::path::PathBuf> {
+    let mut v = vec![c.root.join("solutions")];
+    for lang in engine::languages(c) {
+        let d = c.root.join("course").join(&lang).join("solutions");
+        if lang != "fr" && d.is_dir() {
+            v.push(d);
+        }
+    }
+    v
 }
 
 fn cmd_sync(c: &Course) -> i32 {
@@ -1216,8 +1255,9 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
         if !c.abs(&e.file).is_file() {
             problems.push(format!("fichier manquant : {}", e.file));
         }
-        if !c.abs(&c.solution_rel(e)).is_file() {
-            problems.push(format!("solution manquante : {}", c.solution_rel(e)));
+        let sol = format!("solutions/{}", e.file.trim_start_matches("exercises/"));
+        if !c.abs(&sol).is_file() {
+            problems.push(format!("solution manquante : {sol}"));
         }
         if e.hint.is_empty() {
             problems.push(format!("indice manquant : {}", e.id));
@@ -1280,17 +1320,22 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
     // 2. Toutes les solutions compilent et passent leurs tests.
     print!("🧪 {} ", c.t("selftest.solutions"));
     let _ = std::io::stdout().flush();
-    let mut cmd = std::process::Command::new("cargo");
-    cmd.args(["test", "--workspace", "--quiet", "--manifest-path"])
-        .arg(c.root.join("solutions").join("Cargo.toml"))
-        .env("CARGO_TERM_COLOR", "never");
-    let (ok, out, err, _) = check::run_with_timeout(cmd, Duration::from_secs(1800));
-    if ok {
-        println!("✅");
-    } else {
-        println!("❌");
-        problems.push(format!("des solutions échouent :\n{out}\n{err}"));
+    let mut all_ok = true;
+    for dir in solution_dirs(c) {
+        let mut cmd = std::process::Command::new("cargo");
+        cmd.args(["test", "--workspace", "--quiet", "--manifest-path"])
+            .arg(dir.join("Cargo.toml"))
+            .env("CARGO_TERM_COLOR", "never");
+        let (ok, out, err, _) = check::run_with_timeout(cmd, Duration::from_secs(1800));
+        if !ok {
+            all_ok = false;
+            problems.push(format!(
+                "des solutions échouent ({}) :\n{out}\n{err}",
+                dir.display()
+            ));
+        }
     }
+    println!("{}", if all_ok { "✅" } else { "❌" });
 
     // 3. Aucun exercice ne doit déjà être résolu au départ.
     if !quick {

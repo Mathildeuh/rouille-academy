@@ -13,8 +13,8 @@ Rust has two main string types:
 ```rust
 let mut s = String::from("Hello");
 s.push_str(", Ferris");
-let vue: &str = &s;          // a String lends itself as a &str
-let mot: &str = &s[0..5];    // a slice: "Hello"
+let view: &str = &s;          // a String lends itself as a &str
+let word: &str = &s[0..5];    // a slice: "Hello"
 ```
 
 > 💡 For parameters, prefer `&str`: it accepts both `&String` and literals. The extension's coach will remind you!
@@ -22,8 +22,8 @@ let mot: &str = &s[0..5];    // a slice: "Hello"
 ## Building strings
 
 ```rust
-let prenom = "Ferris";
-let s1 = format!("Hi {prenom}!");      // the handiest
+let first_name = "Ferris";
+let s1 = format!("Hi {first_name}!");      // the handiest
 let s2 = String::from("a") + "b";      // String + &str
 let s3 = "text".to_string();
 ```
@@ -33,10 +33,10 @@ let s3 = "text".to_string();
 A slice is a view on **part** of a collection, without copying:
 
 ```rust
-let nombres = [10, 20, 30, 40, 50];
-let milieu: &[i32] = &nombres[1..4];  // [20, 30, 40]
-let debut = &nombres[..2];            // [10, 20]
-let fin = &nombres[3..];              // [40, 50]
+let numbers = [10, 20, 30, 40, 50];
+let mid: &[i32] = &numbers[1..4];  // [20, 30, 40]
+let begin = &numbers[..2];            // [10, 20]
+let end = &numbers[3..];              // [40, 50]
 ```
 
 `&[T]` accepts an array, a `Vec<T>`, or a piece of them: it's the ideal type for parameters.

@@ -6,10 +6,10 @@ A **closure** is an anonymous function that can **capture** its environment:
 
 ```rust
 let bonus = 10;
-let ajouter_bonus = |x| x + bonus;   // captures bonus
-println!("{}", ajouter_bonus(5));    // 15
+let add_bonus = |x| x + bonus;   // captures bonus
+println!("{}", add_bonus(5));    // 15
 
-let carre = |x: i32| -> i32 { x * x };
+let square = |x: i32| -> i32 { x * x };
 ```
 
 Depending on what it does with its captures, a closure implements:
@@ -23,7 +23,7 @@ Depending on what it does with its captures, a closure implements:
 The `move` keyword forces capture **by value**, essential when the closure must outlive the function (returned, or sent to a thread):
 
 ```rust
-fn multiplicateur(n: i32) -> impl Fn(i32) -> i32 {
+fn multiplier(n: i32) -> impl Fn(i32) -> i32 {
     move |x| x * n
 }
 ```
@@ -41,7 +41,7 @@ v.into_iter()   // T       (consumes the collection)
 ### Adapters (lazy)
 
 ```rust
-let resultat: Vec<i32> = (1..=10)
+let result: Vec<i32> = (1..=10)
     .filter(|x| x % 2 == 0)   // keeps the even ones
     .map(|x| x * x)           // squares them
     .take(3)                  // the first 3
@@ -68,9 +68,9 @@ v.iter().fold(0, |acc, x| acc + x);
 ## Writing your own iterator
 
 ```rust
-struct Compteur { n: u32 }
+struct Counter { n: u32 }
 
-impl Iterator for Compteur {
+impl Iterator for Counter {
     type Item = u32;
     fn next(&mut self) -> Option<u32> {
         if self.n < 5 { self.n += 1; Some(self.n) } else { None }

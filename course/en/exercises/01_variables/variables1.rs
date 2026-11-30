@@ -6,13 +6,13 @@
 // ✅ Solved when the code compiles and the tests pass.
 //    VS Code: save (Ctrl+S). Terminal: `cargo rouille watch`.
 
-fn la_reponse() -> i32 {
+fn the_answer() -> i32 {
     x = 40;
     x + 2
 }
 
 fn main() {
-    println!("La réponse est {}", la_reponse());
+    println!("The answer is {}", the_answer());
 }
 
 #[cfg(test)]
@@ -20,7 +20,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renvoie_42() {
-        assert_eq!(la_reponse(), 42);
+    fn returns_42() {
+        assert_eq!(the_answer(), 42);
     }
 }

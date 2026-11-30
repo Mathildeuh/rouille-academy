@@ -5,19 +5,19 @@
 //   - OR ONE SINGLE `&mut` reference (writing).
 // Never both at the same time.
 //
-// Here, `premier` (first) reads the vector while we try to modify it.
+// Here, `first` reads the vector while we try to modify it.
 // Rearrange the code (without clone) so the reading is over
 // before the modification: the returned value must stay the same.
 
-fn ajouter_et_lire_premier() -> (i32, usize) {
-    let mut nombres = vec![10, 20, 30];
-    let premier = &nombres[0];
-    nombres.push(40);
-    (*premier, nombres.len())
+fn add_and_read_first() -> (i32, usize) {
+    let mut numbers = vec![10, 20, 30];
+    let first = &numbers[0];
+    numbers.push(40);
+    (*first, numbers.len())
 }
 
 fn main() {
-    println!("{:?}", ajouter_et_lire_premier());
+    println!("{:?}", add_and_read_first());
 }
 
 #[cfg(test)]
@@ -25,7 +25,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn premier_et_taille() {
-        assert_eq!(ajouter_et_lire_premier(), (10, 4));
+    fn first_and_size() {
+        assert_eq!(add_and_read_first(), (10, 4));
     }
 }

@@ -5,20 +5,20 @@
 //   - `if let Some(x) = opt { ... }`
 //   - `opt.unwrap_or(default)`, `opt.map(|x| ...)`
 //
-// `nom_affiche` (displayed name) returns the username if there is one, otherwise "anonyme".
-// `longueur_pseudo` returns the length of the username, or 0.
+// `display_name` returns the username if there is one, otherwise "anonymous".
+// `username_length` returns the length of the username, or 0.
 // Don't use unwrap()!
 
-fn nom_affiche(pseudo: Option<&str>) -> String {
-    pseudo.to_string()
+fn display_name(username: Option<&str>) -> String {
+    username.to_string()
 }
 
-fn longueur_pseudo(pseudo: Option<&str>) -> usize {
-    pseudo.len()
+fn username_length(username: Option<&str>) -> usize {
+    username.len()
 }
 
 fn main() {
-    println!("{}", nom_affiche(None));
+    println!("{}", display_name(None));
 }
 
 #[cfg(test)]
@@ -26,14 +26,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn noms() {
-        assert_eq!(nom_affiche(Some("ferris")), "ferris");
-        assert_eq!(nom_affiche(None), "anonyme");
+    fn names() {
+        assert_eq!(display_name(Some("ferris")), "ferris");
+        assert_eq!(display_name(None), "anonymous");
     }
 
     #[test]
-    fn longueurs() {
-        assert_eq!(longueur_pseudo(Some("abc")), 3);
-        assert_eq!(longueur_pseudo(None), 0);
+    fn lengths() {
+        assert_eq!(username_length(Some("abc")), 3);
+        assert_eq!(username_length(None), 0);
     }
 }

@@ -5,7 +5,7 @@ members = ["rouille", "exercises", "projets/*"]
 # `cargo build` à la racine ne compile que la CLI (les exercices sont cassés exprès !).
 default-members = ["rouille"]
 # Les solutions forment un workspace séparé (vérifié par `cargo rouille selftest` et la CI).
-exclude = ["solutions"]
+exclude = ["solutions", "course"]
 
 [workspace.package]
 edition = "2024"

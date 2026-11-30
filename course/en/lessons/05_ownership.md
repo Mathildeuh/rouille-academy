@@ -28,16 +28,16 @@ Why? If `a` and `b` both owned the string, it would be freed **twice**. Rust pre
 Passing a value to a function moves it too:
 
 ```rust
-fn afficher(s: String) { println!("{s}"); }
+fn show(s: String) { println!("{s}"); }
 
-let nom = String::from("Ferris");
-afficher(nom);
-afficher(nom); // ❌ nom was already given away
+let name = String::from("Ferris");
+show(name);
+show(name); // ❌ nom was already given away
 ```
 
 ## The solutions
 
-1. **Clone** (deep copy, costs memory): `afficher(nom.clone());`
+1. **Clone** (deep copy, costs memory): `show(name.clone());`
 2. **Give the value back**: the function returns it at the end.
 3. **Borrow** with `&` (next chapter): the best solution most of the time.
 

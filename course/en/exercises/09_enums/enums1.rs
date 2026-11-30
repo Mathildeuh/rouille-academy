@@ -6,21 +6,21 @@
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Direction {
-    Nord,
-    Sud,
-    Est,
-    Ouest,
+    North,
+    South,
+    East,
+    West,
 }
 
-fn oppose(d: Direction) -> Direction {
+fn opposite(d: Direction) -> Direction {
     match d {
-        Direction::Nord => Direction::Sud,
-        Direction::Sud => Direction::Nord,
+        Direction::North => Direction::South,
+        Direction::South => Direction::North,
     }
 }
 
 fn main() {
-    println!("{:?}", oppose(Direction::Est));
+    println!("{:?}", opposite(Direction::East));
 }
 
 #[cfg(test)]
@@ -28,10 +28,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opposes() {
-        assert_eq!(oppose(Direction::Nord), Direction::Sud);
-        assert_eq!(oppose(Direction::Est), Direction::Ouest);
-        assert_eq!(oppose(Direction::Ouest), Direction::Est);
-        assert_eq!(oppose(Direction::Sud), Direction::Nord);
+    fn opposites() {
+        assert_eq!(opposite(Direction::North), Direction::South);
+        assert_eq!(opposite(Direction::East), Direction::West);
+        assert_eq!(opposite(Direction::West), Direction::East);
+        assert_eq!(opposite(Direction::South), Direction::North);
     }
 }

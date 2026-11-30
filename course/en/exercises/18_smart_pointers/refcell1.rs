@@ -6,37 +6,37 @@
 //   - `cellule.borrow()`     → reading
 //   - `cellule.borrow_mut()` → writing
 //
-// `Journal::noter` (log, write down) takes `&self` (we don't want to force it on the caller),
+// `Log::note` takes `&self` (we don't want to force it on the caller),
 // but must add a message. Use `RefCell<Vec<String>>`.
 
 use std::cell::RefCell;
 
-struct Journal {
+struct Log {
     messages: Vec<String>,
 }
 
-impl Journal {
-    fn nouveau() -> Journal {
-        Journal { messages: Vec::new() }
+impl Log {
+    fn new() -> Log {
+        Log { messages: Vec::new() }
     }
 
-    fn noter(&self, msg: &str) {
+    fn note(&self, msg: &str) {
         self.messages.push(msg.to_string());
     }
 
-    fn nombre(&self) -> usize {
+    fn number(&self) -> usize {
         self.messages.len()
     }
 
-    fn dernier(&self) -> Option<String> {
+    fn last(&self) -> Option<String> {
         self.messages.last().cloned()
     }
 }
 
 fn main() {
-    let j = Journal::nouveau();
-    j.noter("démarrage");
-    println!("{} message(s)", j.nombre());
+    let j = Log::new();
+    j.note("startup");
+    println!("{} message(s)", j.number());
 }
 
 #[cfg(test)]
@@ -44,11 +44,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn journalise() {
-        let j = Journal::nouveau();
-        j.noter("un");
-        j.noter("deux");
-        assert_eq!(j.nombre(), 2);
-        assert_eq!(j.dernier(), Some("deux".to_string()));
+    fn logs() {
+        let j = Log::new();
+        j.note("one");
+        j.note("two");
+        assert_eq!(j.number(), 2);
+        assert_eq!(j.last(), Some("two".to_string()));
     }
 }

@@ -5,10 +5,10 @@
 An **enum** lists every possible value of a type:
 
 ```rust
-enum Feu {
-    Rouge,
+enum TrafficLight {
+    Red,
     Orange,
-    Vert,
+    Green,
 }
 ```
 
@@ -16,21 +16,21 @@ And each variant can **carry data**:
 
 ```rust
 enum Message {
-    Quitter,
-    Deplacer { x: i32, y: i32 },
-    Ecrire(String),
-    Couleur(u8, u8, u8),
+    Quit,
+    Move { x: i32, y: i32 },
+    Write(String),
+    Color(u8, u8, u8),
 }
 ```
 
 ## `match`: exhaustive and powerful
 
 ```rust
-fn duree(f: Feu) -> u32 {
+fn duration(f: TrafficLight) -> u32 {
     match f {
-        Feu::Rouge => 30,
-        Feu::Orange => 3,
-        Feu::Vert => 25,
+        TrafficLight::Red => 30,
+        TrafficLight::Orange => 3,
+        TrafficLight::Green => 25,
     }
 }
 ```
@@ -41,10 +41,10 @@ You can destructure, combine and filter:
 
 ```rust
 match msg {
-    Message::Quitter => println!("bye"),
-    Message::Deplacer { x, y } => println!("to {x},{y}"),
-    Message::Ecrire(texte) => println!("{texte}"),
-    Message::Couleur(r, _, _) if r > 200 => println!("very red"),
+    Message::Quit => println!("bye"),
+    Message::Move { x, y } => println!("to {x},{y}"),
+    Message::Write(text) => println!("{text}"),
+    Message::Color(r, _, _) if r > 200 => println!("very red"),
     _ => println!("other"),  // the catch-all grabs the rest
 }
 
@@ -68,11 +68,11 @@ enum Option<T> {
 ```
 
 ```rust
-fn diviser(a: f64, b: f64) -> Option<f64> {
+fn divide(a: f64, b: f64) -> Option<f64> {
     if b == 0.0 { None } else { Some(a / b) }
 }
 
-match diviser(10.0, 2.0) {
+match divide(10.0, 2.0) {
     Some(r) => println!("result: {r}"),
     None => println!("can't divide"),
 }
@@ -83,12 +83,12 @@ You can't use the value without handling the `None` case: no more "null pointer 
 ## Shortcuts
 
 ```rust
-if let Some(r) = diviser(1.0, 3.0) {
+if let Some(r) = divide(1.0, 3.0) {
     println!("{r}");
 }
-let r = diviser(1.0, 0.0).unwrap_or(0.0);    // default value
-let double = diviser(1.0, 2.0).map(|x| x * 2.0); // transforms if Some
-let r = diviser(1.0, 2.0).unwrap();          // ⚠️ panics if None
+let r = divide(1.0, 0.0).unwrap_or(0.0);    // default value
+let double = divide(1.0, 2.0).map(|x| x * 2.0); // transforms if Some
+let r = divide(1.0, 2.0).unwrap();          // ⚠️ panics if None
 ```
 
 > 💡 `unwrap()` is handy for trying things out, but in real code prefer `match`, `if let`, `unwrap_or` or `?` (Errors chapter).

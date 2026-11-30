@@ -22,7 +22,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trois_meilleurs() {
+    fn top_three() {
         assert_eq!(podium([10, 50, 20, 40, 30]), [50, 40, 30]);
         assert_eq!(podium([7, 7, 1, 7, 2]), [7, 7, 7]);
     }

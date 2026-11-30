@@ -13,11 +13,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::thread;
 
-fn compteur_partage() -> u32 {
-    let compteur = Rc::new(RefCell::new(0));
+fn shared_counter() -> u32 {
+    let counter = Rc::new(RefCell::new(0));
     let mut handles = vec![];
     for _ in 0..10 {
-        let c = Rc::clone(&compteur);
+        let c = Rc::clone(&counter);
         handles.push(thread::spawn(move || {
             for _ in 0..100 {
                 *c.borrow_mut() += 1;
@@ -27,12 +27,12 @@ fn compteur_partage() -> u32 {
     for h in handles {
         h.join().unwrap();
     }
-    let total = *compteur.borrow();
+    let total = *counter.borrow();
     total
 }
 
 fn main() {
-    println!("{}", compteur_partage());
+    println!("{}", shared_counter());
 }
 
 #[cfg(test)]
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mille() {
-        assert_eq!(compteur_partage(), 1000);
+    fn thousand() {
+        assert_eq!(shared_counter(), 1000);
     }
 }

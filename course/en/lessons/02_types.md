@@ -34,9 +34,9 @@ let c = a as f64 / b;   // ✅ explicit conversion with `as`
 ## Booleans and characters
 
 ```rust
-let actif: bool = true;
-let lettre: char = 'é';   // single quotes
-let crabe: char = '🦀';   // one char = one Unicode character
+let active: bool = true;
+let letter: char = 'é';   // single quotes
+let crab: char = '🦀';   // one char = one Unicode character
 ```
 
 ## Tuples

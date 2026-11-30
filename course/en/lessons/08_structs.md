@@ -5,56 +5,56 @@ A **struct** groups related data under one name.
 ## Defining and creating
 
 ```rust
-struct Joueur {
-    pseudo: String,
+struct Player {
+    username: String,
     score: u32,
-    actif: bool,
+    active: bool,
 }
 
-let j = Joueur {
-    pseudo: String::from("ferris"),
+let j = Player {
+    username: String::from("ferris"),
     score: 0,
-    actif: true,
+    active: true,
 };
-println!("{}", j.pseudo);
+println!("{}", j.username);
 ```
 
 Shorthand when a variable has the same name as the field:
 
 ```rust
-fn nouveau(pseudo: String) -> Joueur {
-    Joueur { pseudo, score: 0, actif: true }
+fn new(username: String) -> Player {
+    Player { username, score: 0, active: true }
 }
 ```
 
 Update syntax, from another instance:
 
 ```rust
-let j2 = Joueur { score: 100, ..j };
+let j2 = Player { score: 100, ..j };
 ```
 
 ## Methods: `impl`
 
 ```rust
-impl Joueur {
+impl Player {
     // associated function (no self): a "constructor"
-    fn nouveau(pseudo: &str) -> Self {
-        Joueur { pseudo: pseudo.to_string(), score: 0, actif: true }
+    fn new(username: &str) -> Self {
+        Player { username: username.to_string(), score: 0, active: true }
     }
 
     // reading
-    fn est_champion(&self) -> bool {
+    fn is_champion(&self) -> bool {
         self.score >= 1000
     }
 
     // modifying
-    fn marquer(&mut self, points: u32) {
+    fn mark(&mut self, points: u32) {
         self.score += points;
     }
 }
 
-let mut j = Joueur::nouveau("ferris");
-j.marquer(50);
+let mut j = Player::new("ferris");
+j.mark(50);
 ```
 
 | Parameter | Meaning |
@@ -67,12 +67,12 @@ j.marquer(50);
 ## Tuple structs and unit structs
 
 ```rust
-struct Metres(f64);      // tuple struct: a type with meaning
-struct Couleur(u8, u8, u8);
-struct Marqueur;         // unit struct, no data
+struct Meters(f64);      // tuple struct: a type with meaning
+struct Color(u8, u8, u8);
+struct Marker;         // unit struct, no data
 ```
 
-`Metres(5.0)` and `Secondes(5.0)` can't be mixed up: the compiler protects your units!
+`Meters(5.0)` and `Seconds(5.0)` can't be mixed up: the compiler protects your units!
 
 ## `#[derive(...)]`
 

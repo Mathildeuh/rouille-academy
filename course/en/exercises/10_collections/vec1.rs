@@ -7,11 +7,11 @@
 // Two errors hide here (read the compiler messages carefully).
 
 fn doubles(v: &[i32]) -> Vec<i32> {
-    let resultat = Vec::new();
+    let result = Vec::new();
     for x in v {
-        resultat.push(x * 2);
+        result.push(x * 2);
     }
-    resultat
+    result
 }
 
 fn main() {

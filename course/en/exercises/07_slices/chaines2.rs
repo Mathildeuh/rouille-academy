@@ -3,21 +3,21 @@
 // A Rust String is UTF-8: "é" takes 2 bytes, "🦀" 4 bytes.
 // So you can't index `s[0]`! You go through `s.chars()` instead.
 //
-// `capitaliser` capitalises the first letter: "élan" → "Élan".
+// `capitalize` capitalises the first letter: "élan" → "Élan".
 // The current code tries to add a char and a &str…
-// Hint: `premier.to_uppercase()` returns an iterator; you can
+// Hint: `first.to_uppercase()` returns an iterator; you can
 // turn it into a String with `.collect::<String>()` or use `format!`.
 
-fn capitaliser(s: &str) -> String {
-    let mut lettres = s.chars();
-    match lettres.next() {
+fn capitalize(s: &str) -> String {
+    let mut letters = s.chars();
+    match letters.next() {
         None => String::new(),
-        Some(premier) => premier + lettres.as_str(),
+        Some(first) => first + letters.as_str(),
     }
 }
 
 fn main() {
-    println!("{}", capitaliser("ferris"));
+    println!("{}", capitalize("ferris"));
 }
 
 #[cfg(test)]
@@ -25,10 +25,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn capitalise() {
-        assert_eq!(capitaliser("ferris"), "Ferris");
-        assert_eq!(capitaliser("élan"), "Élan");
-        assert_eq!(capitaliser(""), "");
-        assert_eq!(capitaliser("🦀 crabe"), "🦀 crabe");
+    fn capitalizes() {
+        assert_eq!(capitalize("ferris"), "Ferris");
+        assert_eq!(capitalize("élan"), "Élan");
+        assert_eq!(capitalize(""), "");
+        assert_eq!(capitalize("🦀 crab"), "🦀 crab");
     }
 }

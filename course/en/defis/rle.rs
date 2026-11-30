@@ -1,7 +1,7 @@
 // ⏱️ Challenge: RLE compression
 //
 // ## Task
-// Write `compresser(s)` (compress), which replaces each run of identical
+// Write `compress(s)`, which replaces each run of identical
 // characters with its length followed by the character ("Run-Length Encoding").
 // - A single character gives `1` followed by the character.
 // - The count can go over 9: twelve `a`s give `12a`.
@@ -9,10 +9,10 @@
 //
 // ## Examples
 // ```
-// compresser("aaabccdddd") → "3a1b2c4d"
-// compresser("abc")        → "1a1b1c"
-// compresser("🦀🦀")       → "2🦀"
-// compresser("")           → ""
+// compress("aaabccdddd") → "3a1b2c4d"
+// compress("abc")        → "1a1b1c"
+// compress("🦀🦀")       → "2🦀"
+// compress("")           → ""
 // ```
 //
 // ## Hint
@@ -20,12 +20,12 @@
 // When the character changes, add "count + character" to the result
 // (`format!` or `push_str`). Don't forget the last run at the end!
 
-fn compresser(s: &str) -> String {
+fn compress(s: &str) -> String {
     todo!()
 }
 
 fn main() {
-    println!("{}", compresser("aaabccdddd"));
+    println!("{}", compress("aaabccdddd"));
 }
 
 #[cfg(test)]
@@ -33,11 +33,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compresse() {
-        assert_eq!(compresser("aaabccdddd"), "3a1b2c4d");
-        assert_eq!(compresser("abc"), "1a1b1c");
-        assert_eq!(compresser(""), "");
-        assert_eq!(compresser("🦀🦀"), "2🦀");
-        assert_eq!(compresser("aaaaaaaaaaaab"), "12a1b");
+    fn compresses() {
+        assert_eq!(compress("aaabccdddd"), "3a1b2c4d");
+        assert_eq!(compress("abc"), "1a1b1c");
+        assert_eq!(compress(""), "");
+        assert_eq!(compress("🦀🦀"), "2🦀");
+        assert_eq!(compress("aaaaaaaaaaaab"), "12a1b");
     }
 }

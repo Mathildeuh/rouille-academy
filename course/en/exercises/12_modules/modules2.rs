@@ -5,44 +5,44 @@
 // - A `pub` struct doesn't necessarily have public fields: each field
 //   must be marked `pub` separately!
 //
-// 1. Add a `use` so you can write `Compte::ouvrir(...)` (account, open) in main.
-// 2. Make public what needs to be (but `solde` (balance) stays private:
-//    it's only read through the `solde()` method).
-// 3. In `banque::guichet` (bank, counter), use `super::` to reach `Compte`.
+// 1. Add a `use` so you can write `Account::open(...)` in main.
+// 2. Make public what needs to be (but `balance` stays private:
+//    it's only read through the `balance()` method).
+// 3. In `bank::teller`, use `super::` to reach `Account`.
 
-mod banque {
-    struct Compte {
-        titulaire: String,
-        solde: i64,
+mod bank {
+    struct Account {
+        owner: String,
+        balance: i64,
     }
 
-    impl Compte {
-        fn ouvrir(titulaire: &str) -> Compte {
-            Compte { titulaire: titulaire.to_string(), solde: 0 }
+    impl Account {
+        fn open(owner: &str) -> Account {
+            Account { owner: owner.to_string(), balance: 0 }
         }
 
-        fn deposer(&mut self, montant: i64) {
-            self.solde += montant;
+        fn deposit(&mut self, amount: i64) {
+            self.balance += amount;
         }
 
-        fn solde(&self) -> i64 {
-            self.solde
+        fn balance(&self) -> i64 {
+            self.balance
         }
     }
 
-    mod guichet {
-        fn compte_de_bienvenue(nom: &str) -> Compte {
-            let mut c = Compte::ouvrir(nom);
-            c.deposer(10);
+    mod teller {
+        fn welcome_account(name: &str) -> Account {
+            let mut c = Account::open(name);
+            c.deposit(10);
             c
         }
     }
 }
 
 fn main() {
-    let mut c = Compte::ouvrir("Ferris");
-    c.deposer(100);
-    println!("{} a {} €", c.titulaire, c.solde());
+    let mut c = Account::open("Ferris");
+    c.deposit(100);
+    println!("{} has {} €", c.owner, c.balance());
 }
 
 #[cfg(test)]
@@ -50,17 +50,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn depots() {
-        let mut c = Compte::ouvrir("Ferris");
-        c.deposer(100);
-        c.deposer(-30);
-        assert_eq!(c.solde(), 70);
-        assert_eq!(c.titulaire, "Ferris");
+    fn deposits() {
+        let mut c = Account::open("Ferris");
+        c.deposit(100);
+        c.deposit(-30);
+        assert_eq!(c.balance(), 70);
+        assert_eq!(c.owner, "Ferris");
     }
 
     #[test]
-    fn bienvenue() {
-        let c = banque::guichet::compte_de_bienvenue("Léa");
-        assert_eq!(c.solde(), 10);
+    fn welcome() {
+        let c = bank::teller::welcome_account("Léa");
+        assert_eq!(c.balance(), 10);
     }
 }

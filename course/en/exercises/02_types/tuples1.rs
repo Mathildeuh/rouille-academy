@@ -14,8 +14,8 @@ fn min_max(a: i32, b: i32, c: i32) -> i32 {
 }
 
 fn main() {
-    let (petit, grand) = min_max(3, 9, -2);
-    println!("min = {petit}, max = {grand}");
+    let (small, big) = min_max(3, 9, -2);
+    println!("min = {small}, max = {big}");
 }
 
 #[cfg(test)]
@@ -23,7 +23,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_min_et_max() {
+    fn finds_min_and_max() {
         assert_eq!(min_max(3, 9, -2), (-2, 9));
         assert_eq!(min_max(5, 5, 5), (5, 5));
     }

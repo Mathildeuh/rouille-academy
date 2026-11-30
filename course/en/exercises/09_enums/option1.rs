@@ -5,11 +5,11 @@
 //   - `None` otherwise
 // You can't forget to handle the "empty" case: the compiler makes sure.
 //
-// `premier_pair` returns the first even number of the array, if there is one.
+// `first_even` returns the first even number of the array, if there is one.
 // The code returns a bare i32 while an Option<i32> is expected…
 
-fn premier_pair(nombres: &[i32]) -> Option<i32> {
-    for &n in nombres {
+fn first_even(numbers: &[i32]) -> Option<i32> {
+    for &n in numbers {
         if n % 2 == 0 {
             return n;
         }
@@ -18,7 +18,7 @@ fn premier_pair(nombres: &[i32]) -> Option<i32> {
 }
 
 fn main() {
-    println!("{:?}", premier_pair(&[1, 3, 4, 6]));
+    println!("{:?}", first_even(&[1, 3, 4, 6]));
 }
 
 #[cfg(test)]
@@ -26,14 +26,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve() {
-        assert_eq!(premier_pair(&[1, 3, 4, 6]), Some(4));
-        assert_eq!(premier_pair(&[0]), Some(0));
+    fn found() {
+        assert_eq!(first_even(&[1, 3, 4, 6]), Some(4));
+        assert_eq!(first_even(&[0]), Some(0));
     }
 
     #[test]
-    fn ne_trouve_pas() {
-        assert_eq!(premier_pair(&[1, 3, 5]), None);
-        assert_eq!(premier_pair(&[]), None);
+    fn not_found() {
+        assert_eq!(first_even(&[1, 3, 5]), None);
+        assert_eq!(first_even(&[]), None);
     }
 }

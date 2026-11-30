@@ -3,15 +3,15 @@
 // - `String`: a string that OWNS its text (on the heap), can change.
 // - `&str`  : a (borrowed) view on some text, for example a literal "abc".
 //
-// The `presenter` (introduce) function must return a NEW string, so a String.
+// The `introduce` function must return a NEW string, so a String.
 // Fix it. Hints: `format!`, `.to_string()`, `String::from`.
 
-fn presenter(prenom: &str, age: u32) -> &str {
-    "Je m'appelle " + prenom + " et j'ai " + age + " ans"
+fn introduce(first_name: &str, age: u32) -> &str {
+    "My name is " + first_name + " and I am " + age + " years old"
 }
 
 fn main() {
-    println!("{}", presenter("Ferris", 8));
+    println!("{}", introduce("Ferris", 8));
 }
 
 #[cfg(test)]
@@ -19,7 +19,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn presentation() {
-        assert_eq!(presenter("Ferris", 8), "Je m'appelle Ferris et j'ai 8 ans");
+    fn intro() {
+        assert_eq!(introduce("Ferris", 8), "My name is Ferris and I am 8 years old");
     }
 }

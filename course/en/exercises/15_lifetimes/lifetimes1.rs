@@ -6,12 +6,12 @@
 //     fn f<'a>(x: &'a str, y: &'a str) -> &'a str
 // It means: "the result lives at most as long as x AND y".
 
-fn le_plus_long(x: &str, y: &str) -> &str {
+fn longest(x: &str, y: &str) -> &str {
     if x.len() >= y.len() { x } else { y }
 }
 
 fn main() {
-    println!("{}", le_plus_long("crabe", "homard"));
+    println!("{}", longest("crab", "lobster"));
 }
 
 #[cfg(test)]
@@ -19,9 +19,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plus_long() {
-        assert_eq!(le_plus_long("crabe", "homard"), "homard");
-        assert_eq!(le_plus_long("rust", "go"), "rust");
-        assert_eq!(le_plus_long("ab", "cd"), "ab");
+    fn picks_longer() {
+        assert_eq!(longest("crab", "lobster"), "lobster");
+        assert_eq!(longest("rust", "go"), "rust");
+        assert_eq!(longest("ab", "cd"), "ab");
     }
 }

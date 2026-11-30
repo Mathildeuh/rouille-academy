@@ -6,14 +6,14 @@
 //
 // Three small fixes are needed here.
 
-fn crier(s: &String) {
+fn shout(s: &String) {
     s.push_str(" !!!");
 }
 
 fn message() -> String {
-    let texte = String::from("Rust");
-    crier(&texte);
-    texte
+    let text = String::from("Rust");
+    shout(&text);
+    text
 }
 
 fn main() {
@@ -25,7 +25,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crie() {
+    fn shouts() {
         assert_eq!(message(), "Rust !!!");
     }
 }

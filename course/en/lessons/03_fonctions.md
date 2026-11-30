@@ -3,7 +3,7 @@
 ## Declaring a function
 
 ```rust
-fn ajouter(a: i32, b: i32) -> i32 {
+fn add(a: i32, b: i32) -> i32 {
     a + b
 }
 ```
@@ -21,7 +21,7 @@ fn double(x: i32) -> i32 {
     x * 2      // ✅ returned
 }
 
-fn double_casse(x: i32) -> i32 {
+fn double_broken(x: i32) -> i32 {
     x * 2;     // ❌ E0308: the ; turns the expression into a statement, which is ()
 }
 ```
@@ -44,8 +44,8 @@ It also works with `if` and `match` (next chapters): it's one of Rust's key idea
 ## Printing: `println!`
 
 ```rust
-let nom = "Ferris";
-println!("Hello {nom}!");              // a variable right inside the {}
+let name = "Ferris";
+println!("Hello {name}!");              // a variable right inside the {}
 println!("{} + {} = {}", 2, 3, 2 + 3);
 println!("{:.2}", 3.14159);            // 2 decimals: 3.14
 println!("{:?}", (1, "two"));          // debug output

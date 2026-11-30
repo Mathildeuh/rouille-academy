@@ -5,15 +5,15 @@
 // The `pub` keyword makes an item public.
 //
 // Make public the items needed for `main` and the tests
-// to compile — but keep `recette_secrete` (secret recipe) private!
+// to compile — but keep `secret_recipe` private!
 
-mod boulangerie {
-    fn recette_secrete() -> &'static str {
-        "beurre"
+mod bakery {
+    fn secret_recipe() -> &'static str {
+        "butter"
     }
 
     fn croissant() -> String {
-        format!("croissant au {}", recette_secrete())
+        format!("{} croissant", secret_recipe())
     }
 
     mod four {
@@ -24,7 +24,7 @@ mod boulangerie {
 }
 
 fn main() {
-    println!("{}", boulangerie::croissant());
+    println!("{}", bakery::croissant());
 }
 
 #[cfg(test)]
@@ -33,11 +33,11 @@ mod tests {
 
     #[test]
     fn croissant() {
-        assert_eq!(boulangerie::croissant(), "croissant au beurre");
+        assert_eq!(bakery::croissant(), "butter croissant");
     }
 
     #[test]
     fn four() {
-        assert_eq!(boulangerie::four::temperature(), 200);
+        assert_eq!(bakery::four::temperature(), 200);
     }
 }

@@ -1,7 +1,7 @@
 // ⏱️ Challenge: Most frequent words
 //
 // ## Task
-// Write `top_mots(texte, n)` (top words), which returns the `n` most frequent
+// Write `top_words(text, n)`, which returns the `n` most frequent
 // words of the text, with how many times they appear: `Vec<(word, count)>`.
 // - Words are separated by spaces and counted in lowercase.
 // - Remove the punctuation `.` `,` `!` `?` stuck to the words.
@@ -10,23 +10,23 @@
 //
 // ## Examples
 // ```
-// top_mots("The cat and the dog, and THE fish!", 2)
+// top_words("The cat and the dog, and THE fish!", 2)
 //   → [("the", 3), ("and", 2)]
-// top_mots("b a c b a c d", 3)
+// top_words("b a c b a c d", 3)
 //   → [("a", 2), ("b", 2), ("c", 2)]
 // ```
 //
 // ## Hint
-// Count with a `HashMap<String, usize>` (`*compte.entry(mot).or_insert(0) += 1`).
+// Count with a `HashMap<String, usize>` (`*account.entry(word).or_insert(0) += 1`).
 // Put the result in a `Vec`, sort with `sort_by`: count descending
 // (`b.1.cmp(&a.1)`), then word ascending (`.then(a.0.cmp(&b.0))`). Keep `n` items.
 
-fn top_mots(texte: &str, n: usize) -> Vec<(String, usize)> {
+fn top_words(text: &str, n: usize) -> Vec<(String, usize)> {
     todo!()
 }
 
 fn main() {
-    println!("{:?}", top_mots("le chat et le chien et le poisson", 2));
+    println!("{:?}", top_words("the cat and the dog and the fish", 2));
 }
 
 #[cfg(test)]
@@ -36,17 +36,17 @@ mod tests {
     #[test]
     fn top() {
         assert_eq!(
-            top_mots("Le chat et le chien, et LE poisson !", 2),
-            vec![("le".to_string(), 3), ("et".to_string(), 2)]
+            top_words("The cat and the dog, and THE fish!", 2),
+            vec![("the".to_string(), 3), ("and".to_string(), 2)]
         );
     }
 
     #[test]
-    fn egalites_alphabetiques() {
+    fn alphabetical_ties() {
         assert_eq!(
-            top_mots("b a c b a c d", 3),
+            top_words("b a c b a c d", 3),
             vec![("a".to_string(), 2), ("b".to_string(), 2), ("c".to_string(), 2)]
         );
-        assert!(top_mots("", 3).is_empty());
+        assert!(top_words("", 3).is_empty());
     }
 }

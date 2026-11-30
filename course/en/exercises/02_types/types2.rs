@@ -3,17 +3,17 @@
 // A Rust `char` represents ONE Unicode character (accents and emojis included),
 // between single quotes: 'a', 'é', '🦀'.
 //
-// Complete `est_voyelle` (is vowel): it returns true for a, e, i, o, u, y
+// Complete `is_vowel`: it returns true for a, e, i, o, u, y
 // (lowercase) and false otherwise. Hint: `match` with `|`,
 // the `matches!` macro, or `"aeiouy".contains(c)`.
 
-fn est_voyelle(c: char) -> bool {
+fn is_vowel(c: char) -> bool {
     // TODO
     false
 }
 
 fn main() {
-    println!("{}", est_voyelle('a'));
+    println!("{}", is_vowel('a'));
 }
 
 #[cfg(test)]
@@ -21,16 +21,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn voyelles() {
+    fn vowels() {
         for c in ['a', 'e', 'i', 'o', 'u', 'y'] {
-            assert!(est_voyelle(c), "{c} est une voyelle");
+            assert!(is_vowel(c), "{c} is a vowel");
         }
     }
 
     #[test]
-    fn consonnes() {
+    fn consonants() {
         for c in ['b', 'z', 'r', '🦀', '1'] {
-            assert!(!est_voyelle(c), "{c} n'est pas une voyelle");
+            assert!(!is_vowel(c), "{c} is not a vowel");
         }
     }
 }

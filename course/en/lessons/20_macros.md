@@ -13,17 +13,17 @@ You've been using them from the start: `println!`, `vec!`, `format!`, `assert_eq
 They work by **pattern matching**, like a `match` on code:
 
 ```rust
-macro_rules! bonjour {
+macro_rules! hello {
     () => {
         println!("Hello!")
     };
-    ($nom:expr) => {
-        println!("Hello {}!", $nom)
+    ($name:expr) => {
+        println!("Hello {}!", $name)
     };
 }
 
-bonjour!();           // Hello!
-bonjour!("Ferris");   // Hello Ferris!
+hello!();           // Hello!
+hello!("Ferris");   // Hello Ferris!
 ```
 
 ## Fragments
@@ -43,7 +43,7 @@ bonjour!("Ferris");   // Hello Ferris!
 `$( ... ),*` captures a comma-separated list (0 or more); `+` means "1 or more", `?` "0 or 1".
 
 ```rust
-macro_rules! ma_liste {
+macro_rules! my_list {
     ( $( $x:expr ),* $(,)? ) => {{
         let mut v = Vec::new();
         $( v.push($x); )*
@@ -51,14 +51,14 @@ macro_rules! ma_liste {
     }};
 }
 
-let v = ma_liste![1, 2, 3,];   // the trailing comma is accepted thanks to $(,)?
+let v = my_list![1, 2, 3,];   // the trailing comma is accepted thanks to $(,)?
 ```
 
 The double braces `{{ }}`: the outer pair belongs to the macro syntax, the inner pair is the generated **block**.
 
 ## Hygiene
 
-Variables created inside a macro don't "leak" into the calling code, and an `expr` fragment stays one indivisible block: `carre!(1 + 2)` really is 9.
+Variables created inside a macro don't "leak" into the calling code, and an `expr` fragment stays one indivisible block: `square!(1 + 2)` really is 9.
 
 ## Procedural macros
 

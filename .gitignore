@@ -1,5 +1,6 @@
 /target
 /solutions/target
+/course/*/solutions/target
 /.rouille
 *.vsix
 node_modules/

@@ -7,13 +7,13 @@
 // Here, no lifetime can save the day: you have to return
 // the value itself. Fix the signature.
 
-fn salutation(nom: &str) -> &str {
-    let s = format!("Bonjour, {nom} !");
+fn greeting(name: &str) -> &str {
+    let s = format!("Hello, {name}!");
     &s
 }
 
 fn main() {
-    println!("{}", salutation("Ferris"));
+    println!("{}", greeting("Ferris"));
 }
 
 #[cfg(test)]
@@ -21,7 +21,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn salue() {
-        assert_eq!(salutation("Ferris"), "Bonjour, Ferris !");
+    fn greets() {
+        assert_eq!(greeting("Ferris"), "Hello, Ferris!");
     }
 }

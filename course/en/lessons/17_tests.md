@@ -7,15 +7,15 @@ Tests are built into Rust and Cargo: nothing to install.
 They go in the same file, in a `tests` module compiled only for tests:
 
 ```rust
-fn ajouter(a: i32, b: i32) -> i32 { a + b }
+fn add(a: i32, b: i32) -> i32 { a + b }
 
 #[cfg(test)]
 mod tests {
     use super::*;   // access to the parent module's code
 
     #[test]
-    fn additionne() {
-        assert_eq!(ajouter(2, 2), 4);
+    fn add_two() {
+        assert_eq!(add(2, 2), 4);
     }
 }
 ```
@@ -37,9 +37,9 @@ When it fails, `assert_eq!` prints both values (`left` and `right`): read them c
 
 ```rust
 #[test]
-#[should_panic(expected = "zéro")]
-fn division_par_zero() {
-    diviser(1, 0);
+#[should_panic(expected = "zero")]
+fn division_by_zero() {
+    divide(1, 0);
 }
 ```
 
@@ -62,7 +62,7 @@ In the `tests/` folder at the root of a library crate: each file is a separate c
 projets/calculatrice/
 ├── src/lib.rs
 └── tests/
-    ├── etape1.rs    use calculatrice::tokeniser;
+    ├── etape1.rs    use calculatrice::tokenize;
     └── etape2.rs
 ```
 

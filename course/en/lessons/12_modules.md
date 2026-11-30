@@ -5,24 +5,24 @@ When a program grows, you split it into **modules**.
 ## Declaring a module
 
 ```rust
-mod cuisine {
-    pub fn preparer() -> String {
-        format!("dish with {}", ingredient_secret())
+mod kitchen {
+    pub fn prepare() -> String {
+        format!("dish with {}", secret_ingredient())
     }
 
-    fn ingredient_secret() -> &'static str {   // private
+    fn secret_ingredient() -> &'static str {   // private
         "love"
     }
 
     pub mod four {
-        pub fn chauffer() {}
+        pub fn heat() {}
     }
 }
 
 fn main() {
-    cuisine::preparer();
-    cuisine::four::chauffer();
-    // cuisine::ingredient_secret(); ❌ private
+    kitchen::prepare();
+    kitchen::four::heat();
+    // kitchen::secret_ingredient(); ❌ private
 }
 ```
 
@@ -31,34 +31,34 @@ fn main() {
 ## Struct visibility
 
 ```rust
-pub struct Compte {
-    pub titulaire: String,  // public
-    solde: i64,             // private: reached through methods
+pub struct Account {
+    pub owner: String,  // public
+    balance: i64,             // private: reached through methods
 }
 ```
 
-Making `solde` private stops anyone from changing it any old way: that's **encapsulation**.
+Making `balance` private stops anyone from changing it any old way: that's **encapsulation**.
 
 ## Paths and `use`
 
 ```rust
 use std::collections::HashMap;           // imports one item
 use std::io::{self, Read, Write};        // several at once
-use crate::cuisine::four;                 // from the crate root
-use super::Compte;                        // from the parent module
+use crate::kitchen::four;                 // from the crate root
+use super::Account;                        // from the parent module
 ```
 
 ## Modules in files
 
-In a real project, `mod reseau;` in `main.rs` loads the file `src/reseau.rs` (or `src/reseau/mod.rs`):
+In a real project, `mod network;` in `main.rs` loads the file `src/network.rs` (or `src/network/mod.rs`):
 
 ```
 src/
-├── main.rs        mod reseau; mod jeu;
-├── reseau.rs
-└── jeu/
-    ├── mod.rs     pub mod carte;
-    └── carte.rs
+├── main.rs        mod network; mod game;
+├── network.rs
+└── game/
+    ├── mod.rs     pub mod map;
+    └── map.rs
 ```
 
 ## Crates and Cargo

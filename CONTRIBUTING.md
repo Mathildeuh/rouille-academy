@@ -38,7 +38,7 @@ La CI lance la même commande sous Linux, macOS et Windows.
    { "id": "nom", "title": "Titre court", "file": "exercises/NN_chapitre/nom.rs", "difficulty": 2, "hint": "Un indice qui débloque sans tout donner." }
    ```
    La difficulté va de 1 à 5 et l'XP gagnée vaut difficulté × 10.
-4. **Ajoute la copie anglaise** dans `course/en/exercises/NN_chapitre/nom.rs` : le même fichier, avec seulement les commentaires `//` traduits.
+4. **Ajoute la version anglaise** dans `course/en/exercises/NN_chapitre/nom.rs` (tout traduit : commentaires, noms, textes et tests) et sa solution dans `course/en/solutions/NN_chapitre/nom.rs`, avec les mêmes tests.
 5. **Lance `cargo rouille sync`**, puis **`cargo rouille selftest`**.
 
 ## Ajouter une étape de mini-projet
@@ -57,7 +57,7 @@ Le squelette `src/lib.rs` doit compiler : utilise `todo!()`. La solution complè
 ## Ajouter un défi
 
 1. Écris `course/fr/defis/<id>.rs` : un squelette avec `todo!()` et ses tests, précédé de son énoncé en commentaires (`## Énoncé`, `## Exemples`, `## Piste`).
-2. Écris `course/en/defis/<id>.rs` : le même code, avec l'énoncé en anglais (`## Task`, `## Examples`, `## Hint`).
+2. Écris `course/en/defis/<id>.rs` : le même défi traduit (énoncé `## Task`, `## Examples`, `## Hint`, noms et textes du code), et sa solution `course/en/solutions/defis/<id>.rs`.
 3. Écris la solution, `solutions/defis/<id>.rs`.
 4. Déclare le défi dans la liste `defis` de chaque `course.json` :
    ```json
@@ -94,13 +94,16 @@ Tout le texte est dans `course/<langue>/`. Le français (`fr`) est la référenc
 
 1. Copie `course/en/` (ou `course/fr/`) vers `course/<langue>/` et traduis `ui.json`, `errors.json`, `lints.json`, `course.json`, les leçons et les énoncés des défis (`defis/`).
 2. Garde les mêmes `id`, les mêmes chemins de fichiers et les mêmes réponses de quiz.
-3. **Exercices commentés** : `course/<langue>/exercises/…` et `course/<langue>/projets/…` sont des copies des exercices dont **seuls les commentaires `//`** sont traduits. Le code, les noms et les chaînes restent identiques (les tests vérifient souvent les messages en français).
+3. **Exercices** : `course/<langue>/exercises/…`, `course/<langue>/projets/…` (code et `tests/`) et `course/<langue>/defis/…` sont les exercices traduits. Deux façons de faire :
+   - **tout traduire** (comme l'anglais) : commentaires, noms, textes et tests, avec les solutions dans `course/<langue>/solutions/…` (même arborescence que `solutions/`) ;
+   - **seulement les commentaires `//`** : le code reste celui du français, et les solutions françaises servent.
 4. Lance `ROUILLE_LANG=<langue> cargo rouille selftest`. Pour chaque langue autre que `fr`, il vérifie :
    - toutes les clés de `ui.json` ;
    - les mêmes chapitres, exercices, quiz et défis qu'en français, et que les leçons existent ;
-   - que le code des défis et des exercices traduits est exactement celui de l'original, commentaires et lignes vides mis à part.
+   - si `course/<langue>/solutions/` existe : qu'il y a une solution traduite pour chaque exercice et chaque défi, et les tests traduits des projets ; ces solutions doivent passer leurs tests (`cargo rouille sync` crée leurs `Cargo.toml`) ;
+   - sinon : que le code des défis et des exercices traduits est exactement celui de l'original, commentaires et lignes vides mis à part.
 
-Pour changer de langue : `cargo rouille lang <langue>` (ou la variable d'environnement `ROUILLE_LANG`). Les exercices encore intacts sont remplacés par leur version dans la nouvelle langue ; un fichier modifié, même d'un seul commentaire, n'est jamais touché. `cargo rouille reset <id>` remet la version de la langue choisie. Sur le site, la langue se choisit dans l'en-tête ou en bas de page et se retrouve dans la liste `LANGS` de `site/app.js`.
+Pour changer de langue : `cargo rouille lang <langue>` (ou la variable d'environnement `ROUILLE_LANG`). Les exercices encore intacts sont remplacés par leur version dans la nouvelle langue (avec les tests d'un projet) ; un fichier modifié, même d'un seul commentaire, n'est jamais touché. `cargo rouille reset <id>` remet la version de la langue choisie. Sur le site, la langue se choisit dans l'en-tête ou en bas de page et se retrouve dans la liste `LANGS` de `site/app.js`.
 
 ## Travailler sur les outils
 
