@@ -1961,23 +1961,33 @@ function jpegPdf(jpeg, w, h) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-async function shareEnd(s, f) {
-  const url = (window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0];
-  const text = t('site.fin_share_text', { done: f.done, badges: f.badges, level: s.level });
-  if (navigator.share) {
+/**
+ * Partager un texte et son lien. Sur téléphone, la feuille de partage reçoit tout dans le texte (certaines
+ * applis ne gardent que le champ url). Sur ordinateur, on copie : la fenêtre de partage de Windows ne garde
+ * que le lien et perd la grille.
+ */
+async function shareText(text, url, copied) {
+  const all = text + '\n' + url;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
-      await navigator.share({ title: 'Rouille Academy', text, url });
+      await navigator.share({ title: 'Rouille Academy', text: all });
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
     }
   }
   try {
-    await navigator.clipboard.writeText(text + ' ' + url);
-    toast(esc(t('site.fin_copied')));
+    await navigator.clipboard.writeText(all);
+    toast(esc(copied));
   } catch (_) {
     toast(esc(text + ' ' + url), 8000);
   }
+}
+
+async function shareEnd(s, f) {
+  const url = (window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0];
+  const text = t('site.fin_share_text', { done: f.done, badges: f.badges, level: s.level });
+  return shareText(text, url, t('site.fin_copied'));
 }
 
 // ------------------------------------------------------------------ accueil
@@ -3547,20 +3557,7 @@ async function challengeFriend(d, ms) {
   const base = (window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0];
   const url = base + '#/defi/' + encodeURIComponent(d.id) + '/' + Math.round(ms) + (Account.pseudo ? '/' + encodeURIComponent(Account.pseudo) : '');
   const text = t('ghost.share_text', { title: d.title, time: fmtMs(ms) });
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'Rouille Academy', text, url });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(text + '\n' + url);
-    toast(esc(t('ghost.copied')));
-  } catch (_) {
-    toast(esc(text + ' ' + url), 8000);
-  }
+  return shareText(text, url, t('ghost.copied'));
 }
 
 async function pageDefi(id, ghostMs, ghostName) {
@@ -3788,21 +3785,9 @@ function untilMidnight() {
 async function shareBug(today, rec) {
   const url = ((window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0]) + '#/bug';
   const grid = rec.tries.map((x) => (x === 'ok' ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
-  const text = t('bug.share_text', { n: today.n, grid, score: rec.won ? rec.tries.length : 'X', max: BUG_TRIES, time: rec.won ? fmtTime(rec.ms / 1000) : '-' });
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'Rouille Academy', text, url });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(text + '\n' + url);
-    toast(esc(t('bug.copied')));
-  } catch (_) {
-    toast(esc(text + ' ' + url), 8000);
-  }
+  // la grille est posée après t(), qui retire les pictogrammes des textes de l'interface
+  const text = t('bug.share_text', { n: today.n, grid: '{grid}', score: rec.won ? rec.tries.length : 'X', max: BUG_TRIES, time: rec.won ? fmtTime(rec.ms / 1000) : '-' }).replace('{grid}', grid);
+  return shareText(text, url, t('bug.copied'));
 }
 
 /** Texte d'agenda : antislash, point-virgule, virgule et retour à la ligne échappés (RFC 5545). */
