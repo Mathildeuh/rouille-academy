@@ -379,7 +379,20 @@ class Account {
    * Synchro complète : lit le cloud, fusionne avec la progression locale, écrit .rouille/progress.json
    * si le cloud apporte du nouveau, renvoie au cloud si le local apporte du nouveau.
    */
+  /** Le compte existe-t-il encore ? Sinon (supprimé côté serveur) on oublie la session. */
+  async verify() {
+    await this.ensure();
+    const r = await request('GET', this.url + '/auth/v1/user', { headers: this.headers() });
+    if (r.status === 200) return;
+    if (r.status === 401 || r.status === 403 || r.status === 404) {
+      await this.forget();
+      throw Object.assign(new Error('compte supprimé'), { status: 401, gone: true });
+    }
+    throw apiError(r);
+  }
+
   async sync(progressFile, course) {
+    await this.verify();
     const remote = await this.pull();
     let local = {};
     try { local = JSON.parse(fs.readFileSync(progressFile, 'utf8')); } catch (_) { /* pas encore de progression */ }

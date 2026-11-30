@@ -53,6 +53,10 @@ function fakeSupabase() {
         return send(200, session());
       }
       if (u.pathname === '/auth/v1/logout') { st.access.delete(bearer); st.refresh.clear(); st.logouts++; return send(204); }
+      if (u.pathname === '/auth/v1/user') {
+        if (!st.access.has(bearer)) return send(401, { message: 'JWT invalide' });
+        return st.deleted ? send(403, { code: 'user_not_found', message: 'User from sub claim in JWT does not exist' }) : send(200, USER);
+      }
       if (u.pathname === '/rest/v1/profiles') {
         if (!st.access.has(bearer)) return send(401, { message: 'JWT invalide' });
         return send(200, st.pseudo ? [{ pseudo: st.pseudo }] : []);
@@ -181,6 +185,19 @@ function vault() {
   expired.beginLogin('discord', 'vscode://x/auth');
   expired.pending.until = Date.now() - 1;
   await rejects(expired.finishLogin('code=bon-code-123'), /aucune connexion en cours/, 'connexion lancée il y a plus de 10 minutes refusée');
+
+  console.log('▶ Compte supprimé côté serveur');
+  const goneVault = vault();
+  const gone = new A.Account({ url: fake.url, key: KEY }, goneVault);
+  fake.st.challenge = new URL(gone.beginLogin('github', 'vscode://x/auth')).searchParams.get('code_challenge');
+  fake.st.codes.add('code-supprime');
+  await gone.finishLogin('code=code-supprime');
+  fake.st.deleted = true;
+  const rowBefore = JSON.stringify(fake.st.row);
+  try { await gone.sync(file, course); ok(false, 'synchro acceptée pour un compte supprimé'); } catch (e) { ok(e.gone && e.status === 401, 'compte supprimé détecté : ' + e.message); }
+  ok(!gone.user && !goneVault.m.size, '… session oubliée et trousseau vidé');
+  ok(JSON.stringify(fake.st.row) === rowBefore, '… et rien n’a été envoyé');
+  fake.st.deleted = false;
 
   fake.server.close();
   fs.rmSync(dir, { recursive: true, force: true });

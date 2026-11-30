@@ -693,7 +693,8 @@ async function syncNow(quiet) {
       if (!quiet) vscode.window.setStatusBarMessage('$(check) ' + t('vs.account_synced'), 4000);
     } catch (e) {
       output.appendLine('[compte] ' + e.message);
-      if (e.status === 401) vscode.window.showWarningMessage(t('vs.account_expired'));
+      if (e.gone) vscode.window.showWarningMessage(t('vs.account_gone'));
+      else if (e.status === 401) vscode.window.showWarningMessage(t('vs.account_expired'));
       else if (!quiet) vscode.window.showWarningMessage(t('vs.account_sync_fail', { msg: e.message }));
     }
   })();

@@ -97,6 +97,8 @@ async function accountInit() {
     const { data } = await Account.sb.auth.getSession();
     if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
     Account.user = data.session ? data.session.user : null;
+    // La session gardée dans le navigateur peut viser un compte supprimé entre-temps : on demande au serveur.
+    if (Account.user && !(await accountAlive())) return renderHeader();
     Account.sb.auth.onAuthStateChange((_event, session) => {
       const user = session ? session.user : null;
       const changed = (user && user.id) !== (Account.user && Account.user.id);
@@ -163,8 +165,39 @@ function guestCount(mine, remote) {
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
   const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: localProgress(), updated_at: new Date().toISOString() });
+  // 23503 : la ligne pointe vers un compte qui n'existe plus.
+  if (error && (error.code === '23503' || !(await accountAlive()))) return;
   if (error) toast(esc(t('site.sync_error', { msg: error.message })));
 }
+
+/**
+ * Le compte existe-t-il toujours côté serveur ? Sinon (supprimé depuis le tableau de bord, par la tâche
+ * RGPD ou depuis un autre appareil), on ferme la session ici et on vide ce navigateur.
+ */
+let lastAliveCheck = 0;
+async function accountAlive() {
+  if (!Account.sb || !Account.user) return false;
+  lastAliveCheck = Date.now();
+  const { data, error } = await Account.sb.auth.getUser();
+  if (!error && data && data.user) return true;
+  const status = error && error.status;
+  if (!(status === 401 || status === 403 || status === 404 || (error && /not.?found|does not exist/i.test(error.message || '')))) return true; // hors ligne : on ne déconnecte pas
+  clearTimeout(Account.timer);
+  Account.user = null;
+  Account.pseudo = '';
+  await Account.sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  for (const k of SYNC_KEYS) localStorage.removeItem('rouille.' + k);
+  S.stats = staticStats();
+  toast(esc(t('site.account_gone')));
+  renderHeader();
+  route();
+  return false;
+}
+
+// En revenant sur l'onglet, on revérifie (au plus une fois par minute).
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Account.user && Date.now() - lastAliveCheck > 60000) accountAlive();
+});
 
 function scheduleSync() {
   if (!Account.user) return;

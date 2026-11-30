@@ -2,7 +2,7 @@
   "name": "rouille-academy",
   "displayName": "Rouille Academy",
   "description": "%ext.description%",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "rouille-academy",
   "license": "MIT",
   "engines": {
