@@ -594,6 +594,22 @@ fn cmd_explain(c: &Course, arg: Option<&str>, json: bool) -> i32 {
 
 // ------------------------------------------------------------------- quiz
 
+/// Retire l'emphase Markdown (`**gras**`, `*italique*`) pour l'affichage terminal ; garde le code entre backticks.
+fn plain_md(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_code = false;
+    for ch in s.chars() {
+        if ch == '`' {
+            in_code = !in_code;
+        }
+        if ch == '*' && !in_code {
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
 fn cmd_quiz(c: &Course, arg: Option<&str>) -> i32 {
     let Some(ch) = arg.and_then(|id| {
         c.raw["chapters"]
@@ -614,19 +630,35 @@ fn cmd_quiz(c: &Course, arg: Option<&str>) -> i32 {
         println!(
             "\n{} {}",
             paint(&format!("[{}/{}]", i + 1, qs.len()), DIM),
-            paint(q["q"].str_or(""), BOLD)
+            paint(&plain_md(q["q"].str_or("")), BOLD)
         );
         if let Some(code) = q["code"].str() {
             println!("{}", paint(code, CYAN));
         }
+        let n = q["choices"].arr().len() as u64;
         for (j, choice) in q["choices"].arr().iter().enumerate() {
-            println!("   {}) {}", j + 1, choice.str_or(""));
+            println!("   {}) {}", j + 1, plain_md(choice.str_or("")));
         }
-        print!("> ");
-        let _ = std::io::stdout().flush();
-        let mut line = String::new();
-        let _ = stdin.lock().read_line(&mut line);
-        let ans: u64 = line.trim().parse::<u64>().unwrap_or(0).saturating_sub(1);
+        // Redemande tant que la réponse n'est pas un numéro valide ; fin d'entrée = on arrête sans rien enregistrer.
+        let ans = loop {
+            print!("> ");
+            let _ = std::io::stdout().flush();
+            let mut line = String::new();
+            match stdin.lock().read_line(&mut line) {
+                Ok(0) | Err(_) => {
+                    println!();
+                    return 1;
+                }
+                Ok(_) => {}
+            }
+            match line.trim().parse::<u64>() {
+                Ok(k) if (1..=n).contains(&k) => break k - 1,
+                _ => println!(
+                    "{}",
+                    paint(&c.tf("quiz.invalid", &[("n", n.to_string())]), DIM)
+                ),
+            }
+        };
         if ans == q["answer"].u64_or(0) {
             score += 1;
             println!("{}", paint(&c.t("quiz.right"), GREEN));
@@ -638,11 +670,11 @@ fn cmd_quiz(c: &Course, arg: Option<&str>) -> i32 {
                 .unwrap_or("");
             println!(
                 "{}",
-                paint(&c.tf("quiz.wrong", &[("answer", good.to_string())]), RED)
+                paint(&c.tf("quiz.wrong", &[("answer", plain_md(good))]), RED)
             );
         }
         if let Some(e) = q["explain"].str() {
-            println!("   {}", paint(e, DIM));
+            println!("   {}", paint(&plain_md(e), DIM));
         }
     }
     let r = engine::quiz(c, ch["id"].str_or(""), score, qs.len() as u64);
@@ -995,7 +1027,8 @@ fn ui_keys_used(c: &Course) -> Vec<String> {
                 let q = pat.chars().last().unwrap();
                 if let Some(end) = rest.find(q) {
                     let k = &rest[..end];
-                    if !k.is_empty() && !k.contains(' ') && !k.contains('{') {
+                    // `t('level.' + n)` : préfixe dynamique, couvert par les familles ajoutées plus bas.
+                    if !k.is_empty() && !k.contains(' ') && !k.contains('{') && !k.ends_with('.') {
                         keys.push(k.to_string());
                     }
                 }
@@ -1073,6 +1106,21 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
                 p.display()
             ));
         }
+    }
+    // Le site (mode statique) recopie la table des niveaux : elle doit rester identique.
+    let levels_js = format!(
+        "const LEVELS = [{}];",
+        progress::LEVELS
+            .iter()
+            .map(|l| l.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    if !std::fs::read_to_string(c.abs("site/app.js"))
+        .unwrap_or_default()
+        .contains(&levels_js)
+    {
+        problems.push(format!("site/app.js doit contenir `{levels_js}`"));
     }
     for k in ui_keys_used(c) {
         if c.ui[k.as_str()].is_null() {

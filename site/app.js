@@ -75,7 +75,50 @@ function allExercises() {
   return out;
 }
 function isDone(id) {
+  if (S.mode === 'static') return !!local.get('done', {})[id];
   return !!(S.stats && S.stats.progress && S.stats.progress.done && S.stats.progress.done[id]);
+}
+
+// Progression du mode statique (localStorage) : mêmes règles d'XP et de niveaux que la CLI.
+const LEVELS = [0, 40, 100, 180, 280, 400, 550, 720, 900, 1100];
+function dayKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function staticStats() {
+  const done = local.get('done', {});
+  const quiz = local.get('quiz', {});
+  const ids = Object.keys(done);
+  if (!ids.length && !Object.keys(quiz).length) return null;
+  const xp = ids.reduce((s, id) => s + (done[id] || 0), 0) + Object.values(quiz).reduce((s, n) => s + n * 5, 0);
+  let level = 0;
+  while (level + 1 < LEVELS.length && xp >= LEVELS[level + 1]) level++;
+  const days = new Set(local.get('days', []));
+  const d = new Date();
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let streak = 0;
+  while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+  const all = allExercises();
+  const next = all.find((e) => e.kind !== 'step' && !done[e.id]);
+  const total = {};
+  for (const ch of S.course.chapters) total[ch.id] = (ch.quiz || []).length;
+  return {
+    xp, level, level_title: t('level.' + level), level_xp: LEVELS[level], next_xp: LEVELS[level + 1],
+    done: ids.length, total: all.length, streak, next: next && next.id, badges: [],
+    progress: { done, quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
+  };
+}
+function staticDone(e, hintUsed) {
+  const done = local.get('done', {});
+  if (done[e.id] !== undefined) return 0;
+  const xp = Math.round((e.difficulty || 1) * 10 * (hintUsed ? 0.75 : 1));
+  done[e.id] = xp;
+  local.set('done', done);
+  const days = new Set(local.get('days', []));
+  days.add(dayKey(new Date()));
+  local.set('days', [...days]);
+  const before = S.stats ? S.stats.level : 0;
+  S.stats = staticStats();
+  return { xp_gained: xp, level_up: S.stats.level > before, stats: S.stats };
 }
 
 // ------------------------------------------------------------------ coloration syntaxique Rust
@@ -177,6 +220,7 @@ async function boot() {
     S.lang = local.get('lang', 'fr');
     const base = 'course/' + S.lang + '/';
     [S.course, S.ui] = await Promise.all([getJSON(base + 'course.json'), getJSON(base + 'ui.json')]);
+    S.stats = staticStats();
   }
   const base = 'course/' + S.lang + '/';
   [S.errors, S.lints] = await Promise.all([
@@ -265,7 +309,7 @@ function chapterCard(ch, idx) {
     '<span class="num">' + (ch.kind === 'project' ? '🛠️' : String(idx + 1).padStart(2, '0')) + '</span>' +
     '<span class="em">' + esc(ch.emoji) + '</span><h3>' + esc(ch.title) + '</h3>' +
     '<p>' + esc(ch.summary || '') + '</p>' +
-    (S.mode === 'local' ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small class="muted">' + done + '/' + exs.length + ' ' + esc(t('site.exercises')) + '</small>' : '<small class="muted">' + exs.length + ' ' + esc(t('site.exercises')) + '</small>') +
+    (S.stats ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small class="muted">' + done + '/' + exs.length + ' ' + esc(t('site.exercises')) + '</small>' : '<small class="muted">' + exs.length + ' ' + esc(t('site.exercises')) + '</small>') +
     '</a>'
   );
 }
@@ -300,7 +344,7 @@ function pageHome() {
     levelCard() + '</section>' +
     '<h2>📚 ' + esc(t('site.chapters')) + '</h2><div class="grid">' + lessons.map((c, i) => chapterCard(c, i)).join('') + '</div>' +
     (projects.length ? '<h2>🛠️ ' + esc(t('site.projects')) + '</h2><div class="grid">' + projects.map((c, i) => chapterCard(c, i)).join('') + '</div>' : '') +
-    (S.stats ? '<h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml() : '');
+    (S.stats && (S.stats.badges || []).length ? '<h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml() : '');
 }
 
 function badgesHtml() {
@@ -324,7 +368,7 @@ function pageProfile() {
     (Object.keys(quiz).length ? Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
       return '<div class="row"><span>' + esc(ch ? ch.emoji + ' ' + ch.title : id) + '</span><span class="tag">' + q.best + '/' + q.total + '</span></div>';
-    }).join('') : '<p class="muted">—</p>') + '</div></div><h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml();
+    }).join('') : '<p class="muted">—</p>') + '</div></div>' + ((S.stats.badges || []).length ? '<h2>🏅 ' + esc(t('badges')) + '</h2>' + badgesHtml() : '');
 }
 
 // ------------------------------------------------------------------ chapitre
@@ -369,7 +413,7 @@ function exerciseCard(e, current) {
   const res = $('.res', body);
   let loaded = false;
   const load = async () => {
-    if (loaded) return;
+    if (loaded || (S.mode === 'static' && e.kind !== 'step')) return;
     loaded = true;
     try {
       let code;
@@ -423,10 +467,76 @@ function exerciseCard(e, current) {
       res.innerHTML = '<div class="result warn"><b>' + esc(r.file) + '</b><pre class="code"><code>' + highlight(r.code) + '</code></pre></div>';
     };
     actions.append(bCheck, bHint, bSol);
+  } else if (e.kind === 'step') {
+    actions.innerHTML = '<span class="muted" style="font-size:13px">' + t('site.project_offline') + '</span>';
   } else {
-    actions.innerHTML = '<span class="muted" style="font-size:13px">💡 ' + esc(e.hint) + '</span>';
+    staticExercise(e, el, body, actions, res);
   }
   return el;
+}
+
+/** Mode statique : l'exercice devient éditable, vérifié par le Playground Rust officiel. */
+function staticExercise(e, el, body, actions, res) {
+  const draftKey = 'draft.' + e.id;
+  let original = null;
+  let ed = null;
+  let hintUsed = !!local.get('hint.' + e.id, false);
+  const pre = $('pre.code', body);
+  const mount = async () => {
+    if (ed) return;
+    try {
+      original = await (await fetch(e.file)).text();
+    } catch (err) {
+      res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
+      return;
+    }
+    ed = editor(local.get(draftKey, original), check);
+    ed.addEventListener('input', () => local.set(draftKey, ed.value()));
+    pre.replaceWith(ed);
+    body.appendChild(h('<small class="muted">' + esc(t('site.online_saved')) + '</small>'));
+  };
+  const check = async () => {
+    await mount();
+    if (!ed) return;
+    local.set(draftKey, ed.value());
+    bCheck.disabled = true;
+    res.innerHTML = '<div class="result warn">⏳ ' + esc(t('checking', { id: e.id })) + '</div>';
+    try {
+      const r = await execute(ed.value(), true);
+      if (r.status === 'success' && !/FAILED|panicked/.test(r.output)) {
+        res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b></div>' + coachHints(ed.value());
+        confetti();
+        const gained = staticDone(e, hintUsed);
+        if (gained) rewards(gained);
+        $('.st', el).textContent = '✅';
+      } else {
+        res.innerHTML = '<div class="out">' + runOutputHtml(r) + '</div>';
+      }
+    } catch (err) {
+      res.innerHTML = '<div class="result ko">⚠️ ' + esc(err.message) + '</div>';
+    }
+    bCheck.disabled = false;
+  };
+  const bCheck = h('<button class="btn small primary">▶ ' + esc(t('site.check')) + '</button>');
+  bCheck.onclick = check;
+  const bHint = h('<button class="btn small">💡 ' + esc(t('site.hint')) + '</button>');
+  bHint.onclick = () => {
+    hintUsed = true;
+    local.set('hint.' + e.id, true);
+    res.innerHTML = '<div class="result warn">💡 ' + inline(e.hint || '') + '</div>';
+  };
+  const bReset = h('<button class="btn small">↺ ' + esc(t('site.reset')) + '</button>');
+  bReset.onclick = async () => {
+    await mount();
+    if (!ed || !confirm(t('site.reset') + ' ?')) return;
+    localStorage.removeItem('rouille.' + draftKey);
+    ed.setValue(original);
+    res.innerHTML = '';
+  };
+  actions.append(bCheck, bHint, bReset);
+  // Remplace l'aperçu par l'éditeur dès que la carte s'ouvre.
+  $('.ex-head', el).addEventListener('click', () => { if (el.classList.contains('open')) mount(); });
+  if (el.classList.contains('open')) mount();
 }
 
 function explainHtml(code, e) {
@@ -469,8 +579,11 @@ function quizBox(ch) {
         post('/api/quiz/' + encodeURIComponent(ch.id), { score, total: qs.length }).then(rewards).catch(() => {});
       } else {
         const best = local.get('quiz', {});
+        const gained = Math.max(0, score - (best[ch.id] || 0)) * 5;
         best[ch.id] = Math.max(best[ch.id] || 0, score);
         local.set('quiz', best);
+        S.stats = staticStats();
+        rewards({ xp_gained: gained });
       }
       return;
     }
@@ -563,7 +676,7 @@ async function execute(code, test) {
   });
   const codes = [...new Set((r.stderr.match(/error\[(E\d{4})\]/g) || []).map((x) => x.slice(6, 11)))];
   return {
-    status: r.success ? 'success' : /error(\[E\d+\])?:/.test(r.stderr) && !/Running/.test(r.stderr) ? 'compile_error' : 'runtime_error',
+    status: r.success ? 'success' : /error(\[E\d+\])?:/.test(r.stderr) && !/Running/.test(r.stderr) ? 'compile_error' : test && /test result: FAILED/.test(r.stdout) ? 'test_failed' : 'runtime_error',
     output: r.stdout + (r.stderr ? '\n' + r.stderr : ''),
     diagnostics: codes.map((c) => ({ severity: 'error', code: c, message: '', rendered: '', explanation: S.errors[c] })),
   };
@@ -577,7 +690,7 @@ function runOutputHtml(r) {
     html += explainHtml(d.code, d.explanation);
   }
   if (r.output) html += esc(r.output);
-  const head = { success: '✅ OK', compile_error: '❌ ' + t('site.compile_error'), runtime_error: '💥 ' + t('site.runtime_error'), timeout: '⏳ ' + t('res.timeout') }[r.status] || r.status;
+  const head = { success: '✅ OK', compile_error: '❌ ' + t('site.compile_error'), test_failed: t('site.tests_failed'), runtime_error: '💥 ' + t('site.runtime_error'), timeout: '⏳ ' + t('res.timeout') }[r.status] || r.status;
   return '<b>' + esc(head) + '</b>\n\n' + (html || '—');
 }
 

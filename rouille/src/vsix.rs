@@ -84,7 +84,11 @@ fn walk(dir: &Path, base: &Path, out: &mut Vec<(String, Vec<u8>)>) -> std::io::R
     for e in std::fs::read_dir(dir)? {
         let p = e?.path();
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name.starts_with('.') || name == "node_modules" || name.ends_with(".vsix") {
+        if name.starts_with('.')
+            || name == "node_modules"
+            || name == "test"
+            || name.ends_with(".vsix")
+        {
             continue;
         }
         if p.is_dir() {

@@ -97,7 +97,7 @@ Tout le texte est dans `course/<langue>/`. Pour ajouter l'anglais par exemple :
 |---|---|---|
 | CLI | `rouille/` (Rust, std uniquement : merci de ne pas ajouter de dépendance) | `cargo test -p rouille` |
 | Site | `site/` (JavaScript sans framework ni étape de build) | `cargo rouille site` |
-| Extension | `vscode-extension/` (JavaScript sans dépendance) | Ouvre le dépôt dans VS Code et lance « Extension Rouille Academy » (F5) |
+| Extension | `vscode-extension/` (JavaScript sans dépendance) | `node vscode-extension/test/harness.js` (tests automatiques), puis F5 dans VS Code (« Extension Rouille Academy ») |
 
 Pour construire le `.vsix` sans l'installer : `cargo rouille vscode --no-install`.
 

@@ -44,6 +44,9 @@ jobs:
         run: |
           node --check site/app.js
           node --check vscode-extension/extension.js
+      - name: Extension VS Code (faux vscode + vraie CLI)
+        if: matrix.os == 'ubuntu-latest'
+        run: node vscode-extension/test/harness.js
 
   pages:
     name: GitHub Pages
