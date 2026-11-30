@@ -86,6 +86,8 @@ jobs:
           cp -r site/* _site/
           cp -r course exercises projets solutions _site/
           touch _site/.nojekyll
+          # app.js minifié (le dépôt garde la source lisible) : ~150 Ko → ~90 Ko avant compression.
+          npx --yes esbuild@0.25.10 site/app.js --minify --target=es2020 --outfile=_site/app.js --allow-overwrite
           # Extension VS Code, téléchargeable depuis le site (bouton « Continuer dans VS Code »).
           cargo rouille vscode --no-install
           cp target/rouille-academy-*.vsix _site/rouille-academy.vsix

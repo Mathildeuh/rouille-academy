@@ -2855,11 +2855,20 @@ function coachHints(code) {
 /** Exécute du code : localement via la CLI, sinon via le Playground Rust officiel. */
 async function execute(code, test) {
   if (S.mode === 'local') return post('/api/run', { code, mode: test ? 'test' : 'run' });
-  const r = await getJSON('https://play.rust-lang.org/execute', {
+  // le Playground officiel compile en ligne : s'il ne répond pas, une seconde tentative, puis un message clair
+  const ask = () => getJSON('https://play.rust-lang.org/execute', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ channel: 'stable', mode: 'debug', edition: '2024', crateType: 'bin', tests: !!test, code, backtrace: false }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined,
   });
+  let r;
+  try {
+    r = await ask();
+  } catch (_) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    try { r = await ask(); } catch (_) { throw new Error(t('site.playground_down')); }
+  }
   const codes = [...new Set((r.stderr.match(/error\[(E\d{4})\]/g) || []).map((x) => x.slice(6, 11)))];
   return {
     status: r.success ? 'success' : /error(\[E\d+\])?:/.test(r.stderr) && !/Running/.test(r.stderr) ? 'compile_error' : test && /test result: FAILED/.test(r.stdout) ? 'test_failed' : 'runtime_error',
@@ -3059,6 +3068,7 @@ async function pageDefi(id) {
               const card = $('.defi-end');
               if (!v || !card) return;
               const note = v.valid === false ? serverRefusedHtml(v.reason)
+                : v.too_fast ? '<div class="result warn server-no">' + esc(t('site.server_too_fast')) + '</div>'
                 : typeof v.ms === 'number' ? '<p class="muted">' + esc(t('site.server_time', { time: fmtMs(v.ms) })) + '</p>' : '';
               if (note) card.querySelector('.defi-end-actions').insertAdjacentHTML('beforebegin', note);
             });

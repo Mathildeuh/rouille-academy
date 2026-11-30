@@ -470,5 +470,7 @@
   "bug.rank_guest": "Pour y figurer : connecte-toi et rejoins le classement avant de lancer le chrono.",
   "bug.rank_join": "Pour y figurer : rejoins le classement depuis ton profil avant de lancer le chrono.",
   "bug.server_late": "Réparé, mais le serveur a compté plus de cinq minutes : ce temps ne compte pas au classement du jour.",
-  "bug.server_no_start": "Le serveur n'a pas vu le départ du chrono (lancé hors connexion ?) : cette partie ne compte pas au classement du jour."
+  "bug.server_no_start": "Le serveur n'a pas vu le départ du chrono (lancé hors connexion ?) : cette partie ne compte pas au classement du jour.",
+  "site.playground_down": "Le Playground Rust (le compilateur en ligne) ne répond pas. Ton code n'est pas en cause : réessaie dans une minute.",
+  "site.server_too_fast": "Réussi, mais trop vite pour être tapé à la main : le serveur le compte hors temps, sans record."
 }

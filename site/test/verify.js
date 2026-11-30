@@ -81,6 +81,10 @@ async function main() {
     assert.equal(v.defiXp(d, 180_000), 30, 'pile dans le temps');
     assert.equal(v.defiXp(d, 180_001), 10, 'une milliseconde de trop');
     assert.equal(v.defiXp(d, null), 10, 'sans départ noté par le serveur');
+    assert.equal(v.defiFloorMs(d), 15_000, 'plancher : 15 s au moins');
+    assert.equal(v.defiFloorMs({ id: 'y', file: 'f', time: 600 }), 50_000, 'plancher : un douzième du temps');
+    assert.equal(v.defiXp(d, 2_200), 10, 'copier-coller en 2,2 s : hors temps');
+    assert.equal(v.defiXp(d, 15_000), 30, 'pile au plancher');
   });
 
   await test('réussite : au moins un test, aucun échec', () => {
@@ -105,6 +109,18 @@ async function main() {
     assert.equal(v.bugForDay('2026-12-08', course.bugs, now), null, 'deux jours de retard');
     assert.equal(v.bugForDay('2026-12-1x', course.bugs, now), null);
     assert.equal(v.BUG_LIMIT_MS, 330_000);
+  });
+
+  await test('verdicts mémorisés : le même programme ne repasse pas par le Playground', async () => {
+    let calls = 0;
+    const run = async () => { calls++; return { success: true, stdout: 'test result: ok. 1 passed' }; };
+    const prog = 'fn main() {} // ' + Math.random();
+    assert.equal(await v.passes(prog, run), true);
+    assert.equal(await v.passes(prog, run), true);
+    assert.equal(calls, 1);
+    assert.equal(await v.passes(prog + ' ', run), true);
+    assert.equal(calls, 2, 'un autre programme est revérifié');
+    assert.match(await v.programKey('a'), /^[0-9a-f]{64}$/);
   });
 
   console.log(n + ' tests de la fonction verify OK');

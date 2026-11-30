@@ -65,9 +65,17 @@ export function exerciseXp(difficulty: number | undefined, hint: boolean, soluti
   return solution ? 2 : hint ? Math.floor((base * 3) / 4) : base;
 }
 
-/** XP d'un défi : selon le temps mesuré par le serveur (sans départ enregistré, il compte comme hors temps). */
+/**
+ * Temps plancher d'un défi : un douzième du temps imparti, 15 s au moins. Plus vite, c'est un copier-coller
+ * (les solutions sont publiques) : la réussite compte, mais comme hors temps et sans record.
+ */
+export function defiFloorMs(d: Defi): number {
+  return Math.max(15_000, Math.round((d.time * 1000) / 12));
+}
+
+/** XP d'un défi : selon le temps mesuré par le serveur (sans départ enregistré, ou sous le plancher, il compte comme hors temps). */
 export function defiXp(d: Defi, ms: number | null): number {
-  return (d.difficulty || 1) * (ms !== null && ms <= d.time * 1000 ? 15 : 5);
+  return (d.difficulty || 1) * (ms !== null && ms >= defiFloorMs(d) && ms <= d.time * 1000 ? 15 : 5);
 }
 
 // Bug du jour : le même tirage que le site (site/app.js, bugOrder et bugDayNumber ; site/test/verify.js vérifie).
@@ -130,6 +138,26 @@ async function source(file: string, lang: string): Promise<string> {
   const t = await siteText(file);
   if (t === null) throw new Error('introuvable : ' + file);
   return t;
+}
+
+/**
+ * Verdicts déjà rendus, par empreinte du programme complet (code du joueur + tests officiels) : le même code
+ * renvoyé (nouvel essai, « Faire compter mes réussites passées ») ne repasse pas par le Playground.
+ * En mémoire de l'instance, une heure, 500 programmes au plus.
+ */
+const verdicts = new Map<string, { at: number; ok: boolean }>();
+export async function programKey(program: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(program));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+export async function passes(program: string, run = playground): Promise<boolean> {
+  const key = await programKey(program);
+  const hit = verdicts.get(key);
+  if (hit && Date.now() - hit.at < 3_600_000) return hit.ok;
+  const ok = testsPassed(await run(program));
+  if (verdicts.size >= 500) verdicts.delete(verdicts.keys().next().value as string);
+  verdicts.set(key, { at: Date.now(), ok });
+  return ok;
 }
 
 /** Compile et teste sur le Playground ; une seconde tentative si la connexion tombe (ça arrive). */
@@ -260,7 +288,7 @@ async function handle(req: Request): Promise<Response> {
     } catch (e) {
       return json(502, { error: String(e) });
     }
-    if (!testsPassed(await playground(program))) return verdict(what, 'tests', { ms });
+    if (!(await passes(program))) return verdict(what, 'tests', { ms });
     if (ms > BUG_LIMIT_MS) return verdict(what, 'late');
     await db.from('bug_runs').update({ ms }).eq('user_id', user.id).eq('day', day).is('ms', null);
     return verdict(what, 'ok', { ms });
@@ -289,12 +317,13 @@ async function handle(req: Request): Promise<Response> {
     } catch (e) {
       return json(502, { error: String(e) });
     }
-    if (!testsPassed(await playground(program))) return verdict('defi:' + id, 'tests', { ms });
+    if (!(await passes(program))) return verdict('defi:' + id, 'tests', { ms });
     if (st) await db.from('defi_starts').delete().eq('user_id', user.id).eq('defi', id);
     const xp = defiXp(d, ms);
     const item = 'defi:' + id;
+    const tooFast = ms !== null && ms < defiFloorMs(d);
     const { data: old } = await db.from('validations').select('xp, ms').eq('user_id', user.id).eq('item', item).maybeSingle();
-    const record = ms !== null && (!old || old.ms === null || ms < old.ms);
+    const record = ms !== null && !tooFast && (!old || old.ms === null || ms < old.ms);
     if (!old || record || xp > old.xp) {
       await db.from('validations').upsert({
         user_id: user.id, item,
@@ -303,7 +332,7 @@ async function handle(req: Request): Promise<Response> {
         at: new Date().toISOString(),
       });
     }
-    return verdict('defi:' + id, 'ok', { xp, ms, record, started: !!st });
+    return verdict('defi:' + id, 'ok', { xp, ms, record, started: !!st, too_fast: tooFast });
   }
 
   // exercices et étapes de projet
@@ -319,7 +348,7 @@ async function handle(req: Request): Promise<Response> {
     if (String(err).includes('tamper')) return verdict('ex:' + id, 'tamper');
     return json(502, { error: String(err) });
   }
-  if (!testsPassed(await playground(program))) return verdict('ex:' + id, 'tests');
+  if (!(await passes(program))) return verdict('ex:' + id, 'tests');
   const xp = exerciseXp(e.difficulty, body.hint === true, body.solution === true);
   // la première réussite compte, comme sur le site
   await db.from('validations').upsert({ user_id: user.id, item: 'ex:' + id, xp, ms: null }, { onConflict: 'user_id,item', ignoreDuplicates: true });
@@ -332,6 +361,9 @@ if (typeof Deno !== 'undefined' && Deno.serve) {
     try {
       return await handle(req);
     } catch (e) {
+      if (/playground/i.test(String(e)) || (e instanceof DOMException && e.name === 'TimeoutError')) {
+        return new Response(JSON.stringify({ error: 'playground', retry: true }), { status: 503, headers: { ...cors(req.headers.get('Origin')), 'Content-Type': 'application/json', 'Retry-After': '30' } });
+      }
       return new Response(JSON.stringify({ error: String(e) }), { status: 500, headers: { ...cors(req.headers.get('Origin')), 'Content-Type': 'application/json' } });
     }
   });

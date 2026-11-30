@@ -470,5 +470,7 @@
   "bug.rank_guest": "To appear here: sign in and join the leaderboard before starting the clock.",
   "bug.rank_join": "To appear here: join the leaderboard from your profile before starting the clock.",
   "bug.server_late": "Fixed, but the server counted more than five minutes: this time does not count on today's leaderboard.",
-  "bug.server_no_start": "The server did not see the clock start (started while signed out?): this game does not count on today's leaderboard."
+  "bug.server_no_start": "The server did not see the clock start (started while signed out?): this game does not count on today's leaderboard.",
+  "site.playground_down": "The Rust Playground (the online compiler) is not responding. Your code is not the problem: try again in a minute.",
+  "site.server_too_fast": "Passed, but too fast to have been typed by hand: the server counts it as out of time, with no record."
 }
