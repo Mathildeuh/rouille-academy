@@ -1,9 +1,24 @@
 // ⏱️ Défi : Le chiffre de César
 //
-// Décale chaque lettre ASCII (a-z, A-Z) de `decalage` positions dans
-// l'alphabet, en revenant au début après z. La casse est conservée,
-// les autres caractères sont inchangés.
-// Indice : (c as u8 - b'a' + decalage) % 26 + b'a'
+// ## Énoncé
+// Écris `cesar(texte, decalage)`, qui chiffre le texte en décalant chaque
+// lettre de `decalage` places dans l'alphabet.
+// - Après `z`, on repart à `a` : `x` décalé de 3 donne `a`.
+// - Les majuscules restent majuscules, les minuscules restent minuscules.
+// - Tout le reste (espaces, chiffres, ponctuation, accents) ne bouge pas.
+//
+// ## Exemples
+// ```
+// cesar("abc", 1)               → "bcd"
+// cesar("xyz", 3)               → "abc"
+// cesar("Bonjour, Ferris !", 3) → "Erqmrxu, Ihuulv !"
+// ```
+//
+// ## Piste
+// Parcours `texte.chars()`. Pour une minuscule `c` :
+// `((c as u8 - b'a' + decalage) % 26 + b'a') as char`.
+// Même chose avec `b'A'` pour les majuscules (`c.is_ascii_lowercase()`,
+// `c.is_ascii_uppercase()`).
 
 fn cesar(texte: &str, decalage: u8) -> String {
     todo!()

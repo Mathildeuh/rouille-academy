@@ -1422,13 +1422,32 @@ function pageDefis() {
     }).join('') + '</ol></div>';
 }
 
+/** Énoncé d'un défi : les commentaires en tête du fichier (sans la ligne de titre), en Markdown. */
+function defiBrief(src) {
+  const out = [];
+  for (const line of String(src || '').replace(/\r/g, '').split('\n')) {
+    if (!line.startsWith('//')) break;
+    out.push(line.replace(/^\/\/ ?/, ''));
+  }
+  if (out.length && /^⏱/.test(out[0])) out.shift();
+  return out.join('\n').trim();
+}
+
 async function pageDefi(id) {
   const d = (S.course.defis || []).find((x) => x.id === id);
   if (!d) return pageDefis();
   app.innerHTML = '<div class="container page" id="defi"><p><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
     '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p></div>' +
+    '<div class="well brief lesson" id="brief"></div>' +
     '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(d.time) + '</span><br><small class="muted">' + esc(t('site.time')) + ', ' + esc(t('site.difficulty', { n: d.difficulty })) + '</small></div>' +
     '<p>' + esc(t('site.defi_ready')) + '</p></div></div>';
+  fetch('course/' + S.lang + '/' + d.file, FRESH).then((r) => (r.ok ? r.text() : '')).then((src) => {
+    const box = $('#brief');
+    if (!box) return;
+    const md = defiBrief(src);
+    if (md) box.innerHTML = markdown(md);
+    else box.remove();
+  }).catch(() => { const box = $('#brief'); if (box) box.remove(); });
   const go = h('<button class="btn primary" type="button">' + esc(t('site.defi_go')) + '</button>');
   $('#intro').appendChild(h('<div></div>')).appendChild(go);
   go.onclick = async () => {
@@ -1447,6 +1466,9 @@ async function pageDefi(id) {
       return toast(esc(e.message));
     }
     $('#intro').remove();
+    // En ligne, les tests du défi ne sont pas modifiables (comme pour les exercices).
+    let tests = '';
+    if (S.mode !== 'local') [code, tests] = splitTests(code);
     const area = h('<div><div class="defi-bar"><span class="timer" id="timer" role="timer"></span><span class="row" id="dbar"></span></div>' +
       '<div class="split"><div id="ded"></div><div class="out" id="dout" aria-live="polite">' + esc(t('site.defi_help')) + '</div></div></div>');
     $('#defi').appendChild(area);
@@ -1473,8 +1495,11 @@ async function pageDefi(id) {
             out.innerHTML = resultHtml(Object.assign({ id: d.title }, r));
           }
         } else {
-          const r = await execute(ed.value(), true);
-          if (r.status === 'success' && !/FAILED|panicked/.test(r.output)) {
+          const mine = splitTests(ed.value())[0];
+          const why = tamperReason(mine);
+          if (why) throw new Error(why);
+          const r = await execute(mine + '\n' + tests, true);
+          if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
             stopTimers();
             const el = Math.floor((Date.now() - start) / 1000);
             const best = local.get('defis', {});
@@ -1492,6 +1517,10 @@ async function pageDefi(id) {
     };
     const ed = editor(code, verify);
     $('#ded').appendChild(ed);
+    if (tests) {
+      $('#ded').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary>' +
+        '<pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+    }
     const bCheck = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
     bCheck.onclick = verify;
     const bQuit = h('<button class="btn" type="button">' + esc(t('vs.lens.abandon')) + '</button>');

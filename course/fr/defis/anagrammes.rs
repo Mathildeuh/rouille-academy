@@ -1,8 +1,22 @@
 // ⏱️ Défi : Anagrammes
 //
-// Deux mots sont des anagrammes s'ils utilisent exactement les mêmes lettres
-// (sans tenir compte de la casse ni des espaces).
-// Un mot n'est pas l'anagramme de lui-même.
+// ## Énoncé
+// Écris `sont_anagrammes(a, b)`, qui dit si les deux textes utilisent
+// exactement les mêmes lettres, chacune le même nombre de fois.
+// - Ignore les majuscules et les espaces.
+// - Un mot n'est pas l'anagramme de lui-même : `"rust"` et `"Rust"` → `false`.
+//
+// ## Exemples
+// ```
+// sont_anagrammes("chien", "niche") → true
+// sont_anagrammes("Marie", "aimer") → true
+// sont_anagrammes("aab", "abb")     → false (pas autant de a et de b)
+// sont_anagrammes("rust", "Rust")   → false (c'est le même mot)
+// ```
+//
+// ## Piste
+// Mets chaque texte en minuscules sans espaces. S'ils sont égaux, c'est le
+// même mot. Sinon, trie leurs lettres (`Vec<char>` puis `.sort()`) et compare.
 
 fn sont_anagrammes(a: &str, b: &str) -> bool {
     todo!()

@@ -1,8 +1,25 @@
 // ⏱️ Défi : Les mots les plus fréquents
 //
-// Renvoie les `n` mots les plus fréquents du texte (en minuscules), du plus
-// fréquent au moins fréquent ; à fréquence égale, par ordre alphabétique.
-// Les mots sont séparés par des espaces ; ignore la ponctuation . , ! ?
+// ## Énoncé
+// Écris `top_mots(texte, n)`, qui renvoie les `n` mots les plus fréquents du
+// texte, avec leur nombre d'apparitions : `Vec<(mot, nombre)>`.
+// - Les mots sont séparés par des espaces et comptés en minuscules.
+// - Enlève la ponctuation `.` `,` `!` `?` collée aux mots.
+// - Du plus fréquent au moins fréquent ; à égalité, par ordre alphabétique.
+// - S'il y a moins de `n` mots différents, renvoie-les tous. Texte vide : `[]`.
+//
+// ## Exemples
+// ```
+// top_mots("Le chat et le chien, et LE poisson !", 2)
+//   → [("le", 3), ("et", 2)]
+// top_mots("b a c b a c d", 3)
+//   → [("a", 2), ("b", 2), ("c", 2)]
+// ```
+//
+// ## Piste
+// Compte avec un `HashMap<String, usize>` (`*compte.entry(mot).or_insert(0) += 1`).
+// Mets le résultat dans un `Vec`, trie avec `sort_by` : nombre décroissant
+// (`b.1.cmp(&a.1)`), puis mot croissant (`.then(a.0.cmp(&b.0))`). Garde `n` éléments.
 
 fn top_mots(texte: &str, n: usize) -> Vec<(String, usize)> {
     todo!()

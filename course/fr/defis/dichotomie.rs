@@ -1,8 +1,24 @@
 // ⏱️ Défi : Recherche dichotomique
 //
-// Dans un tableau TRIÉ, trouve la position de `cible` en coupant
-// l'intervalle de recherche en deux à chaque étape (O(log n)).
-// N'utilise pas `binary_search` ni `position` : c'est le défi !
+// ## Énoncé
+// Écris `chercher(v, cible)`, qui renvoie la position de `cible` dans le
+// tableau `v`, déjà trié du plus petit au plus grand :
+// - `Some(position)` si la cible y est ;
+// - `None` sinon (y compris pour un tableau vide).
+// Interdit : `binary_search`, `position`, `contains` ou un parcours case par
+// case. Il faut couper la zone de recherche en deux à chaque étape.
+//
+// ## Exemples
+// ```
+// chercher(&[1, 3, 5, 7, 9], 7) → Some(3)
+// chercher(&[1, 3, 5], 4)       → None
+// chercher(&[], 1)              → None
+// ```
+//
+// ## Piste
+// Garde deux bornes `debut` et `fin` (la zone `debut..fin`). Regarde l'élément
+// du milieu : trop petit, cherche à droite ; trop grand, cherche à gauche.
+// Avec `fin` exclue, tu évites les soustractions qui passent sous zéro (`usize`).
 
 fn chercher(v: &[i32], cible: i32) -> Option<usize> {
     todo!()
