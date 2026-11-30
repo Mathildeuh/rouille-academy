@@ -5,4 +5,6 @@
 window.ROUILLE_CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
+  // Adresse du site en ligne. L'extension VS Code y lit config.js quand ce fichier-ci est vide.
+  siteUrl: 'https://mathildeuh.github.io/rouille-academy/',
 };

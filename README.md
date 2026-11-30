@@ -29,7 +29,8 @@ Cette commande construit et installe l'extension **Rouille Academy**. Recharge e
 - **des corrections rapides** (💡 ou Ctrl+.) : appliquer la suggestion du compilateur, ou lire l'explication de l'erreur ;
 - **le coach** : il repère en direct les habitudes peu idiomatiques (`unwrap()` partout, `&String` en paramètre, `.len() == 0`…) et propose la version idiomatique ;
 - **des boutons au-dessus du code** : ▶ Vérifier · 💡 Indice · 📖 Leçon · 🔑 Solution ;
-- **ton niveau, ton XP et ta série de jours** dans la barre d'état.
+- **ton niveau, ton XP et ta série de jours** dans la barre d'état ;
+- **la connexion GitHub ou Discord** (si les comptes sont activés) : ta progression VS Code et celle du site en ligne se synchronisent, sans lancer le site en local.
 
 Raccourcis : `Ctrl+Alt+Entrée` pour vérifier, `Ctrl+Alt+H` pour un indice.
 
@@ -43,7 +44,7 @@ cargo rouille site
 
 Le site s'ouvre dans ton navigateur, en local uniquement. Il propose les leçons, les quiz, un **playground** pour tester du code, les **défis chronométrés**, un dictionnaire des erreurs et ton profil avec tes badges.
 
-Le même site peut être publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org), et la progression (XP, niveau, série) reste enregistrée dans le navigateur. Les mini-projets, les badges et l'extension VS Code demandent la version locale. Une connexion GitHub ou Discord, facultative, peut aussi sauvegarder cette progression dans un compte : voir [docs/COMPTES.md](docs/COMPTES.md).
+Le même site peut être publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org), et la progression (XP, niveau, série) reste enregistrée dans le navigateur. Les mini-projets et les badges demandent la version locale. Une connexion GitHub ou Discord, facultative, sauvegarde cette progression dans un compte, partagé avec l'extension VS Code : voir [docs/COMPTES.md](docs/COMPTES.md).
 
 ### 3. Dans le terminal
 

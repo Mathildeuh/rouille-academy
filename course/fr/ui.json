@@ -252,5 +252,22 @@
   "site.step2": "Ferris explique",
   "site.step3": "Tu corriges",
   "site.replay_err": "Le compilateur refuse : erreur {code}, {title}.",
-  "site.out_empty": "Le résultat s'affichera ici. Appuie sur « Exécuter »."
+  "site.out_empty": "Le résultat s'affichera ici. Appuie sur « Exécuter ».",
+  "vs.account_pick": "Te connecter à Rouille Academy (via {host})",
+  "vs.account_off": "Les comptes ne sont pas activés pour ce dépôt. Voir docs/COMPTES.md.",
+  "vs.account_wait": "Termine la connexion dans ton navigateur, puis accepte le retour vers VS Code.",
+  "vs.account_ok": "Connecté en tant que {name}. Ta progression est synchronisée avec le site en ligne.",
+  "vs.account_fail": "Connexion impossible : {msg}",
+  "vs.account_as": "Connecté : {name}",
+  "vs.account_out": "Se connecter pour synchroniser",
+  "vs.account_sync": "Synchroniser maintenant",
+  "vs.account_synced": "Progression synchronisée avec le site.",
+  "vs.account_sync_fail": "Synchro impossible : {msg}",
+  "vs.account_logout": "Se déconnecter",
+  "vs.account_bye": "Déconnecté. Ta progression reste sur cet ordinateur, dans .rouille/.",
+  "vs.account_expired": "Ta session a expiré : reconnecte-toi pour reprendre la synchro.",
+  "vs.site_online": "Site en ligne",
+  "vs.site_online_detail": "Ta progression y est synchronisée si tu es connecté·e",
+  "vs.site_local": "Site local",
+  "vs.site_local_detail": "Lance cargo rouille site : projets, badges, sans compte"
 }

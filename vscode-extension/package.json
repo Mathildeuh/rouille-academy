@@ -21,7 +21,8 @@
     "rustlings"
   ],
   "activationEvents": [
-    "workspaceContains:course/*/course.json"
+    "workspaceContains:course/*/course.json",
+    "onUri"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -111,6 +112,27 @@
         "category": "Rouille"
       },
       {
+        "command": "rouille.account",
+        "title": "%cmd.account%",
+        "category": "Rouille",
+        "icon": "$(account)"
+      },
+      {
+        "command": "rouille.login",
+        "title": "%cmd.login%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.sync",
+        "title": "%cmd.sync%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.logout",
+        "title": "%cmd.logout%",
+        "category": "Rouille"
+      },
+      {
         "command": "rouille.refresh",
         "title": "%cmd.refresh%",
         "category": "Rouille",
@@ -135,9 +157,14 @@
           "group": "navigation@3"
         },
         {
-          "command": "rouille.refresh",
+          "command": "rouille.account",
           "when": "view == rouilleParcours",
           "group": "navigation@4"
+        },
+        {
+          "command": "rouille.refresh",
+          "when": "view == rouilleParcours",
+          "group": "navigation@5"
         }
       ],
       "editor/title": [

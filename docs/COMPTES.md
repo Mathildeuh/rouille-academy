@@ -1,6 +1,6 @@
 # Comptes GitHub et Discord (version en ligne)
 
-La version en ligne du site (GitHub Pages) peut proposer une connexion **GitHub** ou **Discord**. Une fois connecté, la progression (exercices réussis, quiz, records des défis, jours joués) est sauvegardée dans le compte et retrouvée sur tous les appareils.
+La version en ligne du site (GitHub Pages) et l'extension VS Code peuvent proposer une connexion **GitHub** ou **Discord**. Une fois connecté, la progression (exercices réussis, quiz, records des défis, jours joués) est sauvegardée dans le compte et retrouvée sur tous les appareils : on peut faire les exercices dans VS Code et retrouver sa progression sur le site en ligne, sans lancer `cargo rouille site`.
 
 Tant que rien n'est configuré, le site marche exactement comme avant : la progression reste dans le navigateur et le bouton « Connexion » n'apparaît pas.
 
@@ -23,7 +23,10 @@ La version installée (`cargo rouille site`) n'en a pas besoin : sa progression 
 3. Dans **SQL Editor**, colle le contenu de `supabase/schema.sql` et exécute-le.
 4. Dans **Authentication → URL Configuration** :
    - **Site URL** : `https://mathildeuh.github.io/rouille-academy/`
-   - **Redirect URLs** : ajoute la même adresse, plus `http://127.0.0.1:8099/` si tu veux tester en local.
+   - **Redirect URLs** : ajoute la même adresse, puis le retour vers VS Code :
+     - `vscode://rouille-academy.rouille-academy/auth`
+     - si besoin, la même adresse pour les autres éditeurs : `vscode-insiders://…`, `cursor://…`, `vscodium://…`
+     - `http://127.0.0.1:8099/` si tu veux tester le site en local.
 
 L'adresse de retour OAuth de Supabase, utile pour les deux étapes suivantes, est :
 `https://xxxx.supabase.co/auth/v1/callback`
@@ -53,8 +56,31 @@ Au choix :
 
 Recharge le site : le bouton **Connexion** apparaît en haut à droite.
 
+Dans VS Code, l'extension lit `site/config.js` du dépôt. S'il est vide, elle lit le `config.js` du site en ligne (l'adresse `siteUrl` de `site/config.js`). Les deux options marchent donc.
+
+### 5. Se connecter depuis VS Code
+
+1. Recharge VS Code (ou relance `cargo rouille vscode` pour installer la nouvelle version de l'extension).
+2. Clique sur **Connexion** dans la barre d'état (ou sur l'icône 👤 du panneau Rouille Academy), puis choisis GitHub ou Discord. Le nom du serveur Supabase est affiché : vérifie que c'est le tien.
+3. Le navigateur s'ouvre. Accepte, puis accepte d'ouvrir VS Code.
+4. La progression de `.rouille/` et celle du compte sont fusionnées, puis synchronisées à chaque exercice réussi et à chaque retour dans VS Code.
+
+Si le navigateur arrive sur le site au lieu de revenir dans VS Code, l'adresse `vscode://rouille-academy.rouille-academy/auth` manque dans les **Redirect URLs** de Supabase.
+
+Le bouton 🌐 du panneau propose maintenant le site en ligne (progression synchronisée) ou le site local.
+
+## Sécurité
+
+- **Aucun secret dans le dépôt.** Seules l'URL du projet et la clé « anon » sont publiques. Les secrets OAuth de GitHub et Discord restent dans Supabase ; la clé `service_role` n'est jamais utilisée.
+- **Chacun ne voit que sa ligne.** Les règles RLS de `supabase/schema.sql` limitent la lecture et l'écriture à `auth.uid() = user_id`.
+- **Connexion PKCE**, sur le site comme dans VS Code. Le code renvoyé par le navigateur ne sert à rien sans un vérificateur aléatoire qui ne quitte jamais l'éditeur. VS Code refuse tout retour qu'il n'a pas demandé, ou demandé il y a plus de 10 minutes.
+- **Jetons dans le trousseau du système.** VS Code range le jeton de renouvellement dans le stockage sécurisé de l'OS (SecretStorage), jamais dans un fichier ni dans `.rouille/`. Le jeton d'accès reste en mémoire. « Se déconnecter » révoque la session chez Supabase et efface le jeton.
+- **HTTPS obligatoire** pour parler à Supabase.
+- **Données vérifiées.** Avant d'écrire dans `.rouille/progress.json`, l'extension garde seulement les exercices, quiz et défis qui existent dans le cours, avec des nombres et des dates valides.
+
 ## Bon à savoir
 
 - Sur l'offre gratuite, Supabase met un projet en pause après une semaine sans aucune activité. Un clic dans le tableau de bord le réveille.
+- Les indices et solutions consultés restent locaux (ils ne sont pas synchronisés).
 - Les données gardées : l'identifiant du compte, le nom et l'avatar fournis par GitHub ou Discord, et un objet JSON de progression (256 Ko maximum).
 - Supprimer un compte dans **Authentication → Users** supprime aussi sa progression (`on delete cascade`).

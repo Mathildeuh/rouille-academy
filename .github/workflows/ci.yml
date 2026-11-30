@@ -47,6 +47,11 @@ jobs:
       - name: Extension VS Code (faux vscode + vraie CLI)
         if: matrix.os == 'ubuntu-latest'
         run: node vscode-extension/test/harness.js
+      - name: Comptes de l'extension (faux Supabase)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          node --check vscode-extension/account.js
+          node vscode-extension/test/account.js
 
   pages:
     name: GitHub Pages

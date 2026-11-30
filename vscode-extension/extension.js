@@ -7,6 +7,7 @@ const vscode = require('vscode');
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const A = require('./account');
 
 let root = null;
 let course = { chapters: [], defis: [] };
@@ -557,11 +558,172 @@ function explain(code) {
   vscode.window.showInformationMessage('🦀 [' + code + '] ' + e.title, { modal: true, detail: e.explain + (e.fix ? '\n\n👉 ' + e.fix : '') });
 }
 
-function openSite() {
+async function openSite() {
+  const online = accountCfg.siteUrl;
+  if (online) {
+    const pick = await vscode.window.showQuickPick([
+      { label: '$(globe) ' + t('vs.site_online'), detail: t('vs.site_online_detail'), v: 'online' },
+      { label: '$(terminal) ' + t('vs.site_local'), detail: t('vs.site_local_detail'), v: 'local' },
+    ]);
+    if (!pick) return;
+    if (pick.v === 'online') return vscode.env.openExternal(vscode.Uri.parse(online));
+  }
   const term = vscode.window.terminals.find((x) => x.name === 'Rouille Academy — site') ||
     vscode.window.createTerminal({ name: 'Rouille Academy — site', cwd: root });
   term.show(true);
   term.sendText('cargo rouille site');
+}
+
+// ------------------------------------------------------------------ compte (GitHub ou Discord, via Supabase)
+
+let acct = null;
+let accountCfg = { url: '', key: '', siteUrl: '' };
+let acctItem = null;
+let extId = 'rouille-academy.rouille-academy';
+let syncing = null;
+let syncAgain = false;
+let syncTimer = null;
+let lastFocusSync = 0;
+
+/** Projet Supabase : site/config.js du dépôt, sinon config.js du site en ligne (rempli par la CI). */
+async function loadAccountConfig() {
+  const file = A.readConfigFile(root);
+  if (file.url && file.key) return file;
+  if (file.siteUrl) {
+    try {
+      const r = await A.request('GET', new URL('config.js', file.siteUrl).toString(), { timeout: 8000 });
+      if (r.status === 200) {
+        const remote = A.parseConfig(r.text);
+        if (remote.url && remote.key) return Object.assign(remote, { siteUrl: file.siteUrl });
+      }
+    } catch (e) {
+      output.appendLine('[compte] config en ligne illisible : ' + e.message);
+    }
+  }
+  return file;
+}
+
+function updateAccountItem() {
+  if (!acctItem) return;
+  if (!acct || !acct.enabled) return acctItem.hide();
+  if (acct.user) {
+    acctItem.text = (syncing ? '$(sync~spin) ' : '$(cloud) ') + acct.name;
+    acctItem.tooltip = t('vs.account_as', { name: acct.name }) + ' (' + acct.provider + ')';
+  } else {
+    acctItem.text = '$(account) ' + t('site.login');
+    acctItem.tooltip = t('vs.account_out');
+  }
+  acctItem.show();
+}
+
+async function login() {
+  if (!acct || !acct.enabled) return vscode.window.showInformationMessage(t('vs.account_off'));
+  const pick = await vscode.window.showQuickPick(
+    [
+      { label: '$(github) ' + t('site.login_github'), v: 'github' },
+      { label: '$(comment-discussion) ' + t('site.login_discord'), v: 'discord' },
+    ],
+    { placeHolder: t('vs.account_pick', { host: acct.host }) }
+  );
+  if (!pick) return;
+  const back = await vscode.env.asExternalUri(vscode.Uri.parse(vscode.env.uriScheme + '://' + extId + '/auth'));
+  const url = acct.beginLogin(pick.v, back.toString(true));
+  // Chaîne et non Uri : Uri.parse réencoderait la requête (redirect_to, code_challenge).
+  await vscode.env.openExternal(url);
+  vscode.window.showInformationMessage(t('vs.account_wait'));
+}
+
+async function finishLogin(query) {
+  try {
+    await acct.finishLogin(query);
+    updateAccountItem();
+    vscode.window.showInformationMessage(t('vs.account_ok', { name: acct.name }));
+    await syncNow(true);
+  } catch (e) {
+    output.appendLine('[compte] ' + e.message);
+    vscode.window.showErrorMessage(t('vs.account_fail', { msg: e.message }));
+  }
+}
+
+async function logout() {
+  if (!acct) return;
+  await acct.logout();
+  updateAccountItem();
+  vscode.window.showInformationMessage(t('vs.account_bye'));
+}
+
+async function accountMenu() {
+  if (!acct || !acct.enabled) return vscode.window.showInformationMessage(t('vs.account_off'));
+  if (!acct.user) return login();
+  const pick = await vscode.window.showQuickPick(
+    [
+      { label: '$(sync) ' + t('vs.account_sync'), v: 'sync' },
+      { label: '$(globe) ' + t('vs.site_online'), v: 'site' },
+      { label: '$(sign-out) ' + t('vs.account_logout'), v: 'logout' },
+    ],
+    { placeHolder: t('vs.account_as', { name: acct.name }) }
+  );
+  if (!pick) return;
+  if (pick.v === 'sync') return syncNow(false);
+  if (pick.v === 'site' && accountCfg.siteUrl) return vscode.env.openExternal(vscode.Uri.parse(accountCfg.siteUrl));
+  if (pick.v === 'logout') return logout();
+}
+
+/** Fusionne .rouille/progress.json et le compte, dans les deux sens. Une seule synchro à la fois. */
+async function syncNow(quiet) {
+  if (!acct || !acct.user) {
+    if (!quiet) return login();
+    return;
+  }
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    updateAccountItem();
+    try {
+      const r = await acct.sync(path.join(root, '.rouille', 'progress.json'), course);
+      if (r.pulled) runCli(['stats']).then((s) => { stats = s; refreshAll(); }).catch(() => refreshAll());
+      if (!quiet) vscode.window.setStatusBarMessage('$(check) ' + t('vs.account_synced'), 4000);
+    } catch (e) {
+      output.appendLine('[compte] ' + e.message);
+      if (e.status === 401) vscode.window.showWarningMessage(t('vs.account_expired'));
+      else if (!quiet) vscode.window.showWarningMessage(t('vs.account_sync_fail', { msg: e.message }));
+    }
+  })();
+  try {
+    await syncing;
+  } finally {
+    syncing = null;
+    updateAccountItem();
+  }
+  if (syncAgain) {
+    syncAgain = false;
+    return syncNow(true);
+  }
+}
+
+function scheduleSync() {
+  if (!acct || !acct.user) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow(true), 2000);
+}
+
+async function setupAccount(context) {
+  if (context.extension && context.extension.id) extId = context.extension.id;
+  accountCfg = await loadAccountConfig();
+  acct = new A.Account(accountCfg, context.secrets);
+  updateAccountItem();
+  if (!acct.enabled) return;
+  try {
+    if (await acct.restore()) {
+      updateAccountItem();
+      await syncNow(true);
+    }
+  } catch (e) {
+    output.appendLine('[compte] ' + e.message);
+  }
+  updateAccountItem();
 }
 
 // ------------------------------------------------------------------ défis
@@ -676,6 +838,8 @@ function activate(context) {
   statusItem.show();
   defiItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
   defiItem.command = 'rouille.defiCheck';
+  acctItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 98);
+  acctItem.command = 'rouille.account';
   tree = new Parcours();
   lenses = new Lenses();
 
@@ -699,6 +863,10 @@ function activate(context) {
   reg('rouille.defiStart', (id) => defiStart(typeof id === 'string' ? id : null));
   reg('rouille.defiCheck', defiCheck);
   reg('rouille.defiAbandon', defiAbandon);
+  reg('rouille.login', login);
+  reg('rouille.logout', logout);
+  reg('rouille.sync', () => syncNow(false));
+  reg('rouille.account', accountMenu);
   reg('rouille.refresh', () => {
     loadCourse();
     vscode.workspace.textDocuments.forEach(lintDoc);
@@ -711,6 +879,20 @@ function activate(context) {
     output,
     statusItem,
     defiItem,
+    acctItem,
+    // Retour de la connexion : vscode://rouille-academy.rouille-academy/auth?code=…
+    vscode.window.registerUriHandler({
+      handleUri(uri) {
+        if (uri.path === '/auth' && acct) finishLogin(uri.query);
+      },
+    }),
+    // De retour dans VS Code (après des exercices sur le site, par exemple) : récupère la progression du compte.
+    vscode.window.onDidChangeWindowState((w) => {
+      if (!w.focused || !acct || !acct.enabled || Date.now() - lastFocusSync < 60000) return;
+      lastFocusSync = Date.now();
+      if (acct.user) syncNow(true);
+      else acct.restore().then((ok) => ok && syncNow(true), () => {}).finally(updateAccountItem);
+    }),
     vscode.window.registerTreeDataProvider('rouilleParcours', tree),
     vscode.languages.registerCodeActionsProvider(sel, new QuickFixes(), {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
@@ -739,6 +921,7 @@ function activate(context) {
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, '.rouille/progress.json'));
   const onProgress = () => {
     runCli(['stats']).then((s) => { stats = s; refreshAll(); }).catch(() => refreshAll());
+    scheduleSync();
   };
   watcher.onDidChange(onProgress);
   watcher.onDidCreate(onProgress);
@@ -746,6 +929,7 @@ function activate(context) {
 
   vscode.workspace.textDocuments.forEach(lintDoc);
   refreshAll();
+  setupAccount(context).catch((e) => output.appendLine('[compte] ' + e.message));
 
   // Première compilation de la CLI (peut prendre quelques secondes).
   vscode.window.withProgress(
@@ -781,6 +965,7 @@ function activate(context) {
 
 function deactivate() {
   stopDefiTimer();
+  clearTimeout(syncTimer);
 }
 
 module.exports = { activate, deactivate };

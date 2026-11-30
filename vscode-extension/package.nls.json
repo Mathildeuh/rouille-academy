@@ -16,5 +16,9 @@
   "cmd.refresh": "Rafraîchir",
   "cfg.checkOnSave": "Vérifie automatiquement l'exercice à chaque sauvegarde.",
   "cfg.coach": "Affiche en direct les conseils pédagogiques du coach (bonnes pratiques Rust).",
-  "cfg.coachInTests": "Applique aussi le coach dans les modules de tests."
+  "cfg.coachInTests": "Applique aussi le coach dans les modules de tests.",
+  "cmd.account": "Mon compte (synchro avec le site)",
+  "cmd.login": "Se connecter avec GitHub ou Discord",
+  "cmd.sync": "Synchroniser la progression avec le site",
+  "cmd.logout": "Se déconnecter"
 }

@@ -68,6 +68,8 @@ const vscode = {
     createTerminal: () => ({ show() {}, sendText() {} }),
     showTextDocument: async (d) => ({ document: d }),
     showQuickPick: async () => undefined,
+    registerUriHandler: (h) => { vscode._uri = h; return disp; },
+    onDidChangeWindowState: ev(),
   },
   workspace: {
     workspaceFolders: [{ uri: Uri.file(ROOT) }],
@@ -78,7 +80,7 @@ const vscode = {
     textDocuments: [],
     openTextDocument: async (p) => doc(typeof p === 'string' ? p : p.fsPath),
   },
-  env: { openExternal: async () => true },
+  env: { openExternal: async () => true, uriScheme: 'vscode', asExternalUri: async (u) => u },
 };
 
 function doc(file, text) {
@@ -102,7 +104,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   const ext = require(path.join(EXT, 'extension.js'));
-  const ctx = { subscriptions: [], globalState: { get: () => true, update: async () => {} } };
+  const secrets = new Map();
+  const ctx = {
+    subscriptions: [],
+    globalState: { get: () => true, update: async () => {} },
+    secrets: { get: async (k) => secrets.get(k), store: async (k, v) => { secrets.set(k, v); }, delete: async (k) => { secrets.delete(k); } },
+    extension: { id: 'rouille-academy.rouille-academy' },
+  };
   ext.activate(ctx);
   await sleep(3000);
 
@@ -117,6 +125,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const refs = JSON.stringify(pkg).match(/%[\w.]+%/g) || [];
   for (const r of new Set(refs)) ok(nls[r.slice(1, -1)] !== undefined, 'nls ' + r);
   ok(statusItems[0].text && !/undefined/.test(statusItems[0].text), 'barre d\'état : ' + statusItems[0].text);
+
+  ok(vscode._uri && typeof vscode._uri.handleUri === 'function', 'retour de connexion (vscode://…/auth) enregistré');
+  messages.length = 0;
+  vscode._uri.handleUri({ path: '/auth', query: 'code=vole123' });
+  await sleep(50);
+  ok(!secrets.size && messages.some((m) => m[0] === 'error' && /aucune connexion en cours/.test(m[1])), 'retour de connexion non sollicité refusé');
 
   console.log('▶ Arbre « Parcours »');
   const course = JSON.parse(fs.readFileSync(path.join(ROOT, 'course', 'fr', 'course.json'), 'utf8'));
