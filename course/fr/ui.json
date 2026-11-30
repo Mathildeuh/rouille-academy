@@ -221,6 +221,8 @@
   "site.doc_title": "Rouille Academy, apprendre Rust en jouant",
   "site.loading": "Chargement",
   "site.foot_nav": "Pied de page",
+  "site.sound_on": "Activer les sons",
+  "site.sound_off": "Couper les sons",
   "site.theme_light": "Passer en mode clair",
   "site.theme_dark": "Passer en mode sombre",
   "site.lang_label": "Langue",

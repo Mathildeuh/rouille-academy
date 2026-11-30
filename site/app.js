@@ -896,12 +896,16 @@ async function refreshStats() {
 
 function rewards(r, quiet) {
   // quiet : l'écran de victoire affiche déjà l'XP et le passage de niveau.
-  if (r.xp_gained && !quiet) toast('<b>+' + r.xp_gained + ' XP</b>');
+  if (r.xp_gained && !quiet) { toast('<b>+' + r.xp_gained + ' XP</b>'); sfx('coin', 0.35); }
   if (r.level_up && r.stats && !quiet) {
     toast(esc(t('level_up', { n: r.stats.level, title: r.stats.level_title })), 6000);
     confetti();
+    sfx('level', 0.6);
   }
-  for (const b of r.new_badges || []) toast('<b>' + esc(b.name) + '</b><br><small>' + esc(b.desc) + '</small>', 6000);
+  (r.new_badges || []).forEach((b, i) => {
+    toast('<b>' + esc(b.name) + '</b><br><small>' + esc(b.desc) + '</small>', 6000);
+    sfx('badge', 1 + i * 0.4);
+  });
   if (r.stats) S.stats = r.stats;
   renderHeader();
 }
@@ -974,13 +978,77 @@ function renderHeader() {
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
   if (lang && !lang.firstChild) {
-    lang.innerHTML = themeButton() + langButton();
+    lang.innerHTML = soundButton() + themeButton() + langButton();
     lang.querySelector('[data-lang]').addEventListener('click', (ev) => setLang(ev.currentTarget.dataset.lang));
+    lang.querySelector('[data-sound-toggle]').addEventListener('click', toggleSound);
     lang.querySelector('[data-theme-toggle]').addEventListener('click', toggleTheme);
   }
 }
 
 const PERSON = '<svg class="chip-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+
+// ------------------------------------------------------------------ sons (synthétisés, façon borne d'arcade)
+
+// Chaque son : des notes [fréquence Hz, départ s, durée s, forme, volume]. Aucun fichier audio : tout est
+// généré par Web Audio, à faible volume. Coupables depuis l'en-tête (réglage gardé dans le navigateur).
+const SOUNDS = {
+  win: [[523, 0, 0.09], [659, 0.08, 0.09], [784, 0.16, 0.09], [1047, 0.24, 0.28]],
+  ko: [[220, 0, 0.11], [165, 0.1, 0.24]],
+  coin: [[988, 0, 0.06], [1319, 0.06, 0.2]],
+  level: [[523, 0, 0.1], [523, 0.11, 0.1], [523, 0.22, 0.1], [698, 0.33, 0.16], [880, 0.5, 0.16], [1047, 0.68, 0.4]],
+  badge: [[1568, 0, 0.07, 'triangle'], [2093, 0.07, 0.07, 'triangle'], [2637, 0.14, 0.22, 'triangle']],
+  right: [[880, 0, 0.07], [1175, 0.07, 0.14]],
+  wrong: [[196, 0, 0.18, 'sawtooth', 0.035]],
+  go: [[440, 0, 0.1], [440, 0.3, 0.1], [880, 0.6, 0.28]],
+  tap: [[660, 0, 0.05, 'triangle']],
+};
+const Sfx = { ctx: null };
+function soundOn() {
+  return local.get('sound', true) !== false;
+}
+/** Joue un son ; `pitch` décale toutes les notes (en demi-tons), pour les étoiles qui montent. */
+function sfx(name, delay = 0, pitch = 0) {
+  const notes = SOUNDS[name];
+  if (!notes || !soundOn()) return;
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    const c = Sfx.ctx || (Sfx.ctx = new C());
+    if (c.state === 'suspended') c.resume();
+    const t0 = c.currentTime + 0.01 + delay;
+    const k = Math.pow(2, pitch / 12);
+    for (const [f, start, dur, type = 'square', vol = 0.05] of notes) {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f * k, t0 + start);
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t0 + start);
+      o.stop(t0 + start + dur + 0.03);
+    }
+  } catch (_) { /* pas de son, rien de grave */ }
+}
+
+const SPEAKER = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
+const MUTED = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+
+/** Le bouton montre l'état actuel (haut-parleur ou barré) et dit ce qu'il fait. */
+function soundButton() {
+  const on = soundOn();
+  const label = t(on ? 'site.sound_off' : 'site.sound_on');
+  return '<button type="button" class="lang-btn theme-btn" data-sound-toggle aria-pressed="' + on + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + (on ? SPEAKER : MUTED) + '</button>';
+}
+function toggleSound(ev) {
+  local.set('sound', !soundOn());
+  ev.currentTarget.outerHTML = soundButton();
+  const nb = $('#lang [data-sound-toggle]');
+  nb.addEventListener('click', toggleSound);
+  nb.focus();
+  sfx('tap');
+}
 
 // Thème clair ou sombre : le choix enregistré (appliqué dès index.html), sinon celui du système.
 const SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -1402,6 +1470,9 @@ function victory(e, r) {
   dlg.addEventListener('close', () => setTimeout(() => dlg.remove(), 50));
   dlg.showModal();
   countUp($('.v-xp b', dlg), 0, r.xp_gained, 900);
+  for (let i = 0; i < stars; i++) sfx('tap', 0.35 + i * 0.16, i * 4);
+  sfx('coin', 0.4 + stars * 0.16);
+  if (r.level_up) sfx('level', 0.9 + stars * 0.16);
   const bar = $('.v-bar i', dlg);
   if (bar && s) setTimeout(() => { bar.style.transform = 'scaleX(' + levelPct(s, s.xp) / 100 + ')'; }, reduceMotion() ? 0 : 450);
   if (r.level_up) confetti();
@@ -1878,6 +1949,7 @@ function exerciseCard(e, current) {
       try {
         const r = await post('/api/check/' + encodeURIComponent(e.id));
         res.innerHTML = resultHtml(r);
+        sfx(r.status === 'success' ? 'win' : 'ko');
         if (r.status === 'success') {
           confetti();
           rewards(r, true);
@@ -2016,6 +2088,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
       if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
+        sfx('win');
         const gained = staticDone(e, hintUsed, !!local.get('solution.' + e.id, false));
         verifyOnServer({ action: 'check', kind: 'ex', id: e.id, code: mine, hint: hintUsed, solution: !!local.get('solution.' + e.id, false) })
           .then((v) => { if (v && v.valid === false) res.insertAdjacentHTML('beforeend', serverRefusedHtml(v.reason)); });
@@ -2023,6 +2096,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
         if (gained) { rewards(gained, true); victory(e, gained); }
       } else {
         res.innerHTML = '<div class="out">' + runOutputHtml(r) + '</div>';
+        sfx('ko');
       }
     } catch (err) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
@@ -2116,6 +2190,7 @@ function quizBox(ch) {
       $('[data-retry]', box).onclick = () => { i = 0; score = 0; show(); };
       const xpLine = (n) => { if (n > 0) { const el = $('.qe-xp', box); el.textContent = t('site.quiz_end_xp', { n }); el.hidden = false; } };
       if (perfect) confetti();
+      sfx(perfect ? 'win' : stars >= 2 ? 'coin' : 'tap');
       if (S.mode === 'local') {
         post('/api/quiz/' + encodeURIComponent(ch.id), { score, total: qs.length }).then((r) => { xpLine(r && r.xp_gained); rewards(r); }).catch(() => {});
       } else {
@@ -2146,8 +2221,8 @@ function quizBox(ch) {
       b.onclick = () => {
         box.querySelectorAll('.choice').forEach((x) => { x.disabled = true; });
         if (right) right.classList.add('right');
-        if (j === q.answer) score++;
-        else b.classList.add('wrong');
+        if (j === q.answer) { score++; sfx('right'); }
+        else { b.classList.add('wrong'); sfx('wrong'); }
         if (q.explain) box.appendChild(h('<div class="why">' + inline(q.explain) + '</div>'));
         const nx = h('<button class="btn primary" type="button">' + esc(i + 1 < qs.length ? t('site.next_q') : t('site.finish')) + '</button>');
         nx.onclick = () => { i++; show(); };
@@ -2644,6 +2719,7 @@ async function pageDefi(id) {
       return toast(esc(e.message));
     }
     $('#intro').remove();
+    sfx('go');
     // En ligne, les tests du défi ne sont pas modifiables (comme pour les exercices).
     let tests = '';
     if (S.mode !== 'local') [code, tests] = splitTests(code);
@@ -2686,6 +2762,7 @@ async function pageDefi(id) {
         (inTime ? '' : '<p class="muted">' + esc(t('site.defi_late_tip')) + '</p>') + '</div>';
       out.firstChild.appendChild(actions());
       confetti();
+      sfx('win');
     };
     const verify = async () => {
       out.innerHTML = esc(t('checking_defi'));
@@ -2698,6 +2775,7 @@ async function pageDefi(id) {
             rewards(r);
           } else {
             out.innerHTML = resultHtml(Object.assign({ id: d.title }, r));
+            sfx('ko');
           }
         } else {
           const mine = splitTests(ed.value())[0];
@@ -2728,6 +2806,7 @@ async function pageDefi(id) {
             finish(ms, ms <= d.time * 1000, rec, true);
           } else {
             out.innerHTML = runOutputHtml(r);
+            sfx('ko');
           }
         }
       } catch (e) {
