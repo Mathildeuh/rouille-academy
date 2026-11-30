@@ -382,6 +382,12 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
 .editor textarea, .editor pre { position: absolute; inset: 0; margin: 0; padding: var(--space-md); border: 0; font: inherit; white-space: pre; overflow: auto; tab-size: 4; letter-spacing: 0; }
 .editor textarea { background: transparent; color: transparent; caret-color: var(--color-accent-2); resize: none; outline: none; z-index: 1; }
 .editor pre { pointer-events: none; color: var(--color-ink); }
+.ac { position: absolute; z-index: var(--z-dropdown); margin: 0; padding: var(--space-3xs) 0; list-style: none; min-width: 14rem; max-width: calc(100% - 8px); max-height: 14.5rem; overflow: auto; background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 4px 4px 0 var(--color-rule); font: inherit; }
+.ac[hidden] { display: none; }
+.ac li { display: flex; justify-content: space-between; gap: var(--space-md); padding: 2px var(--space-sm); cursor: pointer; white-space: nowrap; }
+.ac li[aria-selected="true"] { background: var(--color-accent-2); color: var(--color-accent-ink); }
+.ac li[aria-selected="true"] .ac-kind { color: var(--color-accent-ink); }
+.ac-kind { color: var(--color-muted); font-family: var(--font-body, inherit); font-size: var(--text-xs, 0.75rem); align-self: center; }
 .split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-lg) var(--gap-columns); }
 .out { background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-md) var(--space-lg); min-height: var(--editor-h); max-height: var(--editor-h); overflow: auto; font: 0.8125rem/1.5 var(--font-code); white-space: pre-wrap; color: var(--color-ink-2); }
 .out b { color: var(--color-ink); }

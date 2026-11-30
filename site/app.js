@@ -1826,6 +1826,309 @@ function quizBox(ch) {
 
 // ------------------------------------------------------------------ éditeur de code
 
+// ------------------------------------------------------------------ éditeur : comme dans VS Code
+const IND = '    ';
+const PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"' };
+const CLOSERS = new Set([')', ']', '}', '"']);
+
+/** Remplace [a, b) par `text` en gardant l'historique d'annulation (Ctrl+Z), puis place la sélection. */
+function edit(ta, a, b, text, selA, selB = selA) {
+  ta.focus();
+  ta.setSelectionRange(a, b);
+  const ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete');
+  if (!ok) {
+    ta.setRangeText(text, a, b, 'end');
+    ta.dispatchEvent(new Event('input'));
+  }
+  ta.setSelectionRange(selA, selB);
+}
+
+/** Les lignes touchées par la sélection : [début de la première, fin de la dernière]. */
+function lineSpan(v, a, b) {
+  const start = v.lastIndexOf('\n', a - 1) + 1;
+  let end = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b);
+  if (end < 0) end = v.length;
+  return [start, end];
+}
+
+/** Applique `fn` à chaque ligne de la sélection et garde la sélection sur ces lignes. */
+function mapLines(ta, fn) {
+  const v = ta.value;
+  const [a, b] = lineSpan(v, ta.selectionStart, ta.selectionEnd);
+  const lines = v.slice(a, b).split('\n');
+  const out = fn(lines).join('\n');
+  const single = ta.selectionStart === ta.selectionEnd;
+  const shift = out.split('\n')[0].length - lines[0].length;
+  const caret = Math.max(a, ta.selectionStart + shift);
+  edit(ta, a, b, out, single ? caret : a, single ? caret : a + out.length);
+}
+
+/** Est-on dans une chaîne ou un commentaire, sur cette ligne, avant `pos` ? */
+function inStringOrComment(v, pos) {
+  const line = v.slice(v.lastIndexOf('\n', pos - 1) + 1, pos);
+  let str = false;
+  for (let i = 0; i < line.length; i++) {
+    if (!str && line[i] === '/' && line[i + 1] === '/') return true;
+    if (line[i] === '\\') { i++; continue; }
+    if (line[i] === '"') str = !str;
+  }
+  return str;
+}
+
+function editKey(ta, e, onRun) {
+  const v = ta.value;
+  const a = ta.selectionStart;
+  const b = ta.selectionEnd;
+  const before = v[a - 1] || '';
+  const after = v[b] || '';
+  const mod = e.ctrlKey || e.metaKey;
+  // Échap puis Tab : on sort de l'éditeur (Tab ne doit pas piéger le clavier).
+  if (e.key === 'Escape') { ta.dataset.tabOut = '1'; return; }
+  if (e.key !== 'Tab' && e.key !== 'Shift') delete ta.dataset.tabOut;
+
+  if (e.key === 'Enter' && mod) {
+    e.preventDefault();
+    onRun && onRun();
+  } else if (mod && (e.key === '/' || e.code === 'Slash')) {
+    // Ctrl+/ : commente ou décommente les lignes
+    e.preventDefault();
+    mapLines(ta, (lines) => {
+      const used = lines.filter((l) => l.trim());
+      const off = used.length && used.every((l) => /^\s*\/\//.test(l));
+      const pad = Math.min(...used.map((l) => l.match(/^ */)[0].length));
+      return lines.map((l) => !l.trim() ? l : off ? l.replace(/^(\s*)\/\/ ?/, '$1') : l.slice(0, pad) + '// ' + l.slice(pad));
+    });
+  } else if (e.key === 'Tab' && !mod && !e.altKey) {
+    if (ta.dataset.tabOut) { delete ta.dataset.tabOut; return; }
+    e.preventDefault();
+    if (e.shiftKey) mapLines(ta, (lines) => lines.map((l) => l.replace(/^ {1,4}/, '')));
+    else if (a !== b && v.slice(a, b).includes('\n')) mapLines(ta, (lines) => lines.map((l) => (l ? IND + l : l)));
+    else {
+      const col = a - (v.lastIndexOf('\n', a - 1) + 1);
+      const pad = ' '.repeat(4 - (col % 4));
+      edit(ta, a, b, pad, a + pad.length);
+    }
+  } else if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    const lineStart = v.lastIndexOf('\n', a - 1) + 1;
+    const indent = v.slice(lineStart, a).match(/^ */)[0];
+    const last = v.slice(lineStart, a).trimEnd().slice(-1);
+    const opens = last !== '' && '{[('.includes(last);
+    if (opens && after === PAIRS[last]) {
+      // Entrée entre { et } : bloc ouvert, curseur sur la ligne du milieu
+      const text = '\n' + indent + IND + '\n' + indent;
+      edit(ta, a, b, text, a + 1 + indent.length + IND.length);
+    } else {
+      const text = '\n' + indent + (opens ? IND : '');
+      edit(ta, a, b, text, a + text.length);
+    }
+  } else if (e.key === 'Backspace' && !mod && a === b && a > 0) {
+    if (PAIRS[before] && PAIRS[before] === after) {
+      // efface la paire vide d'un coup : (|) → |
+      e.preventDefault();
+      edit(ta, a - 1, a + 1, '', a - 1);
+    } else {
+      const lineStart = v.lastIndexOf('\n', a - 1) + 1;
+      const head = v.slice(lineStart, a);
+      if (head.length && /^ +$/.test(head)) {
+        // dans l'indentation : recule d'un niveau entier
+        e.preventDefault();
+        const n = head.length % 4 || 4;
+        edit(ta, a - n, a, '', a - n);
+      }
+    }
+  } else if (!mod && !e.altKey && e.key.length === 1) {
+    const k = e.key;
+    if (CLOSERS.has(k) && a === b && after === k && (k !== '"' || (inStringOrComment(v, a) && before !== '\\'))) {
+      // on tape le caractère fermant déjà là : on passe dessus
+      e.preventDefault();
+      ta.setSelectionRange(a + 1, a + 1);
+      return;
+    }
+    if (PAIRS[k]) {
+      if (a !== b) {
+        // une sélection : on l'entoure
+        e.preventDefault();
+        edit(ta, a, b, k + v.slice(a, b) + PAIRS[k], a + 1, b + 1);
+        return;
+      }
+      const comment = inStringOrComment(v, a);
+      const free = !after || /[\s)\]};,.]/.test(after);
+      const quoteOk = k !== '"' || (!/[\w"\\]/.test(before) && !comment);
+      if (free && quoteOk && (k === '"' || !comment)) {
+        e.preventDefault();
+        edit(ta, a, b, k + PAIRS[k], a + 1);
+        return;
+      }
+    }
+    if (k === '}' && a === b) {
+      // } seul sur sa ligne : on le ramène au niveau du bloc
+      const lineStart = v.lastIndexOf('\n', a - 1) + 1;
+      const head = v.slice(lineStart, a);
+      if (head.length >= 4 && /^ +$/.test(head)) {
+        e.preventDefault();
+        const n = head.length % 4 || 4;
+        edit(ta, a - n, a, '}', a - n + 1);
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ éditeur : autocomplétion (Ctrl+Espace)
+const AC_MACROS = 'println print eprintln format vec assert assert_eq assert_ne panic todo unimplemented matches write writeln dbg'.split(' ');
+const AC_METHODS = ('len is_empty push pop insert remove get get_mut contains iter iter_mut into_iter map filter filter_map collect sum product count ' +
+  'enumerate zip rev skip take chain flat_map fold any all max min max_by_key min_by_key position find last first nth peekable ' +
+  'unwrap unwrap_or unwrap_or_else unwrap_or_default expect is_some is_none is_ok is_err ok ok_or map_err and_then ' +
+  'clone to_string to_owned as_str chars bytes lines split split_whitespace splitn trim parse starts_with ends_with replace ' +
+  'to_uppercase to_lowercase push_str join entry or_insert or_default keys values sort sort_by sort_by_key dedup retain extend ' +
+  'borrow borrow_mut lock send recv abs pow sqrt min max cmp then').split(' ');
+const AC_PATHS = 'new from default with_capacity clone spawn channel scope'.split(' ');
+
+/** Les suggestions pour le mot en cours : mots-clés, types, macros, méthodes après « . », noms déjà présents dans le code. */
+function acItems(v, pos) {
+  const head = v.slice(0, pos);
+  const word = (head.match(/[A-Za-z_]\w*$/) || [''])[0];
+  const lead = head.slice(0, head.length - word.length);
+  const kind = /\.$/.test(lead) ? 'method' : /::$/.test(lead) ? 'path' : 'any';
+  const seen = new Set();
+  const items = [];
+  const add = (label, k, insert) => {
+    if (seen.has(label) || label === word) return;
+    seen.add(label);
+    items.push({ label, kind: k, insert: insert || label });
+  };
+  const names = [...new Set(v.match(/\b[A-Za-z_]\w{2,}\b/g) || [])];
+  const own = names.filter((n) => !KW.has(n) && !TY.has(n));
+  if (kind === 'method') {
+    AC_METHODS.forEach((m) => add(m, 'method', m + '($)'));
+    own.filter((n) => /^[a-z_]/.test(n)).forEach((n) => add(n, 'name'));
+  } else if (kind === 'path') {
+    AC_PATHS.forEach((m) => add(m, 'method', m + '($)'));
+    own.forEach((n) => add(n, 'name'));
+  } else {
+    names.forEach((n) => add(n, KW.has(n) ? 'keyword' : TY.has(n) ? 'type' : 'name'));
+    [...KW].forEach((k) => add(k, 'keyword'));
+    [...TY].forEach((k) => add(k, 'type'));
+    AC_MACROS.forEach((m) => add(m + '!', 'macro', m === 'vec' ? 'vec![$]' : m === 'matches' ? 'matches!($)' : m + '!($)'));
+  }
+  const w = word.toLowerCase();
+  const fuzzy = (label) => {
+    let i = 0;
+    for (const c of label.toLowerCase()) if (c === w[i]) i++;
+    return i === w.length;
+  };
+  const score = (it) => (it.label.startsWith(word) ? 0 : it.label.toLowerCase().startsWith(w) ? 1 : 2) * 10 + ((it.kind === 'name') === (kind === 'any') ? 0 : 1);
+  return {
+    word,
+    items: items.filter((it) => !word || fuzzy(it.label)).sort((x, y) => score(x) - score(y) || (word ? x.label.length - y.label.length || x.label.localeCompare(y.label) : 0)).slice(0, 8),
+  };
+}
+
+/** Branche la liste de suggestions sur un éditeur. */
+function autocomplete(el, ta) {
+  const list = h('<ul class="ac" role="listbox" id="ac-' + Math.random().toString(36).slice(2, 8) + '" hidden></ul>');
+  el.appendChild(list);
+  ta.setAttribute('aria-autocomplete', 'list');
+  ta.setAttribute('aria-controls', list.id);
+  let state = null;
+  let mute = false;
+  const close = () => {
+    state = null;
+    list.hidden = true;
+    ta.removeAttribute('aria-activedescendant');
+    ta.setAttribute('aria-expanded', 'false');
+  };
+  const caretXY = () => {
+    const cs = getComputedStyle(ta);
+    const before = ta.value.slice(0, ta.selectionStart).split('\n');
+    const probe = document.createElement('span');
+    probe.textContent = 'MMMMMMMMMM';
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + cs.font;
+    el.appendChild(probe);
+    const cw = probe.getBoundingClientRect().width / 10;
+    probe.remove();
+    const lh = parseFloat(cs.lineHeight) || 20;
+    return {
+      x: parseFloat(cs.paddingLeft) + before[before.length - 1].length * cw - ta.scrollLeft,
+      y: parseFloat(cs.paddingTop) + (before.length - 1) * lh - ta.scrollTop,
+      lh,
+    };
+  };
+  const render = () => {
+    list.innerHTML = state.items.map((it, i) => '<li role="option" id="' + list.id + '-' + i + '"' + (i === state.at ? ' aria-selected="true"' : '') + '>' +
+      '<span class="ac-label">' + esc(it.label) + '</span><span class="ac-kind">' + esc(t('site.ac.' + it.kind)) + '</span></li>').join('');
+    ta.setAttribute('aria-activedescendant', list.id + '-' + state.at);
+    const sel = list.children[state.at];
+    if (sel) sel.scrollIntoView({ block: 'nearest' });
+  };
+  const open = (force) => {
+    const pos = ta.selectionStart;
+    if (pos !== ta.selectionEnd || inStringOrComment(ta.value, pos)) return close();
+    const r = acItems(ta.value, pos);
+    const trigger = /(\.|::)$/.test(ta.value.slice(0, pos - r.word.length));
+    if (!r.items.length || (!force && r.word.length < 2 && !trigger)) return close();
+    state = { items: r.items, at: 0, word: r.word };
+    list.hidden = false;
+    ta.setAttribute('aria-expanded', 'true');
+    render();
+    const { x, y, lh } = caretXY();
+    const below = y + lh + list.offsetHeight < el.clientHeight;
+    list.style.left = Math.max(4, Math.min(x, el.clientWidth - list.offsetWidth - 4)) + 'px';
+    list.style.top = (below ? y + lh + 4 : Math.max(4, y - list.offsetHeight - 4)) + 'px';
+  };
+  const accept = () => {
+    const it = state.items[state.at];
+    const pos = ta.selectionStart;
+    const start = pos - state.word.length;
+    let text = it.insert;
+    let caret = text.indexOf('$');
+    text = text.replace('$', '');
+    // pas de parenthèses en double si elles sont déjà là
+    if (caret >= 0 && ta.value[pos] === '(' && text.endsWith('()')) { text = text.slice(0, -2); caret = -1; }
+    close();
+    mute = true;
+    edit(ta, start, pos, text, start + (caret >= 0 ? caret : text.length));
+  };
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === ' ' || e.code === 'Space')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      open(true);
+      return;
+    }
+    if (!state) return;
+    const n = state.items.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.at = (state.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+      render();
+    } else if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) || e.key === 'Tab') {
+      e.preventDefault();
+      accept();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    } else return;
+    e.stopImmediatePropagation();
+  });
+  ta.addEventListener('input', (e) => {
+    if (mute) { mute = false; return; }
+    const typed = e.inputType === 'insertText' && /[\w.:]/.test(e.data || '');
+    if (typed || (state && /^delete/.test(e.inputType || ''))) open(!!state);
+    else close();
+  });
+  ta.addEventListener('blur', close);
+  ta.addEventListener('click', close);
+  ta.addEventListener('scroll', () => state && open(true));
+  list.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    e.preventDefault();
+    state.at = [...list.children].indexOf(li);
+    accept();
+  });
+}
+
 function editor(initial, onRun) {
   const el = h('<div class="editor"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>');
   const ta = $('textarea', el);
@@ -1838,25 +2141,8 @@ function editor(initial, onRun) {
   ta.value = initial;
   ta.addEventListener('input', sync);
   ta.addEventListener('scroll', () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; });
-  ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const s = ta.selectionStart;
-      ta.setRangeText('    ', s, ta.selectionEnd, 'end');
-      sync();
-    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      onRun && onRun();
-    } else if (e.key === 'Enter') {
-      const s = ta.selectionStart;
-      const lineStart = ta.value.lastIndexOf('\n', s - 1) + 1;
-      const indent = ta.value.slice(lineStart).match(/^ */)[0];
-      const extra = ta.value[s - 1] === '{' ? '    ' : '';
-      e.preventDefault();
-      ta.setRangeText('\n' + indent + extra, s, ta.selectionEnd, 'end');
-      sync();
-    }
-  });
+  autocomplete(el, ta);
+  ta.addEventListener('keydown', (e) => editKey(ta, e, onRun));
   sync();
   el.value = () => ta.value;
   el.setValue = (v) => { ta.value = v; sync(); };
