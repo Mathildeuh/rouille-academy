@@ -1328,6 +1328,10 @@ function victory(e, r) {
   const home = S.course.chapters.find((c) => (c.exercises || []).some((x) => x.id === e.id));
   const quizNext = home && (home.quiz || []).length && !quizStars(home) && (home.exercises || []).every((x) => isDone(x.id)) ? home : null;
   const before = Math.max(0, (s ? s.xp : 0) - r.xp_gained);
+  // Une seule fois, après quelques réussites sans compte : proposer d'en créer un (jamais obligatoire).
+  const nudge = S.mode === 'static' && accountEnabled() && Account.sb && !Account.user && !local.get('nudge', false) &&
+    all.filter((x) => isDone(x.id)).length >= 3;
+  if (nudge) local.set('nudge', true);
   let dlg = $('#victory');
   if (dlg) dlg.remove();
   dlg = h('<dialog class="login victory' + (r.level_up ? ' levelup' : '') + '" id="victory" aria-labelledby="v-h"><form method="dialog">' +
@@ -1339,6 +1343,7 @@ function victory(e, r) {
     (s ? '<div class="v-bar"><div class="levelbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + levelPct(s, s.xp) + '"><i style="transform:scaleX(' + (r.level_up ? 0 : levelPct(s, before)) / 100 + ')"></i></div>' +
       '<small class="muted">' + esc(s.next_xp ? t('site.v_to_next', { n: s.next_xp - s.xp, level: s.level + 1 }) : t('site.v_max')) + '</small></div>' : '') +
     (stars < 3 ? '<p class="note">' + esc(t('site.v_hint_star')) + '</p>' : '') +
+    (nudge ? '<div class="v-nudge"><p>' + esc(t('site.v_nudge')) + '</p><button class="btn small" value="" data-login>' + esc(t('site.v_nudge_btn')) + '</button></div>' : '') +
     '<div class="login-actions">' +
     (quizNext ? '<a class="btn primary" href="#/c/' + esc(quizNext.id) + '/quiz" data-v-go>' + esc(t('site.v_quiz')) + '</a>' : '') +
     (next && !quizNext ? '<a class="btn primary" href="#/c/' + esc(next.chapter) + '/' + esc(next.id) + '" data-v-go>' + esc(t('site.v_next')) + '</a>' : '') +

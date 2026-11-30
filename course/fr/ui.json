@@ -329,6 +329,8 @@
   "site.v_to_next": "Encore {n} XP pour le niveau {level}",
   "site.v_max": "Niveau maximum atteint",
   "site.v_hint_star": "Sans indice, tu aurais eu 3 étoiles.",
+  "site.v_nudge": "Tu avances bien ! Avec un compte, ta progression te suit sur tous tes appareils et tu peux entrer au classement.",
+  "site.v_nudge_btn": "Créer un compte",
   "site.v_quiz": "Passer au quiz du chapitre",
   "site.v_next": "Niveau suivant",
   "site.v_map": "Voir la carte",

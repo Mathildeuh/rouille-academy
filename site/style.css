@@ -857,3 +857,5 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   .lesson.flow > h2, .lesson.flow > pre, .lesson.flow > blockquote, .ex-stop .ex { animation: none; }
 }
 .menu-all { margin-top: var(--space-lg); }
+.v-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin: var(--space-md) 0 0; padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent); border-radius: var(--radius-card); text-align: left; }
+.v-nudge p { flex: 1 1 16rem; margin: 0; color: var(--color-ink-2); }
