@@ -252,10 +252,17 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .banner code { color: var(--color-accent-2); }
 
 /* chapter: lesson + workbench */
-.chapter { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); gap: var(--space-2xl) var(--gap-columns); align-items: start; padding-top: var(--space-2xl); }
-.side { position: sticky; top: calc(var(--nav-h) + var(--space-md)); display: flex; flex-direction: column; gap: var(--space-md); max-height: calc(100dvh - var(--nav-h) - var(--space-xl)); overflow: auto; padding: 0 var(--space-2xs) var(--space-md) 0; }
-.side-head { display: grid; gap: var(--space-2xs); }
-.side-head b { font-size: var(--text-lg); font-weight: 900; }
+/* chapter: the lesson reads first, then the exercises get the whole width */
+.chapter { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3xl); padding-top: var(--space-2xl); }
+.side { display: flex; flex-direction: column; gap: var(--space-lg); padding-top: var(--space-2xl); border-top: var(--rule-bar) solid var(--color-ink); scroll-margin-top: calc(var(--nav-h) + var(--space-md)); }
+.side:empty { display: none; }
+.side-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-sm) var(--space-lg); }
+.side-head h2 { font-size: var(--text-section); line-height: 1; margin: 0; overflow-wrap: break-word; min-width: 0; }
+.side-head .tag { grid-column: 1 / -1; }
+@media (max-width: 40rem) { .side-head { grid-template-columns: minmax(0, 1fr); } }
+.vs-bar { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.chapter-end:empty { display: none; }
+.chapter-end .quiz { margin-top: 0; }
 .tag { display: inline-block; width: fit-content; font-size: var(--text-sm); font-weight: 700; padding: var(--space-3xs) var(--space-xs); border: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); color: var(--color-ink-2); }
 .tag.project { border-color: var(--color-accent-2); color: var(--color-accent-2); }
 .tag.ok { border-color: var(--color-ok); color: var(--color-ok); }
@@ -304,6 +311,27 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 .ex.open .ex-body { display: grid; gap: var(--space-md); }
 .ex .file { font: var(--text-sm)/1.4 var(--font-code); color: var(--color-muted); overflow-wrap: anywhere; }
 .ex pre.code { max-height: var(--editor-h); font-size: 0.8125rem; margin: 0; }
+.vs-open { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); align-items: center; font-size: var(--text-sm); }
+.vs-open a { font-weight: 700; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkish:hover { color: var(--color-ink); }
+.linkish:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.vs-steps { display: grid; gap: var(--space-lg); margin: 0 0 var(--space-lg); padding-left: var(--space-lg); }
+.vs-steps li { display: grid; gap: var(--space-xs); justify-items: start; }
+.vs-steps li::marker { font-weight: 900; color: var(--color-accent); }
+.vs-steps p { margin: 0; color: var(--color-ink-2); font-size: var(--text-sm); }
+.vs-steps .note code { color: var(--color-accent-2); }
+dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height: calc(100dvh - 2 * var(--space-md)); overflow: auto; }
+
+/* wide screens: bigger type and a taller editor */
+@media (min-width: 75rem) {
+  html { font-size: 112.5%; }
+  :root { --editor-h: 30rem; }
+  .lesson { font-size: 1.125rem; }
+  .ex-head { padding: var(--space-lg) var(--space-xl); }
+  .ex-body { padding: 0 var(--space-xl) var(--space-xl); }
+  .ex .editor, .ex pre.code { font-size: 0.9375rem; }
+}
 .res:empty { display: none; }
 .result { padding: var(--space-md) var(--space-lg); background: var(--color-paper-3); border-top: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); }
 .result b { display: block; }
@@ -384,9 +412,8 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 @media (max-width: 60rem) {
   :root { --nav-h: 104px; --editor-h: 360px; }
   .hero { padding-block: var(--space-2xl) var(--space-xl); }
-  .hero-grid, .live-in, .side-rows, .home-local, .chapter, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero-grid, .live-in, .side-rows, .home-local, .split { grid-template-columns: minmax(0, 1fr); }
   .live-text { position: static; }
-  .side { position: static; max-height: none; overflow: visible; padding: 0; }
   .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .score > div:nth-child(3) { border-left: 0; padding-left: 0; }
   .score > div { border-top: var(--rule-hair) solid var(--color-rule); }
@@ -478,3 +505,7 @@ dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
 .account-danger summary { cursor: pointer; width: fit-content; }
 .account-danger summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .account-danger p { margin-block: var(--space-sm) var(--space-md); }
+.tests-ro { border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-md); }
+.tests-ro summary { cursor: pointer; font-size: var(--text-sm); font-weight: 700; color: var(--color-ink-2); }
+.tests-ro summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tests-ro pre.code { margin-top: var(--space-sm); }

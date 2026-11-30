@@ -78,7 +78,7 @@ const vscode = {
     onDidOpenTextDocument: ev(), onDidCloseTextDocument: ev(), onDidChangeTextDocument: ev(),
     createFileSystemWatcher: () => ({ onDidChange: ev(), onDidCreate: ev(), dispose() {} }),
     textDocuments: [],
-    openTextDocument: async (p) => doc(typeof p === 'string' ? p : p.fsPath),
+    openTextDocument: async (p) => { const f = typeof p === 'string' ? p : p.fsPath; vscode._opened = f; return doc(f); },
   },
   env: { openExternal: async () => true, uriScheme: 'vscode', asExternalUri: async (u) => u },
 };
@@ -131,6 +131,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   vscode._uri.handleUri({ path: '/auth', query: 'code=vole123' });
   await sleep(50);
   ok(!secrets.size && messages.some((m) => m[0] === 'error' && /aucune connexion en cours/.test(m[1])), 'retour de connexion non sollicité refusé');
+
+  vscode._opened = null;
+  vscode._uri.handleUri({ path: '/open', query: 'ex=variables2' });
+  await sleep(50);
+  ok(vscode._opened && /variables2\.rs$/.test(vscode._opened), 'lien du site (vscode://…/open?ex=variables2) : exercice ouvert');
+  vscode._opened = null;
+  vscode._uri.handleUri({ path: '/open', query: 'ex=../../etc/passwd' });
+  await sleep(50);
+  ok(!vscode._opened, 'lien avec un identifiant douteux ignoré');
 
   console.log('▶ Arbre « Parcours »');
   const course = JSON.parse(fs.readFileSync(path.join(ROOT, 'course', 'fr', 'course.json'), 'utf8'));

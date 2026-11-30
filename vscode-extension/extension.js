@@ -825,7 +825,45 @@ function refreshAll() {
   vscode.commands.executeCommand('setContext', 'rouille.isExercise', !!(ed && exerciseForFile(ed.document.uri.fsPath)));
 }
 
+// Liens du site : vscode://rouille-academy.rouille-academy/open?ex=<exercice>
+// Hors du projet, on propose de le récupérer ; l'exercice s'ouvrira dans la fenêtre du projet.
+const REPO_GIT = 'https://github.com/Mathildeuh/rouille-academy.git';
+const PENDING_OPEN = 'rouille.pendingOpen';
+const OPEN_TTL = 30 * 60 * 1000;
+
+async function handleOpenUri(context, query) {
+  const id = new URLSearchParams(String(query || '')).get('ex') || '';
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+  if (root) {
+    if (exById(id)) await openExercise(id);
+    else vscode.window.showWarningMessage(t('vs.open_unknown', { id }));
+    return;
+  }
+  await context.globalState.update(PENDING_OPEN, { id, until: Date.now() + OPEN_TTL });
+  const clone = 'Récupérer le projet';
+  const folder = 'Ouvrir le dossier';
+  const pick = await vscode.window.showInformationMessage(
+    'Rouille Academy : ouvre le dossier du projet pour faire cet exercice. Pas encore de copie ? VS Code peut la télécharger (Git nécessaire).',
+    clone, folder);
+  if (pick === clone) await vscode.commands.executeCommand('git.clone', REPO_GIT);
+  else if (pick === folder) await vscode.commands.executeCommand('vscode.openFolder');
+}
+
+async function openPendingExercise(context) {
+  const p = context.globalState.get(PENDING_OPEN);
+  if (!p) return;
+  await context.globalState.update(PENDING_OPEN, undefined);
+  if (p && typeof p.id === 'string' && Date.now() < Number(p.until) && exById(p.id)) await openExercise(p.id);
+}
+
 function activate(context) {
+  // Le gestionnaire de liens existe même hors du projet, pour pouvoir proposer de le récupérer.
+  context.subscriptions.push(vscode.window.registerUriHandler({
+    handleUri(uri) {
+      if (uri.path === '/auth' && acct) finishLogin(uri.query);
+      else if (uri.path === '/open') handleOpenUri(context, uri.query);
+    },
+  }));
   root = findRoot();
   if (!root) return;
   loadCourse();
@@ -880,12 +918,6 @@ function activate(context) {
     statusItem,
     defiItem,
     acctItem,
-    // Retour de la connexion : vscode://rouille-academy.rouille-academy/auth?code=…
-    vscode.window.registerUriHandler({
-      handleUri(uri) {
-        if (uri.path === '/auth' && acct) finishLogin(uri.query);
-      },
-    }),
     // De retour dans VS Code (après des exercices sur le site, par exemple) : récupère la progression du compte.
     vscode.window.onDidChangeWindowState((w) => {
       if (!w.focused || !acct || !acct.enabled || Date.now() - lastFocusSync < 60000) return;
@@ -930,6 +962,7 @@ function activate(context) {
   vscode.workspace.textDocuments.forEach(lintDoc);
   refreshAll();
   setupAccount(context).catch((e) => output.appendLine('[compte] ' + e.message));
+  openPendingExercise(context).catch(() => {});
 
   // Première compilation de la CLI (peut prendre quelques secondes).
   vscode.window.withProgress(

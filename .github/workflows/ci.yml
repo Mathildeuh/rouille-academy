@@ -75,6 +75,9 @@ jobs:
           cp -r site/* _site/
           cp -r course exercises projets _site/
           touch _site/.nojekyll
+          # Extension VS Code, téléchargeable depuis le site (bouton « Continuer dans VS Code »).
+          cargo rouille vscode --no-install
+          cp target/rouille-academy-*.vsix _site/rouille-academy.vsix
           # Numéro de version sur les fichiers du site : un visiteur ne garde jamais un vieil app.js en cache.
           v=$(git rev-parse --short HEAD)
           sed -i -E "s#(href|src)=\"(style\.css|app\.js|config\.js)\"#\1=\"\2?v=$v\"#g" _site/index.html

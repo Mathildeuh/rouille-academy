@@ -136,12 +136,28 @@ async function syncDown() {
   if (!Account.sb || !Account.user) return;
   const { data, error } = await Account.sb.from('progress').select('data').eq('user_id', Account.user.id).maybeSingle();
   if (error) return toast(esc(t('site.sync_error', { msg: error.message })));
-  const merged = mergeProgress(localProgress(), (data && data.data) || {});
+  const remote = (data && data.data) || {};
+  const mine = localProgress();
+  const moved = guestCount(mine, remote);
+  const merged = mergeProgress(mine, remote);
   for (const k of SYNC_KEYS) localStorage.setItem('rouille.' + k, JSON.stringify(merged[k]));
   S.stats = staticStats();
   await syncUp();
-  if (!location.hash.startsWith('#/defi/')) route();
-  toast(esc(t('site.synced')));
+  const after = local.get('after_login', '');
+  localStorage.removeItem('rouille.after_login');
+  if (/^#\/[\w/-]*$/.test(after) && location.hash !== after) location.hash = after;
+  else if (!location.hash.startsWith('#/defi/')) route();
+  toast(esc(moved ? t('site.guest_moved', { n: moved }) : t('site.synced')));
+}
+
+/** Nombre d'exercices, quiz et défis faits ici sans compte et pas encore sur le compte. */
+function guestCount(mine, remote) {
+  let n = 0;
+  for (const k of ['done', 'quiz', 'defis']) {
+    const theirs = (remote && remote[k]) || {};
+    n += Object.keys(mine[k] || {}).filter((id) => !Object.prototype.hasOwnProperty.call(theirs, id)).length;
+  }
+  return n;
 }
 
 async function syncUp() {
@@ -294,32 +310,45 @@ function accountProvider(u) {
   return { github: 'GitHub', discord: 'Discord' }[p] || p;
 }
 
-function openLogin() {
+function openLogin(then) {
   let dlg = $('#login');
   if (!dlg) {
     dlg = h('<dialog class="login" id="login" aria-labelledby="login-h"><form method="dialog">' +
       '<h2 id="login-h">' + esc(t('site.login_title')) + '</h2><p class="lead">' + esc(t('site.login_line')) + '</p>' +
       '<div class="login-actions"><button class="btn primary" value="github">' + esc(t('site.login_github')) + '</button>' +
       '<button class="btn" value="discord">' + esc(t('site.login_discord')) + '</button></div>' +
+      '<p class="login-transfer" hidden></p>' +
       '<p class="note">' + esc(t('site.login_note')) + '</p>' +
       '<div class="login-guest"><p>' + esc(t('site.guest_line')) + '</p><button class="btn small" value="guest">' + esc(t('site.guest_continue')) + '</button></div>' +
       '<button class="btn small login-close" value="">' + esc(t('site.login_close')) + '</button></form></dialog>');
     document.body.appendChild(dlg);
     dlg.addEventListener('close', async () => {
       const provider = dlg.returnValue;
+      const then = dlg.dataset.then || '';
+      dlg.dataset.then = '';
       if (provider === 'guest') {
         local.set('guest', true);
         toast(esc(t('site.guest_on')));
         renderHeader();
+        if (then) location.hash = then;
         return;
       }
-      if (!provider || !Account.sb) return;
+      if (!provider || !Account.sb) {
+        if (then) location.hash = then;
+        return;
+      }
+      if (then) local.set('after_login', then);
       local.set('guest', false);
       const { error } = await Account.sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
       if (error) toast(esc(t('site.sync_error', { msg: error.message })));
     });
   }
   dlg.returnValue = '';
+  dlg.dataset.then = then || '';
+  const n = guestCount(localProgress(), {});
+  const note = $('.login-transfer', dlg);
+  note.hidden = !n;
+  note.textContent = n ? t('site.login_transfer', { n }) : '';
   dlg.showModal();
 }
 
@@ -330,6 +359,9 @@ async function logout() {
   await Account.sb.auth.signOut();
   Account.user = null;
   Account.pseudo = '';
+  // La progression est sur le compte : ce navigateur repart de zéro (pas de mélange entre comptes).
+  for (const k of SYNC_KEYS) localStorage.removeItem('rouille.' + k);
+  S.stats = staticStats();
   renderHeader();
   route();
 }
@@ -404,10 +436,14 @@ function resetProgress() {
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-login]')) openLogin();
+  if (e.target.closest('[data-start]') && accountEnabled() && Account.sb && !Account.user && !local.get('guest', false)) {
+    e.preventDefault();
+    openLogin('#/parcours');
+  } else if (e.target.closest('[data-login]')) openLogin();
   else if (e.target.closest('[data-logout]')) logout();
   else if (e.target.closest('[data-pseudo]')) openPseudo(false);
   else if (e.target.closest('[data-delete-account]')) openDeleteAccount();
+  else if (e.target.closest('[data-vscode]')) openVscodeHelp();
   else if (e.target.closest('[data-export]')) exportProgress();
   else if (e.target.closest('[data-reset]')) resetProgress();
 });
@@ -661,6 +697,35 @@ function stopTimers() {
   timers = [];
 }
 
+// Continuer dans VS Code (version en ligne) : récupérer le projet, installer l'extension, ouvrir un exercice.
+const EXT_URI = 'vscode://rouille-academy.rouille-academy';
+
+function vscodeBar() {
+  if (S.mode !== 'static') return '';
+  return '<div class="vs-bar"><button class="btn small" type="button" data-vscode>' + esc(t('site.vs_continue')) + '</button></div>';
+}
+
+function openVscodeHelp() {
+  let dlg = $('#vscode-help');
+  if (!dlg) {
+    const clone = 'vscode://vscode.git/clone?url=' + encodeURIComponent(REPO + '.git');
+    dlg = h('<dialog class="login vs-help" id="vscode-help" aria-labelledby="vs-h"><form method="dialog">' +
+      '<h2 id="vs-h">' + esc(t('site.vs_title')) + '</h2><p class="lead">' + esc(t('site.vs_line')) + '</p>' +
+      '<ol class="vs-steps">' +
+      '<li><b>' + esc(t('site.vs_step_rust')) + '</b><p>' + esc(t('site.vs_step_rust_line')) + '</p>' +
+      '<a class="btn small" href="https://rustup.rs/" target="_blank" rel="noopener">' + esc(t('site.vs_rust_btn')) + '</a></li>' +
+      '<li><b>' + esc(t('site.vs_step_clone')) + '</b><p>' + esc(t('site.vs_step_clone_line')) + '</p>' +
+      '<a class="btn small primary" href="' + esc(clone) + '">' + esc(t('site.vs_clone_btn')) + '</a></li>' +
+      '<li><b>' + esc(t('site.vs_step_ext')) + '</b><p>' + esc(t('site.vs_step_ext_line')) + '</p>' +
+      '<a class="btn small" href="rouille-academy.vsix" download>' + esc(t('site.vs_ext_btn')) + '</a>' +
+      '<p class="note">' + t('site.vs_step_ext_cli') + '</p></li>' +
+      '</ol><p class="note">' + esc(t('site.vs_after')) + '</p>' +
+      '<button class="btn small login-close" value="">' + esc(t('site.login_close')) + '</button></form></dialog>');
+    document.body.appendChild(dlg);
+  }
+  dlg.showModal();
+}
+
 function staticBanner() {
   return S.mode === 'static' ? '<p class="well banner">' + t('site.static_banner') + '</p>' : '';
 }
@@ -724,7 +789,7 @@ function pageHome() {
     '<section class="hero"><div class="container hero-grid">' +
     '<div class="hero-text"><h1>' + esc(t('site.hero_title')) + '</h1>' +
     '<p class="lead">' + esc(t('site.hero_lead')) + '</p>' +
-    '<div class="actions"><a class="btn primary" href="#/parcours">' + esc(t('site.start')) + '</a>' +
+    '<div class="actions"><a class="btn primary" href="#/parcours" data-start>' + esc(t('site.start')) + '</a>' +
     '<a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div>' +
     replayHtml() + '</div></section>' +
 
@@ -882,7 +947,8 @@ function pageProfile() {
 async function pageChapter(id) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
-  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml + '</article><aside class="side" id="side"></aside></div>';
+  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml + '</article>' +
+    '<section class="side" id="side" aria-labelledby="side-h"></section><div class="chapter-end" id="chapter-end"></div></div>';
   renderSide(ch);
   let md = '';
   try {
@@ -905,11 +971,12 @@ async function pageChapter(id) {
     };
     head.append(h1, jump);
   }
-  if ((ch.quiz || []).length) lesson.appendChild(quizBox(ch));
+  const end = $('#chapter-end');
+  if ((ch.quiz || []).length) end.appendChild(quizBox(ch));
   const idx = S.course.chapters.indexOf(ch);
   const prev = S.course.chapters[idx - 1];
   const next = S.course.chapters[idx + 1];
-  lesson.appendChild(h('<nav class="pager" aria-label="Chapitres">' +
+  end.appendChild(h('<nav class="pager" aria-label="Chapitres">' +
     (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
     (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
 }
@@ -917,7 +984,9 @@ async function pageChapter(id) {
 function renderSide(ch) {
   const side = $('#side');
   const firstOpen = (ch.exercises || []).find((e) => !isDone(e.id));
-  side.innerHTML = '<div class="side-head"><span class="tag ' + (ch.kind === 'project' ? 'project' : '') + '">' + esc(ch.kind === 'project' ? t('site.project') : t('site.chapter')) + '</span><b>' + esc(ch.title) + '</b></div>';
+  const n = (ch.exercises || []).length;
+  side.innerHTML = n ? '<div class="side-head"><span class="tag ' + (ch.kind === 'project' ? 'project' : '') + '">' + esc(ch.kind === 'project' ? t('site.project') : t('site.chapter')) + '</span>' +
+    '<h2 id="side-h">' + esc(t('site.exercises_title', { n })) + '</h2>' + vscodeBar() + '</div>' : '';
   for (const e of ch.exercises || []) side.appendChild(exerciseCard(e, firstOpen && firstOpen.id === e.id));
   side.insertAdjacentHTML('beforeend', staticBanner());
 }
@@ -1000,12 +1069,35 @@ function exerciseCard(e, current) {
   } else {
     staticExercise(e, el, body, actions, res, markDone);
   }
+  if (S.mode === 'static') {
+    const vs = h('<p class="vs-open"><a href="' + EXT_URI + '/open?ex=' + encodeURIComponent(e.id) + '">' + esc(t('site.open_vscode')) + '</a>' +
+      '<button class="linkish" type="button" data-vscode>' + esc(t('site.vs_how')) + '</button></p>');
+    body.appendChild(vs);
+  }
   return el;
 }
 
 /** Mode statique : l'exercice devient éditable, vérifié par le Playground Rust officiel. */
+// Les tests d'un exercice ne sont pas modifiables en ligne : l'éditeur ne montre que le code à corriger,
+// et la vérification recolle toujours les tests d'origine. Seul le chapitre « tests » (où l'on écrit
+// soi-même les tests) laisse tout le fichier éditable.
+const TEST_MARK = /^#\[cfg\(test\)\]/m;
+function splitTests(code) {
+  const m = TEST_MARK.exec(code);
+  return m ? [code.slice(0, m.index).replace(/\s+$/, '') + '\n', code.slice(m.index)] : [code, ''];
+}
+/** Code envoyé à la vérification : on refuse ce qui permettrait de contourner les tests. */
+function tamperReason(code) {
+  if (/macro_rules\s*!\s*(assert\w*|debug_assert\w*|panic|unreachable|todo|unimplemented)\b/.test(code)) return t('site.tests_tamper_macro');
+  if (/#!\s*\[/.test(code)) return t('site.tests_tamper_attr');
+  if (/\bmod\s+tests\b/.test(code)) return t('site.tests_tamper_mod');
+  return '';
+}
+
 function staticExercise(e, el, body, actions, res, markDone) {
   const draftKey = 'draft.' + e.id;
+  const locked = !/\/\d+_tests\//.test(e.file);
+  let tests = '';
   let original = null;
   let ed = null;
   let hintUsed = !!local.get('hint.' + e.id, false);
@@ -1019,9 +1111,18 @@ function staticExercise(e, el, body, actions, res, markDone) {
       return;
     }
     if (ed) return;
-    ed = editor(local.get(draftKey, original), check);
+    let draft = local.get(draftKey, null);
+    if (locked) {
+      [original, tests] = splitTests(original);
+      if (typeof draft === 'string') draft = splitTests(draft)[0];
+    }
+    ed = editor(typeof draft === 'string' ? draft : original, check);
     ed.addEventListener('input', () => local.set(draftKey, ed.value()));
     pre.replaceWith(ed);
+    if (tests) {
+      ed.insertAdjacentElement('afterend', h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary>' +
+        '<pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+    }
     body.appendChild(h('<small class="muted">' + esc(t('site.online_saved')) + '</small>'));
   };
   const check = async () => {
@@ -1032,8 +1133,11 @@ function staticExercise(e, el, body, actions, res, markDone) {
     bCheck.setAttribute('aria-busy', 'true');
     res.innerHTML = '<div class="result warn">' + esc(t('checking', { id: e.id })) + '</div>';
     try {
-      const r = await execute(ed.value(), true);
-      if (r.status === 'success' && !/FAILED|panicked/.test(r.output)) {
+      const mine = locked ? splitTests(ed.value())[0] : ed.value();
+      const why = locked ? tamperReason(mine) : '';
+      if (why) throw new Error(why);
+      const r = await execute(locked ? mine + '\n' + tests : mine, true);
+      if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         const gained = staticDone(e, hintUsed);
