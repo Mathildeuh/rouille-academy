@@ -221,6 +221,7 @@
   "site.doc_title": "Rouille Academy, learn Rust by playing",
   "site.loading": "Loading",
   "site.foot_nav": "Footer",
+  "site.settings": "Settings: sound, theme and language",
   "site.sound_on": "Turn sounds on",
   "site.sound_off": "Mute sounds",
   "site.theme_light": "Switch to light mode",

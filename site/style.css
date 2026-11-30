@@ -82,7 +82,9 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .me a.chip:hover { border-color: var(--color-ink); background: var(--color-paper-3); }
 /* language switch: always in the header, a 44px target, names the language it switches to */
 .lang:empty { display: none; }
-.lang { display: flex; gap: var(--space-xs); }
+.lang { display: flex; gap: var(--space-xs); position: relative; }
+.lang-menu { display: contents; }
+.lang-more { display: none; }
 .theme-btn { justify-content: center; padding: 0 var(--space-2xs); }
 /* every control in the header shares one height */
 .top .chip, .top .btn.small, .lang-btn { box-sizing: border-box; height: 40px; min-height: 40px; }
@@ -93,6 +95,11 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .lang-btn::after { content: ""; position: absolute; inset: -2px; }
 .lang-btn .short { display: none; }
 @media (max-width: 40rem) {
+  /* téléphone : un seul bouton « Réglages » ouvre son, thème et langue */
+  .lang-more { display: inline-flex; }
+  .lang-menu { display: none; position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); gap: var(--space-xs); padding: var(--space-xs); background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 4px 4px 0 var(--color-accent-2); }
+  .lang.open .lang-menu { display: flex; }
+  .lang.open .lang-more { background: var(--color-accent-2); color: var(--color-accent-ink); border-color: var(--color-accent-2); }
   .lang-btn { justify-content: center; padding: 0 var(--space-2xs); }
   .lang-btn .long { display: none; }
   .lang-btn .short { display: inline; }
@@ -540,6 +547,16 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 /* très petits écrans : la marque se resserre pour que l'en-tête tienne sur une ligne (le lien garde son nom complet) */
 /* sous 30rem, le crabe seul : le texte poussait les boutons de l'en-tête sur une deuxième ligne */
 @media (max-width: 30rem) { .brand b, .brand span { display: none; } }
+/* petits téléphones : pastilles et bouton resserrés ; sous 21rem, l'icône invité laisse sa place à « Connexion » */
+@media (max-width: 24rem) {
+  .top-in { column-gap: var(--space-2xs); }
+  .me { gap: var(--space-2xs); }
+  .top .chip { padding: 0 var(--space-xs); }
+  .top .btn.small { padding: 0 var(--space-sm); }
+}
+@media (max-width: 21rem) {
+  .me:has(~ .acct:not(:empty)) .chip.guest { display: none; }
+}
 @media (max-width: 40rem) {
   .brand { font-size: var(--text-md); }
   .brand svg { width: 24px; height: 24px; }
