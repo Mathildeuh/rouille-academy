@@ -636,7 +636,10 @@ fn cmd_quiz(c: &Course, arg: Option<&str>) -> i32 {
             println!("{}", paint(code, CYAN));
         }
         let n = q["choices"].arr().len() as u64;
-        for (j, choice) in q["choices"].arr().iter().enumerate() {
+        // Les réponses dans un ordre différent à chaque fois : on retient la bonne, pas sa place.
+        let order = shuffled(q["choices"].arr().len());
+        for (j, &k) in order.iter().enumerate() {
+            let choice = &q["choices"].arr()[k];
             println!("   {}) {}", j + 1, plain_md(choice.str_or("")));
         }
         // Redemande tant que la réponse n'est pas un numéro valide ; fin d'entrée = on arrête sans rien enregistrer.
@@ -652,7 +655,7 @@ fn cmd_quiz(c: &Course, arg: Option<&str>) -> i32 {
                 Ok(_) => {}
             }
             match line.trim().parse::<u64>() {
-                Ok(k) if (1..=n).contains(&k) => break k - 1,
+                Ok(k) if (1..=n).contains(&k) => break order[k as usize - 1] as u64,
                 _ => println!(
                     "{}",
                     paint(&c.tf("quiz.invalid", &[("n", n.to_string())]), DIM)
@@ -1289,4 +1292,21 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
         }
         1
     }
+}
+
+/// Les indices 0..n dans un ordre mélangé (Fisher-Yates, graine tirée de l'horloge : pas besoin de mieux pour un quiz).
+fn shuffled(n: usize) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..n).collect();
+    let mut x = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x9e37_79b9_7f4a_7c15)
+        | 1;
+    for i in (1..n).rev() {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        v.swap(i, (x % (i as u64 + 1)) as usize);
+    }
+    v
 }

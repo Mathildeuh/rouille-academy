@@ -1558,28 +1558,34 @@ async function pageRanking() {
     const seen = local.get('rank_seen', 0);
     local.set('rank_seen', me.rang);
     const gap = me.devant ? me.devant_xp - me.xp + 1 : 0;
+    const second = !me.devant && rows[1] && !rows[1].moi ? rows[1] : null;
+    const goal = me.devant ? t('site.rank_gap', { n: gap, pseudo: me.devant })
+      : second ? t('site.rank_ahead', { n: me.xp - second.xp, pseudo: second.pseudo }) : t('site.rank_top');
+    // la jauge : ton XP face à celle de la personne juste devant (ou de la deuxième, si tu mènes)
+    const [a, b, other] = me.devant ? [me.xp, me.devant_xp, me.devant] : second ? [me.xp, second.xp, second.pseudo] : [0, 0, ''];
+    const race = other ? '<div class="race" aria-hidden="true"><span class="race-me">' + esc(t('site.rank_you')) + ' <b>' + a + '</b></span>' +
+      '<span class="race-track"><i style="transform:scaleX(' + Math.min(1, a / Math.max(1, a, b)).toFixed(3) + ')"></i>' +
+      '<i class="race-them" style="transform:scaleX(' + Math.min(1, b / Math.max(1, a, b)).toFixed(3) + ')"></i></span>' +
+      '<span class="race-them-label">' + esc(other) + ' <b>' + b + '</b></span></div>' : '';
     card = '<p class="rank-place"><span class="figure">' + me.rang + '</span><small>' + esc(t('site.rank_of', { total: me.inscrits })) + '</small></p>' +
-      '<div class="rank-text"><p class="rank-goal">' + esc(me.devant ? t('site.rank_gap', { n: gap, pseudo: me.devant }) : t('site.rank_top')) + '</p>' +
+      '<div class="rank-text"><p class="rank-goal">' + esc(goal) + '</p>' + race +
       (seen && seen !== me.rang ? '<p class="muted">' + esc(t('site.rank_last', { n: seen })) + '</p>' : '') +
       '<div class="rank-actions"><a class="btn primary" href="#/parcours">' + esc(t('site.rank_play')) + '</a><a class="btn" href="#/defis">' + esc(t('site.nav.defis')) + '</a></div></div>';
   } else {
     card = '<p>' + esc(t('site.rank_zero')) + '</p><div class="rank-actions"><a class="btn primary" href="#/parcours">' + esc(t('site.rank_play')) + '</a></div>';
   }
 
-  const row = (r, i) => '<li class="rank-row' + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
-    '<span class="rank-n">' + Number(r.rang) + '</span>' +
-    '<span class="rank-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? ' <span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span>' +
-    '<span class="rank-lvl">' + esc(t('level')) + ' ' + levelOf(r.xp) + '</span>' +
-    '<span class="rank-xp">' + r.xp + ' XP</span></li>';
-  const podium = rows.slice(0, 3);
-  const order = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium;
+  // Le tableau des scores, façon borne d'arcade : une ligne par joueur, une jauge à l'échelle du premier.
+  const best = rows.length ? Math.max(1, rows[0].xp) : 1;
+  const row = (r, i) => '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
+    '<span class="hs-rank">' + Number(r.rang) + '</span>' +
+    '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span>' +
+    '<small>' + esc(t('level')) + ' ' + levelOf(r.xp) + '</small></span>' +
+    '<span class="hs-bar" aria-hidden="true"><i style="transform:scaleX(' + (r.xp / best).toFixed(3) + ')"></i></span>' +
+    '<span class="hs-xp">' + r.xp + '<small> XP</small></span></li>';
   box.innerHTML = head +
     '<section class="well rank-me" aria-label="' + esc(t('site.rank_mine')) + '">' + card + '</section>' +
-    (rows.length ? '<ol class="podium" aria-label="' + esc(t('site.rank_podium')) + '">' + order.map((r) =>
-      '<li class="step p' + Number(r.rang) + (r.moi ? ' me' : '') + '"><span class="step-who"><b>' + esc(r.pseudo) + '</b><small>' + r.xp + ' XP</small></span>' +
-      '<span class="step-block"><span class="step-n">' + Number(r.rang) + '</span></span></li>').join('') + '</ol>' +
-      (rows.length > 3 ? '<ol class="rank-list" start="4">' + rows.slice(3).map(row).join('') + '</ol>' : '')
-      : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>');
+    (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>');
 }
 
 // ------------------------------------------------------------------ chapitre
@@ -1919,15 +1925,16 @@ function quizBox(ch) {
       return;
     }
     const q = qs[i];
+    let right = null;
     box.innerHTML = '<h3>' + esc(t('site.quiz')) + ' <small>' + (i + 1) + '/' + qs.length + '</small></h3><div class="q">' + inline(q.q) + '</div>' +
       (q.code ? '<pre class="code"><code>' + highlight(q.code) + '</code></pre>' : '');
-    q.choices.forEach((c, j) => {
+    // Les réponses dans un ordre différent à chaque fois : on retient la bonne, pas sa place.
+    shuffled(q.choices.map((_, j) => j)).forEach((j) => {
+      const c = q.choices[j];
       const b = h('<button class="choice" type="button">' + inline(c) + '</button>');
       b.onclick = () => {
-        box.querySelectorAll('.choice').forEach((x, k) => {
-          x.disabled = true;
-          if (k === q.answer) x.classList.add('right');
-        });
+        box.querySelectorAll('.choice').forEach((x) => { x.disabled = true; });
+        if (right) right.classList.add('right');
         if (j === q.answer) score++;
         else b.classList.add('wrong');
         if (q.explain) box.appendChild(h('<div class="why">' + inline(q.explain) + '</div>'));
@@ -1936,11 +1943,22 @@ function quizBox(ch) {
         box.appendChild(nx);
         nx.focus();
       };
+      if (j === q.answer) right = b;
       box.appendChild(b);
     });
   };
   show();
   return box;
+}
+
+/** Une copie mélangée (Fisher-Yates). */
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    [a[i], a[k]] = [a[k], a[i]];
+  }
+  return a;
 }
 
 // ------------------------------------------------------------------ éditeur de code
