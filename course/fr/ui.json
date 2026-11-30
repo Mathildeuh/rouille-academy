@@ -251,5 +251,6 @@
   "site.step1": "Ça bloque",
   "site.step2": "Ferris explique",
   "site.step3": "Tu corriges",
-  "site.replay_err": "Le compilateur refuse : erreur {code}, {title}."
+  "site.replay_err": "Le compilateur refuse : erreur {code}, {title}.",
+  "site.out_empty": "Le résultat s'affichera ici. Appuie sur « Exécuter »."
 }

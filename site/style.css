@@ -337,6 +337,7 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 .split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-lg) var(--gap-columns); }
 .out { background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-md) var(--space-lg); min-height: var(--editor-h); max-height: var(--editor-h); overflow: auto; font: 0.8125rem/1.5 var(--font-code); white-space: pre-wrap; color: var(--color-ink-2); }
 .out b { color: var(--color-ink); }
+.out:empty::before { content: attr(data-empty); font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-muted); }
 .res .out { min-height: 0; max-height: none; }
 .toolbar { display: flex; gap: var(--space-md); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-lg); }
 
@@ -410,6 +411,11 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
   .quiz { padding: var(--space-md); }
   .ex-head, .ex-body { padding-inline: var(--space-md); }
   .hero h1 { font-size: clamp(2.25rem, 11vw, 3rem); }
+  .menu.defis a.item { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+  .menu.defis .num, .menu.defis .meta { grid-column: 1; }
+  .split .editor { --editor-h: min(16rem, 55svh); }
+  .split .out { min-height: 6rem; }
+  .foot .mast b { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loading svg { animation: none; }

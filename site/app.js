@@ -1101,7 +1101,7 @@ fn main() {
 function pagePlayground() {
   const saved = local.get('playground', PLAYGROUND_DEFAULT);
   app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.playground'), esc(S.mode === 'local' ? t('site.pg_local') : t('site.pg_remote'))) +
-    '<div class="toolbar" id="pgbar"></div><div class="split"><div id="pged"></div><div><div class="out" id="pgout" aria-live="polite"></div><div id="pgcoach"></div></div></div></div>';
+    '<div class="toolbar" id="pgbar"></div><div class="split"><div id="pged"></div><div><div class="out" id="pgout" aria-live="polite" data-empty="' + esc(t('site.out_empty')) + '"></div><div id="pgcoach"></div></div></div></div>';
   const out = $('#pgout');
   const run = async (test) => {
     local.set('playground', ed.value());
