@@ -782,3 +782,34 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   .hs-row, .hs-bar i, .race-track i { animation: none; }
   .me a.chip { transition: none; }
 }
+
+/* ---------- chapitre : du mouvement ---------- */
+/* les cartes d'exercice se soulèvent, s'ouvrent en glissant ; un résultat rebondit (réussi) ou tremble (raté) */
+.ex { transition: translate var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), border-color var(--dur-micro) steps(1); }
+.ex:not(.open):hover { translate: 0 -3px; box-shadow: 0 6px 0 var(--color-rule); border-color: var(--color-ink-2); }
+.ex.open .ex-body { animation: zone-in 0.3s var(--ease-out); }
+.result { animation: pop var(--dur-short) var(--ease-out); }
+.result.ok { animation: res-ok 0.5s var(--ease-out); }
+.result.ko { animation: res-ko 0.4s var(--ease-out); }
+@keyframes res-ok { from { opacity: 0; transform: scale(0.94); } 60% { opacity: 1; transform: scale(1.02); } }
+@keyframes res-ko { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+/* la bulle de l'exercice en cours flotte, comme sur la carte */
+.ex-stop:has(.ex.current) .ex-stop-label { animation: stop-bob 1.4s var(--ease-in-out) infinite alternate; }
+@keyframes stop-bob { to { translate: 0 -4px; } }
+/* au fil du défilement : titres, bulles et exercices entrent quand ils arrivent à l'écran (navigateurs qui le savent faire ; sinon tout est simplement là) */
+@supports (animation-timeline: view()) {
+  .lesson.flow > h2, .lesson.flow > pre, .lesson.flow > blockquote, .ex-stop .ex {
+    animation: flow-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
+  }
+  .lesson.flow > h2 { animation-name: flow-in-left; }
+  .ex-stop-label { animation: stop-pop linear both; animation-timeline: view(); animation-range: entry 10% entry 70%; }
+  .ex-stop:has(.ex.current) .ex-stop-label { animation: stop-pop linear both, stop-bob 1.4s var(--ease-in-out) infinite alternate; animation-timeline: view(), auto; animation-range: entry 10% entry 70%, normal; }
+}
+@keyframes flow-in { from { opacity: 0; transform: translateY(24px); } }
+@keyframes flow-in-left { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes stop-pop { from { opacity: 0; scale: 0.5; } 70% { opacity: 1; scale: 1.08; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ex, .ex:not(.open):hover { transition: none; translate: none; }
+  .ex.open .ex-body, .result, .result.ok, .result.ko, .ex-stop-label, .ex-stop:has(.ex.current) .ex-stop-label,
+  .lesson.flow > h2, .lesson.flow > pre, .lesson.flow > blockquote, .ex-stop .ex { animation: none; }
+}
