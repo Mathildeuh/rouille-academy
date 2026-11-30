@@ -674,7 +674,8 @@ function staticStats(always) {
   const done = local.get('done', {});
   const quiz = local.get('quiz', {});
   const ids = Object.keys(done);
-  if (!always && !ids.length && !Object.keys(quiz).length) return null;
+  // un défi réussi compte aussi : sans lui, un premier défi avant tout exercice laissait les stats vides
+  if (!always && !ids.length && !Object.keys(quiz).length && !Object.keys(local.get('defis', {})).length) return null;
   const xp = ids.reduce((s, id) => s + (done[id] || 0), 0) + Object.values(quiz).reduce((s, n) => s + n * 5, 0) +
     defiXp(local.get('defis', {}));
   let level = 0;
@@ -884,14 +885,6 @@ async function boot() {
   // la connexion aux comptes démarre avant la première page : le classement l'attend
   Account.ready = accountInit();
   route();
-}
-
-async function refreshStats() {
-  if (S.mode !== 'local') return;
-  try {
-    S.stats = (await getJSON('/api/state')).stats;
-  } catch (_) { /* rien */ }
-  renderHeader();
 }
 
 function rewards(r, quiet) {
