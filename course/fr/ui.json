@@ -520,5 +520,15 @@
   "boss.won_line": "Avec {n} vie(s) sur {max}.",
   "boss.won_on": "Boss vaincu le {date}.",
   "boss.lost": "Game over.",
-  "boss.lost_today": "Le boss se retente demain."
+  "boss.lost_today": "Le boss se retente demain.",
+  "ghost.you": "ton record",
+  "ghost.friend": "ton ami",
+  "ghost.label": "Fantôme : {name}",
+  "ghost.yours": "Ton fantôme court avec toi : ton record, {time}.",
+  "ghost.challenged": "{name} te défie : {time} sur ce défi. Son fantôme court avec toi.",
+  "ghost.beaten": "Fantôme battu ({name}) de {time} !",
+  "ghost.lost": "Le fantôme ({name}) gagne de {time}.",
+  "ghost.dare": "Défier un ami",
+  "ghost.share_text": "J'ai réussi « {title} » en {time} sur Rouille Academy. À toi de me battre !",
+  "ghost.copied": "Lien copié : envoie-le, ton temps sera son fantôme."
 }

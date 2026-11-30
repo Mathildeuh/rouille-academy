@@ -520,5 +520,15 @@
   "boss.won_line": "With {n} of {max} lives left.",
   "boss.won_on": "Boss defeated on {date}.",
   "boss.lost": "Game over.",
-  "boss.lost_today": "Try the boss again tomorrow."
+  "boss.lost_today": "Try the boss again tomorrow.",
+  "ghost.you": "your record",
+  "ghost.friend": "your friend",
+  "ghost.label": "Ghost: {name}",
+  "ghost.yours": "Your ghost races with you: your record, {time}.",
+  "ghost.challenged": "{name} challenges you: {time} on this challenge. Their ghost races with you.",
+  "ghost.beaten": "Ghost ({name}) beaten by {time}!",
+  "ghost.lost": "The ghost ({name}) wins by {time}.",
+  "ghost.dare": "Challenge a friend",
+  "ghost.share_text": "I passed \"{title}\" in {time} on Rouille Academy. Your turn to beat me!",
+  "ghost.copied": "Link copied: send it, your time will be their ghost."
 }

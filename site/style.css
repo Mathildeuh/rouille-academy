@@ -980,3 +980,13 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .boss-lives .heart.lost { color: var(--color-paper-3); }
 @media (max-width: 40rem) { .boss-card { padding: var(--space-md); } }
 #boss .page-head { margin-top: var(--space-xl); }
+
+/* Course au fantôme : sa barre avance à son rythme pendant le défi */
+.ghost { display: grid; gap: var(--space-2xs); flex: 1; min-width: 10rem; max-width: 22rem; }
+.ghost-name { font-size: var(--text-sm); color: var(--color-muted); }
+.ghost-track { display: block; height: 10px; background: var(--color-paper-3); border-radius: var(--radius-card); overflow: hidden; }
+.ghost-track i { display: block; height: 100%; background: var(--color-ink-2); transform: scaleX(0); transform-origin: left; }
+.ghost.arrived .ghost-track i { background: var(--color-accent-2); }
+.ghost.arrived .ghost-name { color: var(--color-accent-2); }
+.ghost-intro { font-weight: 700; color: var(--color-accent-2); }
+.ghost-result { font-weight: 700; }

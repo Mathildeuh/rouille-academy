@@ -1258,7 +1258,7 @@ function route() {
   if (page === 'revision') return pageReview();
   if (page === 'boss' && arg) return pageBoss(arg);
   if (page === 'defis') return pageDefis();
-  if (page === 'defi' && arg) return pageDefi(arg);
+  if (page === 'defi' && arg) return pageDefi(arg, parts[2], parts[3]);
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
   if (page === 'profil') return pageProfile();
@@ -3246,14 +3246,52 @@ function defiBrief(src) {
   return out.join('\n').trim();
 }
 
-async function pageDefi(id) {
+/**
+ * Le fantôme d'un défi : le temps d'un ami (lien #/defi/<id>/<ms>/<pseudo>) ou, à défaut, ton meilleur temps
+ * sur ce navigateur. Pendant la partie, sa barre avance à son rythme : il « arrive » à son temps.
+ */
+function defiGhost(id, ms, name) {
+  const n = Number(ms);
+  if (Number.isInteger(n) && n >= 1000 && n <= 3600000) {
+    const who = PSEUDO.test(decodeURIComponent(name || '')) ? decodeURIComponent(name) : '';
+    return { ms: n, name: who || t('ghost.friend'), friend: true };
+  }
+  const mine = local.get('defis_ms', {})[id];
+  return Number.isFinite(mine) ? { ms: mine, name: t('ghost.you'), friend: false } : null;
+}
+
+/** Lien « je t'ai battu » : le même défi, avec ton temps comme fantôme. */
+async function challengeFriend(d, ms) {
+  const base = (window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0];
+  const url = base + '#/defi/' + encodeURIComponent(d.id) + '/' + Math.round(ms) + (Account.pseudo ? '/' + encodeURIComponent(Account.pseudo) : '');
+  const text = t('ghost.share_text', { title: d.title, time: fmtMs(ms) });
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Rouille Academy', text, url });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    toast(esc(t('ghost.copied')));
+  } catch (_) {
+    toast(esc(text + ' ' + url), 8000);
+  }
+}
+
+async function pageDefi(id, ghostMs, ghostName) {
   const d = (S.course.defis || []).find((x) => x.id === id);
   if (!d) return pageDefis();
+  const ghost = defiGhost(id, ghostMs, ghostName);
   app.innerHTML = '<div class="container page" id="defi"><p><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
     '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p></div>' +
     '<div class="well brief lesson" id="brief"></div>' +
     '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(d.time) + '</span><br><small class="muted">' + esc(t('site.time')) + ', ' + esc(t('site.difficulty', { n: d.difficulty })) + '</small></div>' +
-    '<p>' + esc(t('site.defi_ready')) + '</p></div></div>';
+    '<p>' + esc(t('site.defi_ready')) + '</p>' +
+    (ghost ? '<p class="ghost-intro">' + esc(ghost.friend ? t('ghost.challenged', { name: ghost.name, time: fmtMs(ghost.ms) }) : t('ghost.yours', { time: fmtMs(ghost.ms) })) + '</p>' : '') +
+    '</div></div>';
   fetch(asset('course/' + S.lang + '/' + d.file), FRESH).then((r) => (r.ok ? r.text() : '')).then((src) => {
     const box = $('#brief');
     if (!box) return;
@@ -3284,14 +3322,22 @@ async function pageDefi(id) {
     // En ligne, les tests du défi ne sont pas modifiables (comme pour les exercices).
     let tests = '';
     if (S.mode !== 'local') [code, tests] = splitTests(code);
-    const area = h('<div><div class="defi-bar"><span class="timer" id="timer" role="timer"></span><span class="row" id="dbar"></span></div>' +
+    const area = h('<div><div class="defi-bar"><span class="timer" id="timer" role="timer"></span>' +
+      (ghost ? '<span class="ghost" aria-hidden="true"><span class="ghost-name">' + esc(t('ghost.label', { name: ghost.name })) + '</span><span class="ghost-track"><i></i></span></span>' : '') +
+      '<span class="row" id="dbar"></span></div>' +
       '<div class="split"><div id="ded"></div><div class="out" id="dout" aria-live="polite">' + esc(t('site.defi_help')) + '</div></div></div>');
     $('#defi').appendChild(area);
     const timerEl = $('#timer');
+    const ghostEl = $('.ghost', area);
     const tick = () => {
       const rem = d.time - (Date.now() - start) / 1000;
       timerEl.textContent = rem >= 0 ? fmtTime(rem) : '+' + fmtTime(-rem);
       timerEl.classList.toggle('late', rem < 0);
+      if (ghostEl) {
+        const p = Math.min(1, (Date.now() - start) / ghost.ms);
+        $('i', ghostEl).style.transform = 'scaleX(' + p.toFixed(3) + ')';
+        ghostEl.classList.toggle('arrived', p >= 1);
+      }
     };
     tick();
     timers.push(setInterval(tick, 250));
@@ -3320,8 +3366,12 @@ async function pageDefi(id) {
       out.innerHTML = '<div class="defi-end' + (inTime ? '' : ' late') + '"><h2>' + esc(t(inTime ? 'site.defi_done' : 'site.defi_done_late')) + '</h2>' +
         '<p class="defi-end-time"><span class="figure">' + shown + '</span><small class="muted">' + esc(t('site.defi_out_of', { time: fmtTime(d.time) })) + '</small></p>' +
         (record ? '<p class="defi-end-rec">' + esc(t('site.defi_record')) + '</p>' : '') +
-        (inTime ? '' : '<p class="muted">' + esc(t('site.defi_late_tip')) + '</p>') + '</div>';
+        (inTime ? '' : '<p class="muted">' + esc(t('site.defi_late_tip')) + '</p>') +
+        (ghost ? '<p class="ghost-result">' + esc(ms < ghost.ms ? t('ghost.beaten', { name: ghost.name, time: fmtMs(ghost.ms - ms) }) : t('ghost.lost', { name: ghost.name, time: fmtMs(ms - ghost.ms) })) + '</p>' : '') + '</div>';
       out.firstChild.appendChild(actions());
+      const dare = h('<button class="btn" type="button">' + esc(t('ghost.dare')) + '</button>');
+      dare.onclick = () => challengeFriend(d, ms);
+      $('.defi-end-actions', out).appendChild(dare);
       confetti();
       sfx('win');
     };
