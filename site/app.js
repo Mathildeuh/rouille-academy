@@ -972,7 +972,7 @@ function focusChapter(focus, instant) {
       let part = stop.previousElementSibling;
       while (part && part.tagName !== 'H2') part = part.previousElementSibling;
       const parts = [...$('#lesson', app).querySelectorAll('h2')];
-      target = part && parts.indexOf(part) > 0 ? part : $('.lesson-head', app) || part || target;
+      target = part && parts.indexOf(part) > 0 ? part : $('#lesson h1', app) || part || target;
     }
   }
   if (target) target.scrollIntoView({ block: 'start', behavior: instant || reduceMotion() ? 'auto' : 'smooth' });
@@ -1669,7 +1669,8 @@ async function pageChapter(id, focus) {
   interleave(ch, lesson);
   const h1 = $('h1', lesson);
   const nEx = (ch.exercises || []).length;
-  if (h1 && nEx) {
+  // Avec les exercices dans la leçon, un bouton pour « aller aux exercices » ne sert plus à rien.
+  if (h1 && nEx && !$('.ex-stop', lesson)) {
     const head = h('<div class="lesson-head"></div>');
     h1.replaceWith(head);
     const jump = h('<button class="btn small" type="button">' + esc(t('site.to_exercises', { n: nEx })) + '</button>');

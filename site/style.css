@@ -517,7 +517,7 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
 /* lesson head: the title and the jump to the workbench */
 .lesson-head { display: grid; gap: var(--space-md); justify-items: start; margin-bottom: var(--space-xl); }
 .lesson-head h1 { margin-bottom: 0; }
-.ex, .lesson h2, .lesson-head, .quiz { scroll-margin-top: calc(var(--nav-h) + var(--space-md)); }
+.ex, .lesson h1, .lesson h2, .lesson-head, .quiz { scroll-margin-top: calc(var(--nav-h) + var(--space-md)); }
 
 /* ---------- accounts ---------- */
 .acct:empty, .me:empty { display: none; }
@@ -812,7 +812,18 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 /* les cartes d'exercice se soulèvent, s'ouvrent en glissant ; un résultat rebondit (réussi) ou tremble (raté) */
 .ex { transition: translate var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), border-color var(--dur-micro) steps(1); }
 .ex:not(.open):hover { translate: 0 -3px; box-shadow: 0 6px 0 var(--color-rule); border-color: var(--color-ink-2); }
-.ex.open .ex-body { animation: zone-in 0.3s var(--ease-out); }
+.ex.open .ex-body { animation: ex-open 0.45s var(--ease-out); }
+.ex.open .ex-body > * { animation: ex-item 0.4s var(--ease-out) backwards; }
+.ex.open .ex-body > :nth-child(2) { animation-delay: 0.06s; }
+.ex.open .ex-body > :nth-child(3) { animation-delay: 0.12s; }
+.ex.open .ex-body > :nth-child(4) { animation-delay: 0.18s; }
+.ex.open .ex-body > :nth-child(n+5) { animation-delay: 0.24s; }
+.ex.open .ex-body .row .btn { animation: ex-item 0.35s var(--ease-out) backwards; animation-delay: calc(0.08s + var(--b, 0) * 0.05s); }
+.ex.open .ex-body .row .btn:nth-child(2) { --b: 1; }
+.ex.open .ex-body .row .btn:nth-child(3) { --b: 2; }
+.ex.open .ex-body .row .btn:nth-child(n+4) { --b: 3; }
+@keyframes ex-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ex-item { from { opacity: 0; transform: translateY(12px); } }
 .result { animation: pop var(--dur-short) var(--ease-out); }
 .result.ok { animation: res-ok 0.5s var(--ease-out); }
 .result.ko { animation: res-ko 0.4s var(--ease-out); }
@@ -835,6 +846,6 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 @keyframes stop-pop { from { opacity: 0; scale: 0.5; } 70% { opacity: 1; scale: 1.08; } to { scale: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .ex, .ex:not(.open):hover { transition: none; translate: none; }
-  .ex.open .ex-body, .result, .result.ok, .result.ko, .ex-stop-label, .ex-stop:has(.ex.current) .ex-stop-label,
+  .ex.open .ex-body, .ex.open .ex-body > *, .ex.open .ex-body .row .btn, .result, .result.ok, .result.ko, .ex-stop-label, .ex-stop:has(.ex.current) .ex-stop-label,
   .lesson.flow > h2, .lesson.flow > pre, .lesson.flow > blockquote, .ex-stop .ex { animation: none; }
 }
