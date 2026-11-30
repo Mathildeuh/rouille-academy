@@ -795,6 +795,7 @@ async function boot() {
     getJSON(base + 'lints.json').catch(() => []),
   ]);
   document.documentElement.lang = S.lang;
+  trackHeader();
   document.title = t('site.doc_title');
   for (const [sel, key] of [['meta[name=description]', 'site.doc_desc'], ['meta[property="og:title"]', 'site.doc_title'], ['meta[property="og:description"]', 'site.doc_desc']]) {
     const m = document.querySelector(sel);
@@ -838,6 +839,13 @@ const NAV = [
 ];
 
 let lastXp = null;
+/** Hauteur de l'en-tête collant, pour placer la bannière du chapitre juste dessous. */
+function trackHeader() {
+  const top = $('.top');
+  if (!top || !window.ResizeObserver) return;
+  new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px')).observe(top);
+}
+
 function renderHeader() {
   const cur = location.hash || '#/';
   const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
@@ -1022,8 +1030,8 @@ function starsHtml(n, cls) {
 }
 
 // Positions des niveaux sur le chemin (en % de la largeur), répétées de zone en zone.
-const TRAIL_X = [50, 74, 82, 64, 38, 20, 26, 48];
-const TRAIL_ROW = 132;
+const TRAIL_X = [50, 63, 70, 63, 50, 37, 30, 37];
+const TRAIL_ROW = 120;
 
 function zoneLevels(ch) {
   const out = (ch.exercises || []).map((e) => ({ kind: 'ex', e, id: e.id, title: e.title || e.id, stars: starsFor(Object.assign({ chapter: ch.id }, e)) }));
@@ -1055,16 +1063,24 @@ function zoneHtml(ch, idx, nx, offset, open) {
   let lastDone = -1;
   levels.forEach((l, i) => { if (l.stars > 0) lastDone = i; });
   const height = levels.length * TRAIL_ROW;
+  // Ferris s'installe dans le vide laissé par le virage le plus marqué du chemin.
+  let decor = '';
+  if (levels.length >= 3) {
+    let far = 1;
+    for (let i = 1; i < levels.length - 1; i++) if (Math.abs(points[i][0] - 50) > Math.abs(points[far][0] - 50)) far = i;
+    const dx = points[far][0] < 50 ? 80 : 20;
+    decor = '<span class="trail-decor' + (complete ? ' won' : '') + '" style="--x:' + dx + '%;--y:' + points[far][1] + 'px" aria-hidden="true">' + CRAB + starsHtml(complete ? 3 : 0, 'decor-stars') + '</span>';
+  }
   const nodes = levels.map((l, i) => {
     const current = nx && l.kind === 'ex' && nx.id === l.id;
     const state = l.stars ? 'done' : current ? 'current' : 'todo';
     const href = '#/c/' + ch.id + '/' + l.id;
     const label = t('site.node_label', { title: l.title, state: (state === 'done' ? t('site.node_done') : state === 'current' ? t('site.node_current') : t('site.node_todo')) });
-    return '<li><a class="node ' + state + (l.kind === 'quiz' ? ' quiz' : '') + (project ? ' step' : '') + '" href="' + esc(href) + '" style="--x:' + points[i][0] + '%;--y:' + points[i][1] + 'px" aria-label="' + esc(label) + '"' + (current ? ' aria-current="step" id="here"' : '') + '>' +
-      (current ? '<span class="node-you' + (points[i][0] > 55 ? ' left' : '') + '" aria-hidden="true">' + CRAB + '<b>' + esc(t('site.map_here')) + '</b></span>' : '') +
+    return '<li><a class="node ' + state + (l.kind === 'quiz' ? ' quiz' : '') + (project ? ' step' : '') + '" href="' + esc(href) + '" style="--x:' + points[i][0] + '%;--y:' + points[i][1] + 'px;--n:' + i + '" aria-label="' + esc(label) + '"' +
+      ' data-title="' + esc(l.title) + '" data-state="' + state + '" data-kind="' + l.kind + '"' + (current ? ' aria-current="step" id="here"' : '') + '>' +
+      (current ? '<span class="node-bubble" aria-hidden="true">' + esc(t('site.pop_start')) + '</span>' : '') +
       '<span class="node-disc" aria-hidden="true">' + (l.kind === 'quiz' ? '<b>?</b>' : i + 1) + '</span>' +
-      ((l.kind === 'ex' && !project) || l.kind === 'quiz' ? starsHtml(l.stars, 'node-stars') : '') +
-      '<span class="node-label" aria-hidden="true">' + esc(l.title) + '</span></a></li>';
+      ((l.kind === 'ex' && !project) || l.kind === 'quiz' ? starsHtml(l.stars, 'node-stars') : '') + '</a></li>';
   }).join('');
   const pct = levels.length ? doneCount / levels.length : 0;
   // Une zone repliée tient sur une ligne : titre, progression, étoiles. Seule la zone en cours est ouverte.
@@ -1082,9 +1098,45 @@ function zoneHtml(ch, idx, nx, offset, open) {
       '<svg class="trail-line" viewBox="0 0 100 ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path class="todo" d="' + trailPath(points, levels.length - 1) + '"/>' +
       (lastDone > 0 ? '<path class="done" d="' + trailPath(points, lastDone) + '"/>' : '') + '</svg>' +
-      '<ol class="trail-nodes">' + nodes + '</ol></div>' : '') +
+      decor + '<ol class="trail-nodes">' + nodes + '</ol></div>' : '') +
     '</div></details>';
 }
+
+/** Ouvre la fiche d'un niveau sous son nœud : titre, étoiles et bouton pour y aller. */
+function nodePop(node) {
+  const open = $('.node-pop');
+  const same = open && open.previousElementSibling === node;
+  if (open) {
+    open.previousElementSibling.setAttribute('aria-expanded', 'false');
+    open.remove();
+  }
+  if (same) return;
+  const st = node.dataset.state;
+  const go = node.dataset.kind === 'quiz' ? t('site.pop_quiz') : st === 'done' ? t('site.pop_redo') : t('site.pop_start');
+  const pop = h('<div class="node-pop' + (st === 'todo' ? '' : ' ' + st) + '" role="dialog" aria-label="' + esc(node.dataset.title) + '" style="' + esc(node.getAttribute('style')) + '">' +
+    '<p class="node-pop-t">' + esc(node.dataset.title) + '</p>' +
+    '<p class="node-pop-s">' + esc(st === 'done' ? t('site.node_done') : st === 'current' ? t('site.node_current') : t('site.node_todo')) + '</p>' +
+    '<a class="btn small ' + (st === 'todo' ? '' : 'primary') + '" href="' + esc(node.getAttribute('href')) + '">' + esc(go) + '</a></div>');
+  node.after(pop);
+  node.setAttribute('aria-expanded', 'true');
+  $('a', pop).focus({ preventScroll: true });
+}
+
+document.addEventListener('click', (e) => {
+  const node = e.target.closest('.map .node');
+  if (node && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    nodePop(node);
+  } else if (!e.target.closest('.node-pop') && $('.node-pop')) nodePop($('.node-pop').previousElementSibling);
+});
+document.addEventListener('keydown', (e) => {
+  const pop = $('.node-pop');
+  if (e.key === 'Escape' && pop) {
+    const node = pop.previousElementSibling;
+    nodePop(node);
+    node.focus();
+  }
+});
 
 function pathMap(list) {
   const nx = nextExercise();

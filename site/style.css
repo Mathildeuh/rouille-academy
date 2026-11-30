@@ -547,6 +547,31 @@ dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
 .zone-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-sm) var(--space-lg); align-items: center; padding: var(--space-md) 0; cursor: pointer; list-style: none; }
 .zone-head::-webkit-details-marker { display: none; }
 .zone-head:hover .zone-title { color: var(--color-accent-2); }
+.zone-head { transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
+.zone-head:active { transform: translateY(3px); }
+.zone[open] > .zone-head { position: sticky; top: var(--top-h, var(--nav-h)); z-index: var(--z-sticky); margin-top: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-accent-2); color: var(--color-accent-ink); border-radius: var(--radius-card); box-shadow: 0 6px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); }
+.zone[open] > .zone-head:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); }
+.zone[open] > .zone-head .zone-num, .zone[open] > .zone-head .zone-title, .zone[open] > .zone-head .zone-chev, .zone[open] > .zone-head .zone-stars, .zone[open] > .zone-head .zone-count { color: var(--color-accent-ink); }
+.zone[open] > .zone-head:hover .zone-title { color: var(--color-accent-ink); }
+.zone[open] > .zone-head .zone-sum { color: color-mix(in oklab, var(--color-accent-ink) 75%, transparent); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
+.zone[open] > .zone-head .zone-bar { background: color-mix(in oklab, var(--color-accent-ink) 20%, transparent); }
+.zone[open] > .zone-head .zone-bar i { background: var(--color-accent-ink); }
+.zone[open] > .zone-head .stars i.on { background: var(--color-accent-ink); }
+.zone[open] > .zone-head:focus-visible { outline-color: var(--color-ink); }
+/* ouverture : le contenu glisse, puis les niveaux apparaissent l'un après l'autre */
+.zone[open] .zone-body { animation: zone-in 0.35s var(--ease-out); }
+.zone[open] .node-disc { animation: node-in 0.4s var(--ease-out) backwards; animation-delay: calc(0.08s + var(--n, 0) * 0.05s); }
+.zone[open] .trail-line path.done { animation: trail-draw 0.8s var(--ease-out) both; }
+@keyframes zone-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes node-in { from { opacity: 0; transform: scale(0.4); } 70% { transform: scale(1.08); } }
+.zone[open] .node.quiz .node-disc { animation-name: node-in-q; }
+@keyframes node-in-q { from { opacity: 0; transform: rotate(45deg) scale(0.4); } 70% { transform: rotate(45deg) scale(1.08); } }
+@keyframes trail-draw { from { opacity: 0; } }
+@supports selector(::details-content) {
+  .zone { interpolate-size: allow-keywords; }
+  .zone::details-content { height: 0; overflow: clip; transition: height 0.35s var(--ease-out), content-visibility 0.35s allow-discrete; }
+  .zone[open]::details-content { height: auto; overflow: visible; }
+}
 .zone-head:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
 .zone-num { font-family: var(--font-outlier); font-weight: 700; font-size: var(--text-2xl); line-height: 1; color: var(--color-accent-2); min-width: 2.5ch; }
 .zone.complete .zone-num { color: var(--color-accent); }
@@ -567,13 +592,29 @@ dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
 .zone-stars { display: inline-flex; gap: var(--space-2xs); align-items: center; font-weight: 700; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
 .zone-stamp { font-weight: 900; font-size: var(--text-sm); color: var(--color-accent-ink); background: var(--color-accent-2); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-card); transform: rotate(-3deg); }
 
-.trail { --disc: 64px; position: relative; height: var(--h); max-width: 40rem; margin: var(--space-md) auto 5rem; }
+.trail { --disc: 68px; position: relative; height: var(--h); max-width: 34rem; margin: var(--space-xl) auto var(--space-2xl); }
 .trail-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .trail-line path { fill: none; stroke-width: 10px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .trail-line path.todo { stroke: var(--color-rule); stroke-dasharray: 0 18px; }
 .trail-line path.done { stroke: var(--color-accent); }
 .trail-nodes { list-style: none; margin: 0; padding: 0; }
-.node { position: absolute; left: var(--x); top: var(--y); width: 8.5rem; transform: translate(-50%, calc(var(--disc) / -2)); display: grid; justify-items: center; gap: var(--space-3xs); text-decoration: none; color: var(--color-ink); }
+.node { position: absolute; left: var(--x); top: var(--y); width: var(--disc); transform: translate(-50%, calc(var(--disc) / -2)); display: grid; justify-items: center; gap: var(--space-3xs); text-decoration: none; color: var(--color-ink); z-index: var(--z-base); }
+.node[aria-expanded="true"] { z-index: var(--z-raised); }
+.node-bubble { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-weight: 900; font-size: var(--text-sm); text-transform: uppercase; color: var(--color-accent-ink); background: var(--color-accent-2); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-card); box-shadow: 0 4px 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-shade)); animation: bob 1.4s var(--ease-in-out) infinite alternate; pointer-events: none; }
+.node-bubble::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--color-accent-2); }
+@keyframes bob { to { transform: translate(-50%, -5px); } }
+.node-pop { position: absolute; left: var(--x); top: calc(var(--y) + var(--disc) / 2 + 30px); transform: translateX(-50%); z-index: var(--z-dropdown); width: min(16rem, 80vw); display: grid; gap: var(--space-2xs); justify-items: start; padding: var(--space-md); background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 6px 6px 0 var(--color-rule); animation: pop-in 0.2s var(--ease-out); }
+.node-pop::before { content: ""; position: absolute; bottom: 100%; left: 50%; margin-left: -9px; border: 9px solid transparent; border-bottom-color: var(--color-ink); }
+.node-pop.current { box-shadow: 6px 6px 0 var(--color-accent-2); }
+.node-pop.done { box-shadow: 6px 6px 0 var(--color-accent); }
+.node-pop-t { font-weight: 900; font-size: var(--text-lg); line-height: 1.2; margin: 0; }
+.node-pop-s { color: var(--color-muted); font-size: var(--text-sm); margin: 0 0 var(--space-2xs); }
+.node-pop .btn { align-self: stretch; text-align: center; }
+@keyframes pop-in { from { opacity: 0; transform: translate(-50%, -6px) scale(0.96); } }
+.trail-decor { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: var(--space-2xs); color: color-mix(in oklab, var(--color-ink) 22%, transparent); pointer-events: none; }
+.trail-decor svg { width: 104px; height: 104px; }
+.trail-decor.won { color: var(--color-accent); }
+.decor-stars i { width: 18px; height: 18px; }
 .node-disc { position: relative; width: var(--disc); height: var(--disc); display: grid; place-items: center; border-radius: 50%; border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-2); font-family: var(--font-outlier); font-weight: 700; font-size: var(--text-xl); box-shadow: 0 6px 0 var(--color-rule); transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
 .node:hover .node-disc { transform: translateY(-3px); box-shadow: 0 9px 0 var(--color-rule); }
 .node:active .node-disc { transform: translateY(4px); box-shadow: 0 2px 0 var(--color-rule); }
@@ -592,11 +633,7 @@ dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
 .node.quiz.done .node-disc { background: var(--color-crt-c); }
 .node-label { font-size: var(--text-sm); font-weight: 700; line-height: 1.25; text-align: center; color: var(--color-ink-2); background: var(--color-paper); padding: 0 var(--space-2xs); border-radius: var(--radius-card); overflow-wrap: break-word; max-width: 100%; }
 .node.current .node-label { color: var(--color-ink); }
-.node-you { position: absolute; top: calc(var(--disc) / 2 - 26px); left: calc(50% + var(--disc) / 2 + 8px); display: grid; justify-items: center; color: var(--color-accent); pointer-events: none; animation: hop 0.9s var(--ease-in-out) infinite alternate; }
-.node-you svg { width: 30px; height: 30px; }
-.node-you.left { left: auto; right: calc(50% + var(--disc) / 2 + 8px); }
-.node-you b { font-size: var(--text-xs, 0.8125rem); color: var(--color-accent-ink); background: var(--color-accent); padding: 0 var(--space-2xs); border-radius: var(--radius-card); white-space: nowrap; }
-.node .node-stars { margin-top: 2px; }
+.node .node-stars { margin-top: 4px; }
 @keyframes ring { from { transform: scale(0.85); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
 @keyframes hop { to { transform: translateY(-6px); } }
 
@@ -632,12 +669,18 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   .zone-head { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); }
   .zone-meta { gap: var(--space-xs); }
   .zone-count, .zone-stamp { display: none; }
-  .trail { --disc: 56px; }
-  .node { width: 7rem; }
+  .trail { --disc: 60px; }
+  .trail-decor svg { width: 72px; height: 72px; }
+  .zone[open] > .zone-head { padding: var(--space-xs) var(--space-sm); }
+  .zone[open] > .zone-head .zone-sum { display: none; }
+  .zone[open] .zone-title { font-size: var(--text-lg); }
+  .node-pop { left: 50%; }
+  .node-pop::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .node.current .node-disc::before, .node-you, dialog.victory .v-kicker svg, .v-stars i.on, .chip.xp.bump { animation: none; }
-  .v-bar .levelbar i, .zone-chev { transition: none; }
+  .node.current .node-disc::before, .node-bubble, .node-pop, .zone[open] .zone-body, .zone[open] .node-disc, .zone[open] .trail-line path.done, dialog.victory .v-kicker svg, .v-stars i.on, .chip.xp.bump { animation: none; }
+  .v-bar .levelbar i, .zone-chev, .zone-head { transition: none; }
+  .zone::details-content { transition: none; }
 }
 
 /* ---------- end of the path ---------- */
