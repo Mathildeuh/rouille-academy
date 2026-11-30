@@ -622,3 +622,25 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   .node.current .node-disc::before, .node-you, dialog.victory .v-kicker svg, .v-stars i.on, .chip.xp.bump { animation: none; }
   .v-bar .levelbar i { transition: none; }
 }
+
+/* ---------- end of the path ---------- */
+.end .page-head { justify-items: start; }
+.end-crab svg { width: 64px; height: 64px; color: var(--color-accent); animation: hop 0.6s var(--ease-in-out) infinite alternate; }
+.end-card { padding: var(--space-xl); margin-bottom: var(--space-3xl); border-color: var(--color-ink); box-shadow: 8px 8px 0 var(--color-accent-2); }
+.end-card h2 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; font-size: clamp(1.25rem, 6vw, var(--text-2xl)); white-space: nowrap; overflow-wrap: normal; }
+.end-card h2 b { font-weight: 400; color: var(--color-accent); }
+.end-who { font-size: var(--text-xl); font-weight: 700; margin: var(--space-sm) 0 var(--space-2xs); }
+.end-rank { color: var(--color-ink-2); margin-bottom: var(--space-lg); }
+.end-score { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); border-top: var(--rule-hair) solid var(--color-rule); }
+.end-score > div, .end-score > div:first-child { border-left: 0; padding: var(--space-lg) var(--space-md) var(--space-md) 0; }
+.end-score .figure small { font-size: 0.4em; color: var(--color-ink-2); }
+.end-actions { margin-top: var(--space-md); }
+.end-next h2 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+.end-next ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.end-next a { font-weight: 700; }
+.end-link { margin-bottom: var(--space-xl); }
+.finish { display: grid; gap: var(--space-md); justify-items: center; text-align: center; margin-top: var(--section-gap-s); padding: var(--space-xl); border: var(--rule-bar) dashed var(--color-rule); border-radius: var(--radius-card); }
+.finish h2 { font-size: var(--text-2xl); }
+.finish.won { border-style: solid; border-color: var(--color-accent-2); box-shadow: 6px 6px 0 var(--color-accent-2); }
+@media (max-width: 40rem) { .end-card { padding: var(--space-lg); } }
+@media (prefers-reduced-motion: reduce) { .end-crab svg { animation: none; } }

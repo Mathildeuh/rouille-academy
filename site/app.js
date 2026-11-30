@@ -849,6 +849,7 @@ function route() {
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
   if (page === 'profil') return pageProfile();
+  if (page === 'fin') return pageEnd();
   return pageHome();
 }
 
@@ -1078,7 +1079,7 @@ function victory(e, r) {
   if (!r || !r.xp_gained) return;
   const s = r.stats || S.stats;
   const stars = starsFor(e);
-  const all = allExercises().filter((x) => x.kind !== 'step');
+  const all = allExercises();
   const at = all.findIndex((x) => x.id === e.id);
   const next = all.slice(at + 1).find((x) => !isDone(x.id)) || all.find((x) => !isDone(x.id));
   const before = Math.max(0, (s ? s.xp : 0) - r.xp_gained);
@@ -1095,6 +1096,7 @@ function victory(e, r) {
     (stars < 3 ? '<p class="note">' + esc(t('site.v_hint_star')) + '</p>' : '') +
     '<div class="login-actions">' +
     (next ? '<a class="btn primary" href="#/c/' + esc(next.chapter) + '/' + esc(next.id) + '" data-v-go>' + esc(t('site.v_next')) + '</a>' : '') +
+    (!next && pathComplete() ? '<a class="btn primary" href="#/fin" data-v-go>' + esc(t('site.fin_go')) + '</a>' : '') +
     '<a class="btn" href="#/parcours" data-v-go>' + esc(t('site.v_map')) + '</a>' +
     '<button class="btn small" value="">' + esc(t('site.v_stay')) + '</button></div></form></dialog>');
   document.body.appendChild(dlg);
@@ -1105,6 +1107,85 @@ function victory(e, r) {
   const bar = $('.v-bar i', dlg);
   if (bar && s) setTimeout(() => { bar.style.transform = 'scaleX(' + levelPct(s, s.xp) / 100 + ')'; }, reduceMotion() ? 0 : 450);
   if (r.level_up) confetti();
+}
+
+// ------------------------------------------------------------------ fin du parcours
+
+const BOOK_URL = 'https://doc.rust-lang.org/book/';
+const RBE_URL = 'https://doc.rust-lang.org/rust-by-example/';
+
+/** Tous les niveaux du parcours (exercices et étapes de projet) sont réussis. */
+function pathComplete() {
+  const all = allExercises();
+  return all.length > 0 && all.every((e) => isDone(e.id));
+}
+
+/** Les chiffres de fin de parcours, tous tirés de la progression du joueur. */
+function endFigures(s) {
+  const all = allExercises();
+  const stars = all.reduce((n, e) => n + starsFor(e), 0);
+  const badges = (s.badges || []);
+  const days = S.mode === 'static' ? local.get('days', []) : ((s.progress && s.progress.days) || []);
+  return {
+    done: all.filter((e) => isDone(e.id)).length, total: all.length,
+    stars, starsMax: all.length * 3,
+    badges: badges.filter((b) => b.unlocked).length, badgesMax: badges.length,
+    defis: defisWon(s), defisMax: (S.course.defis || []).length,
+    days: new Set(days).size,
+  };
+}
+
+function pageEnd() {
+  const s = S.stats || (S.mode === 'static' ? staticStats(true) : null);
+  if (!s) return pageHome();
+  if (!pathComplete()) {
+    const left = allExercises().filter((e) => !isDone(e.id)).length;
+    const nx = nextExercise() || allExercises().find((e) => !isDone(e.id));
+    app.innerHTML = '<div class="container page">' + pageHead(t('site.fin_todo_title'), esc(t('site.fin_todo', { n: left }))) +
+      (nx ? '<a class="btn primary" href="#/c/' + esc(nx.chapter) + '/' + esc(nx.id) + '">' + esc(t('site.fin_continue')) + '</a>' : '') + '</div>';
+    return;
+  }
+  const f = endFigures(s);
+  const name = Account.user ? accountName(Account.user) : '';
+  const fig = (n, max, key) => '<div><span class="figure">' + n + (max ? '<small>/' + max + '</small>' : '') + '</span><small>' + esc(t(key)) + '</small></div>';
+  app.innerHTML = '<div class="container page end">' +
+    '<div class="page-head"><p class="end-crab" aria-hidden="true">' + CRAB + '</p><h1 class="h-page">' + esc(t('site.fin_title')) + '</h1>' +
+    '<p class="lead">' + esc(t('site.fin_lead', { chapters: lessons().length, projects: projects().length })) + '</p></div>' +
+    '<section class="well end-card" aria-labelledby="end-card-h">' +
+    '<h2 id="end-card-h">Rouille<b>Academy</b></h2>' +
+    '<p class="end-who">' + esc(name ? t('site.fin_who', { name }) : t('site.fin_you')) + '</p>' +
+    '<p class="end-rank">' + esc(t('site.score_title', { n: s.level, title: s.level_title })) + ' <span class="muted">' + s.xp + ' XP</span></p>' +
+    '<div class="score end-score">' + fig(f.done, f.total, 'site.fig.done') + fig(f.stars, f.starsMax, 'site.fig.stars') +
+    fig(f.badges, f.badgesMax, 'site.fig.badges') + fig(f.defis, f.defisMax, 'site.fig.defis_done') + fig(f.days, 0, 'site.fig.days') + '</div>' +
+    '<div class="end-actions"><button class="btn primary" type="button" data-share>' + esc(t('site.fin_share')) + '</button></div></section>' +
+    '<section class="end-next" aria-labelledby="end-next-h"><h2 id="end-next-h">' + esc(t('site.fin_next_title')) + '</h2><ul>' +
+    '<li><a href="#/defis">' + esc(t('site.fin_next_defis')) + '</a></li>' +
+    '<li><a href="' + BOOK_URL + '" rel="noopener">' + esc(t('site.fin_next_book')) + '</a></li>' +
+    '<li><a href="' + RBE_URL + '" rel="noopener">' + esc(t('site.fin_next_rbe')) + '</a></li></ul></section></div>';
+  $('[data-share]', app).addEventListener('click', () => shareEnd(s, f));
+  if (!local.get('end_seen', false)) {
+    local.set('end_seen', true);
+    confetti();
+  }
+}
+
+async function shareEnd(s, f) {
+  const url = (window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.href.split('#')[0];
+  const text = t('site.fin_share_text', { done: f.done, badges: f.badges, level: s.level });
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Rouille Academy', text, url });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + ' ' + url);
+    toast(esc(t('site.fin_copied')));
+  } catch (_) {
+    toast(esc(text + ' ' + url), 8000);
+  }
 }
 
 // ------------------------------------------------------------------ accueil
@@ -1250,10 +1331,18 @@ function pageHead(title, lead) {
   return '<div class="page-head"><h1 class="h-page">' + esc(title) + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + '</div>';
 }
 
+/** Le dernier repère de la carte : la ligne d'arrivée, ouverte quand tout est fini. */
+function finishLine() {
+  const left = allExercises().filter((e) => !isDone(e.id)).length;
+  return '<div class="finish' + (left ? '' : ' won') + '"><h2>' + esc(t('site.fin_todo_title')) + '</h2>' +
+    (left ? '<p class="muted">' + esc(t('site.fin_todo', { n: left })) + '</p>'
+      : '<a class="btn primary" href="#/fin">' + esc(t('site.fin_go')) + '</a>') + '</div>';
+}
+
 function pagePath() {
   app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.path'), esc(t('site.path_lead'))) + pathMap(lessons()) +
     '<div class="head" style="margin-top:var(--section-gap-s)"><h2>' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
-    pathMap(projects()) + '</div>';
+    pathMap(projects()) + finishLine() + '</div>';
   scrollToHere();
 }
 
@@ -1262,7 +1351,8 @@ function pageProfile() {
   // Le profil montre toujours TA progression, même à zéro (jamais les chiffres du cours).
   const stats = S.stats || staticStats(true);
   const quiz = (stats.progress && stats.progress.quiz) || {};
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + accountSection() + scoreHtml(stats) +
+  const end = pathComplete() ? '<p class="end-link"><a class="btn primary" href="#/fin">' + esc(t('site.fin_go')) + '</a></p>' : '';
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
