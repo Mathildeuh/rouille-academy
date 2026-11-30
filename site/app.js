@@ -778,6 +778,8 @@ async function exerciseSource(file) {
 
 async function boot() {
   try {
+    // Le serveur local (cargo rouille site) n'existe que sur cette machine : en ligne, pas la peine de le chercher.
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) throw new Error('static');
     const st = await getJSON('/api/state');
     Object.assign(S, { mode: 'local', lang: st.lang, course: st.course, ui: st.ui, stats: st.stats, root: st.root });
   } catch (_) {
