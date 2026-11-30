@@ -169,11 +169,19 @@ function openLogin() {
       '<div class="login-actions"><button class="btn primary" value="github">' + esc(t('site.login_github')) + '</button>' +
       '<button class="btn" value="discord">' + esc(t('site.login_discord')) + '</button></div>' +
       '<p class="note">' + esc(t('site.login_note')) + '</p>' +
+      '<div class="login-guest"><p>' + esc(t('site.guest_line')) + '</p><button class="btn small" value="guest">' + esc(t('site.guest_continue')) + '</button></div>' +
       '<button class="btn small login-close" value="">' + esc(t('site.login_close')) + '</button></form></dialog>');
     document.body.appendChild(dlg);
     dlg.addEventListener('close', async () => {
       const provider = dlg.returnValue;
+      if (provider === 'guest') {
+        local.set('guest', true);
+        toast(esc(t('site.guest_on')));
+        renderHeader();
+        return;
+      }
       if (!provider || !Account.sb) return;
+      local.set('guest', false);
       const { error } = await Account.sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
       if (error) toast(esc(t('site.sync_error', { msg: error.message })));
     });
@@ -193,10 +201,15 @@ async function logout() {
 }
 
 function accountSection() {
-  if (!accountEnabled() || !Account.sb) return '';
+  if (S.mode !== 'static') return '';
   if (!Account.user) {
-    return '<div class="well account"><div><h2>' + esc(t('site.login_title')) + '</h2><p>' + esc(t('site.login_line')) + '</p></div>' +
-      '<button class="btn primary" type="button" data-login>' + esc(t('site.login')) + '</button></div>';
+    const canLogin = accountEnabled() && Account.sb;
+    return '<div class="well account"><div><h2>' + esc(t('site.guest_title')) + '</h2><p>' + esc(t('site.guest_line')) + '</p></div>' +
+      '<div class="account-actions">' +
+      (canLogin ? '<button class="btn primary" type="button" data-login>' + esc(t('site.guest_save_account')) + '</button>' : '') +
+      '<button class="btn small" type="button" data-export>' + esc(t('site.guest_export')) + '</button>' +
+      '<label class="btn small file-btn"><input type="file" accept="application/json,.json" data-import>' + esc(t('site.guest_import')) + '</label>' +
+      '<button class="btn small" type="button" data-reset>' + esc(t('site.guest_reset')) + '</button></div></div>';
   }
   const u = Account.user;
   const avatar = u.user_metadata && u.user_metadata.avatar_url;
@@ -205,9 +218,61 @@ function accountSection() {
     '<button class="btn" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>';
 }
 
+// Mode invité : tout reste dans ce navigateur (localStorage, clés « rouille.* »). Sauvegarde exportable en JSON.
+
+function guestKeys() {
+  return Object.keys(localStorage).filter((k) => k.startsWith('rouille.') && k !== 'rouille.guest');
+}
+
+function exportProgress() {
+  const data = {};
+  for (const k of guestKeys()) data[k.slice(8)] = local.get(k.slice(8), null);
+  const blob = new Blob([JSON.stringify({ app: 'rouille-academy', version: 1, saved: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'rouille-academy-progression-' + dayKey(new Date()) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importProgress(file) {
+  let save;
+  try {
+    save = JSON.parse(await file.text());
+  } catch (_) { save = null; }
+  if (!save || save.app !== 'rouille-academy' || typeof save.data !== 'object' || !save.data) return toast(esc(t('site.guest_bad_file')));
+  const merged = mergeProgress(localProgress(), {
+    done: save.data.done || {}, quiz: save.data.quiz || {}, defis: save.data.defis || {}, days: Array.isArray(save.data.days) ? save.data.days : [],
+  });
+  for (const k of SYNC_KEYS) local.set(k, merged[k]);
+  for (const [k, v] of Object.entries(save.data)) {
+    if (!SYNC_KEYS.includes(k) && k !== 'guest' && /^[\w.-]+$/.test(k) && local.get(k, undefined) === undefined) local.set(k, v);
+  }
+  S.stats = staticStats();
+  toast(esc(t('site.guest_imported')));
+  renderHeader();
+  route();
+}
+
+function resetProgress() {
+  if (!confirm(t('site.guest_reset_confirm'))) return;
+  for (const k of guestKeys()) localStorage.removeItem(k);
+  S.stats = staticStats();
+  renderHeader();
+  route();
+}
+
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-login]')) openLogin();
   else if (e.target.closest('[data-logout]')) logout();
+  else if (e.target.closest('[data-export]')) exportProgress();
+  else if (e.target.closest('[data-reset]')) resetProgress();
+});
+document.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-import]');
+  if (input && input.files && input.files[0]) importProgress(input.files[0]).finally(() => { input.value = ''; });
 });
 
 function allExercises() {
@@ -413,14 +478,15 @@ function renderHeader() {
     .join('');
   const s = S.stats;
   const user = Account.user;
+  const guest = S.mode === 'static' && !user;
   const canLogin = accountEnabled() && Account.sb && !user;
   $('#me').innerHTML = (user ? '<span class="chip who">' + esc(accountName(user)) + '</span>' : '') +
-    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>'
-      : canLogin || user ? '' : '<span class="chip mode">' + esc(t('site.static_mode')) + '</span>');
-  $('#me').setAttribute('aria-label', s || user ? t('site.profile') : t('site.static_mode'));
-  if (s || user) $('#me').setAttribute('href', '#/profil');
+    (guest ? '<span class="chip guest">' + esc(t('site.guest')) + '</span>' : '') +
+    (s ? '<span class="chip lvl">' + esc(t('level')) + ' ' + s.level + '</span><span class="chip xp">' + s.xp + ' XP</span>' : '');
+  $('#me').setAttribute('aria-label', t('site.profile'));
+  if (s || S.mode === 'static') $('#me').setAttribute('href', '#/profil');
   else $('#me').removeAttribute('href');
-  $('#acct').innerHTML = canLogin ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
+  $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
 }
 
 function renderFooter() {
@@ -566,51 +632,80 @@ function compareHtml() {
 
 // ------------------------------------------------------------------ démo du hero
 
-/** Une vraie boucle d'apprentissage, rejouée : l'erreur de variables1, l'explication de Ferris, la correction. */
+/**
+ * La boucle d'apprentissage en trois étapes, sur le vrai exercice variables1 :
+ * le compilateur bloque, Ferris explique, tu corriges. Les onglets avancent seuls et se cliquent.
+ */
 function replayHtml() {
-  const e = S.errors.E0425;
-  const k = (s) => '<span class="k">' + s + '</span>';
-  const lines = [
-    ['code', '<span class="ln">9</span>' + k('fn') + ' la_reponse() -&gt; <span class="t">i32</span> {'],
-    ['code bad', '<span class="ln">10</span>    x = <span class="n">40</span>;'],
-    ['code', '<span class="ln">11</span>    x + <span class="n">2</span>'],
-    ['note', esc(t('site.replay_watch'))],
-    ['err', 'error[E0425]: cannot find value `x` in this scope'],
-    e ? ['ferris', '<b>[E0425] ' + esc(e.title) + '</b>' + inline(e.fix)] : null,
-    ['note', esc(t('site.replay_fixed'))],
-    ['code good', '<span class="ln">10</span>    ' + k('let') + ' x = <span class="n">40</span>;'],
-    ['win', '<span>' + esc(t('res.success', { id: 'variables1' })) + '</span><span class="figure">+10 XP</span>'],
-  ].filter(Boolean);
+  const e = S.errors.E0425 || { title: 'E0425', explain: '', fix: '' };
+  const code = (line2, cls) => '<pre class="replay-code"><code>' +
+    highlight('fn la_reponse() -> i32 {') + '\n' +
+    '<span class="hl ' + cls + '">' + highlight(line2) + '</span>\n' +
+    highlight('    x + 2') + '\n}</code></pre>';
+  const steps = [
+    [t('site.step1'), code('    x = 40;', 'bad') +
+      '<p class="replay-msg bad">' + esc(t('site.replay_err', { code: 'E0425', title: e.title })) + '</p>'],
+    [t('site.step2'), '<div class="replay-ferris">' + CRAB + '<div><b>' + esc(e.title) + '</b><p>' + inline(e.explain) + '</p>' +
+      '<p class="fix">' + inline(e.fix) + '</p></div></div>'],
+    [t('site.step3'), code('    let x = 40;', 'good') +
+      '<p class="replay-msg good"><span>' + esc(t('res.success', { id: 'variables1' })) + '</span><b>+10 XP</b></p>'],
+  ];
   return '<figure class="replay" aria-label="' + esc(t('site.replay_label')) + '">' +
-    '<figcaption class="replay-bar"><span>exercises/01_variables/variables1.rs</span>' +
-    '<button class="btn small" type="button" id="replay-btn">' + esc(t('site.replay')) + '</button></figcaption>' +
-    '<ol class="replay-lines" id="replay-lines">' + lines.map(([c, html], i) => '<li class="' + c + '" style="--i:' + i + '">' + html + '</li>').join('') + '</ol></figure>';
+    '<div class="replay-tabs" role="tablist">' + steps.map(([label], i) =>
+      '<button type="button" role="tab" id="rp-tab-' + i + '" aria-controls="rp-panel-' + i + '" aria-selected="' + (i === 0) + '"' + (i ? ' tabindex="-1"' : '') + '>' +
+      '<span class="n">' + (i + 1) + '</span>' + esc(label) + '</button>').join('') + '</div>' +
+    '<div class="replay-track" aria-hidden="true"><i></i></div>' +
+    '<div class="replay-panels">' + steps.map(([, html], i) =>
+      '<div class="replay-panel" role="tabpanel" id="rp-panel-' + i + '" aria-labelledby="rp-tab-' + i + '"' + (i ? ' inert' : '') + '>' + html + '</div>').join('') + '</div></figure>';
 }
 
 function playReplay() {
-  const list = $('#replay-lines');
-  if (!list) return;
-  const items = [...list.children];
+  const fig = $('.replay');
+  if (!fig) return;
+  const tabs = [...fig.querySelectorAll('[role="tab"]')];
+  const panels = [...fig.querySelectorAll('[role="tabpanel"]')];
+  const track = $('.replay-track i', fig);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let pending = [];
-  const run = () => {
-    pending.forEach(clearTimeout);
-    pending = [];
-    if (still) { items.forEach((li) => li.classList.add('on')); list.classList.add('fixed'); return; }
-    list.classList.remove('fixed');
-    items.forEach((li) => li.classList.remove('on'));
-    const delays = [0, 250, 500, 1300, 2100, 2900, 4300, 5100, 5900];
-    items.forEach((li, i) => {
-      pending.push(setTimeout(() => {
-        if (!list.isConnected) return;
-        li.classList.add('on');
-        if (li.classList.contains('good')) list.classList.add('fixed');
-      }, delays[i] ?? i * 700));
+  const STEP = 3200;
+  let cur = 0;
+  let timer = null;
+  const show = (i, auto) => {
+    cur = i;
+    tabs.forEach((b, k) => {
+      b.setAttribute('aria-selected', k === i);
+      b.tabIndex = k === i ? 0 : -1;
+      b.classList.toggle('seen', k < i);
     });
+    panels.forEach((p, k) => {
+      p.classList.toggle('on', k === i);
+      p.inert = k !== i;
+    });
+    track.style.animation = 'none';
+    void track.offsetWidth;
+    track.style.animation = auto && !still ? '' : 'none';
+    track.style.transform = auto && !still ? '' : 'scaleX(' + (i + 1) / tabs.length + ')';
   };
-  list.classList.add('armed');
-  $('#replay-btn').onclick = run;
-  run();
+  const stop = () => { clearInterval(timer); timer = null; };
+  tabs.forEach((b, i) => {
+    b.onclick = () => { stop(); show(i, false); };
+    b.onkeydown = (ev) => {
+      const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      ev.preventDefault();
+      stop();
+      const n = (cur + d + tabs.length) % tabs.length;
+      show(n, false);
+      tabs[n].focus();
+    };
+  });
+  fig.style.setProperty('--step', STEP + 'ms');
+  fig.classList.add('live');
+  show(0, true);
+  if (still) return;
+  timer = setInterval(() => {
+    if (!fig.isConnected) return stop();
+    show((cur + 1) % tabs.length, true);
+  }, STEP);
 }
 
 function badgesHtml() {
@@ -630,7 +725,7 @@ function pagePath() {
 }
 
 function pageProfile() {
-  if (!S.stats && !Account.user) return pageHome();
+  if (!S.stats && S.mode !== 'static') return pageHome();
   const quiz = (S.stats && S.stats.progress && S.stats.progress.quiz) || {};
   app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + accountSection() + scoreHtml() +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
