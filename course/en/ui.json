@@ -270,6 +270,7 @@
   "site.map_quiz": "Chapter quiz",
   "site.map_lesson": "Lesson",
   "site.zone_done": "Zone cleared",
+  "site.zone_levels": "{n}/{total} levels",
   "site.zone_stars": "{n}/{total}",
   "site.stars_label": "{n} star(s) out of 3",
   "site.node_label": "{title}: {state}",

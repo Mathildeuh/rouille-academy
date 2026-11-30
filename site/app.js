@@ -1044,8 +1044,9 @@ function trailPath(points, upto) {
   return d;
 }
 
-function zoneHtml(ch, idx, nx, offset) {
+function zoneHtml(ch, idx, nx, offset, open) {
   const levels = zoneLevels(ch);
+  const doneCount = levels.filter((l) => l.stars > 0).length;
   const got = levels.reduce((s, l) => s + l.stars, 0);
   const max = levels.length * 3;
   const complete = levels.length && levels.every((l) => l.stars > 0);
@@ -1065,25 +1066,34 @@ function zoneHtml(ch, idx, nx, offset) {
       ((l.kind === 'ex' && !project) || l.kind === 'quiz' ? starsHtml(l.stars, 'node-stars') : '') +
       '<span class="node-label" aria-hidden="true">' + esc(l.title) + '</span></a></li>';
   }).join('');
-  return '<section class="zone' + (complete ? ' complete' : '') + (project ? ' project' : '') + '" id="zone-' + esc(ch.id) + '" aria-labelledby="zh-' + esc(ch.id) + '">' +
-    '<header class="zone-head"><span class="zone-num" aria-hidden="true">' + pad2(idx + 1) + '</span>' +
-    '<div class="zone-t"><h2 id="zh-' + esc(ch.id) + '">' + esc(ch.title) + '</h2><p>' + esc(ch.summary || '') + '</p></div>' +
-    '<div class="zone-meta">' + (complete ? '<span class="zone-stamp">' + esc(t('site.zone_done')) + '</span>' : '') +
+  const pct = levels.length ? doneCount / levels.length : 0;
+  // Une zone repliée tient sur une ligne : titre, progression, étoiles. Seule la zone en cours est ouverte.
+  return '<details class="zone' + (complete ? ' complete' : '') + (project ? ' project' : '') + '" id="zone-' + esc(ch.id) + '"' + (open ? ' open' : '') + '>' +
+    '<summary class="zone-head"><span class="zone-num" aria-hidden="true">' + pad2(idx + 1) + '</span>' +
+    '<span class="zone-t"><h2 class="zone-title" id="zh-' + esc(ch.id) + '">' + esc(ch.title) + '</h2>' +
+    '<span class="zone-sum">' + esc(ch.summary || '') + '</span>' +
+    (levels.length ? '<span class="zone-bar" aria-hidden="true"><i style="transform:scaleX(' + pct + ')"></i></span>' : '') + '</span>' +
+    '<span class="zone-meta">' + (complete ? '<span class="zone-stamp">' + esc(t('site.zone_done')) + '</span>' : '') +
+    (levels.length ? '<span class="zone-count">' + esc(t('site.zone_levels', { n: doneCount, total: levels.length })) + '</span>' : '') +
     (project ? '' : '<span class="zone-stars">' + starsHtml(1, 'mini') + esc(t('site.zone_stars', { n: got, total: max })) + '</span>') +
-    '<a class="btn small" href="#/c/' + esc(ch.id) + '">' + esc(t('site.map_lesson')) + '</a></div></header>' +
+    '<svg class="zone-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>' +
+    '<div class="zone-body"><p class="zone-lesson"><a class="btn small" href="#/c/' + esc(ch.id) + '">' + esc(t('site.home_next_chapter')) + '</a></p>' +
     (levels.length ? '<div class="trail" style="--h:' + height + 'px">' +
       '<svg class="trail-line" viewBox="0 0 100 ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path class="todo" d="' + trailPath(points, levels.length - 1) + '"/>' +
       (lastDone > 0 ? '<path class="done" d="' + trailPath(points, lastDone) + '"/>' : '') + '</svg>' +
       '<ol class="trail-nodes">' + nodes + '</ol></div>' : '') +
-    '</section>';
+    '</div></details>';
 }
 
 function pathMap(list) {
   const nx = nextExercise();
   let offset = 0;
+  // Seule la zone du prochain niveau est ouverte : les autres tiennent sur une ligne.
+  const here = nx ? list.find((ch) => (ch.exercises || []).some((e) => e.id === nx.id)) : null;
+  const openId = here ? here.id : '';
   return '<div class="map">' + list.map((ch, i) => {
-    const html = zoneHtml(ch, i, nx, offset);
+    const html = zoneHtml(ch, i, nx, offset, ch.id === openId);
     offset += zoneLevels(ch).length;
     return html;
   }).join('') + '</div>';
