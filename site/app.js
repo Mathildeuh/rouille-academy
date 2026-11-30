@@ -406,10 +406,12 @@ function accountSection() {
     const canLogin = accountEnabled() && Account.sb;
     return '<div class="well account"><div><h2>' + esc(t('site.guest_title')) + '</h2><p>' + esc(t('site.guest_line')) + '</p></div>' +
       '<div class="account-actions">' +
-      (canLogin ? '<button class="btn primary" type="button" data-login>' + esc(t('site.guest_save_account')) + '</button>' : '') +
+      (canLogin ? '<button class="btn small primary" type="button" data-login>' + esc(t('site.guest_save_account')) + '</button>' : '') +
       '<button class="btn small" type="button" data-export>' + esc(t('site.guest_export')) + '</button>' +
-      '<label class="btn small file-btn"><input type="file" accept="application/json,.json" data-import>' + esc(t('site.guest_import')) + '</label>' +
-      '<button class="btn small" type="button" data-reset>' + esc(t('site.guest_reset')) + '</button></div></div>';
+      '<label class="btn small file-btn"><input type="file" accept="application/json,.json" data-import>' + esc(t('site.guest_import')) + '</label></div>' +
+      '<details class="account-danger"><summary>' + esc(t('site.guest_reset')) + '</summary>' +
+      '<p>' + esc(t('site.guest_reset_intro')) + '</p>' +
+      '<button class="btn small danger" type="button" data-reset>' + esc(t('site.guest_reset')) + '</button></details></div>';
   }
   const u = Account.user;
   const avatar = u.user_metadata && u.user_metadata.avatar_url;
@@ -417,7 +419,7 @@ function accountSection() {
     '<div><h2>' + esc(accountName(u)) + '</h2><p>' + esc(t('site.account_as', { provider: accountProvider(u) })) + '</p></div>' +
     '<div class="account-actions">' +
     (Account.profiles ? '<button class="btn small" type="button" data-pseudo>' + esc(t('site.pseudo_change')) + '</button>' : '') +
-    '<button class="btn" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>' +
+    '<button class="btn small" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>' +
     '<details class="account-danger"><summary>' + esc(t('site.delete_section')) + '</summary>' +
     '<p>' + esc(t('site.delete_intro')) + '</p>' +
     '<button class="btn small danger" type="button" data-delete-account>' + esc(t('site.delete_open')) + '</button></details></div>';
@@ -501,11 +503,12 @@ const LEVELS = [0, 40, 100, 180, 280, 400, 550, 720, 900, 1100];
 function dayKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function staticStats() {
+/** Les stats du joueur en ligne ; null s'il n'a encore rien fait, sauf avec `always` (le profil part de zéro). */
+function staticStats(always) {
   const done = local.get('done', {});
   const quiz = local.get('quiz', {});
   const ids = Object.keys(done);
-  if (!ids.length && !Object.keys(quiz).length) return null;
+  if (!always && !ids.length && !Object.keys(quiz).length) return null;
   const xp = ids.reduce((s, id) => s + (done[id] || 0), 0) + Object.values(quiz).reduce((s, n) => s + n * 5, 0);
   let level = 0;
   while (level + 1 < LEVELS.length && xp >= LEVELS[level + 1]) level++;
@@ -521,7 +524,7 @@ function staticStats() {
   return {
     xp, level, level_title: t('level.' + level), level_xp: LEVELS[level], next_xp: LEVELS[level + 1],
     done: ids.length, total: all.length, streak, next: next && next.id, badges: [],
-    progress: { done, quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
+    progress: { done, defis: local.get('defis', {}), quiz: Object.fromEntries(Object.entries(quiz).map(([id, best]) => [id, { best, total: total[id] || best }])) },
   };
 }
 function staticDone(e, hintUsed) {
@@ -859,9 +862,14 @@ function chapterMenu(list) {
   return '<ol class="menu">' + list.map((c, i) => chapterRow(c, i, nx && nx.chapter === c.id)).join('') + '</ol>';
 }
 
+/** Nombre de défis du cours réussis au moins une fois. */
+function defisWon(s) {
+  const won = (s && s.progress && s.progress.defis) || {};
+  return (S.course.defis || []).filter((d) => won[d.id] !== undefined).length;
+}
+
 /** La ligne de score : la progression du joueur, sinon ce que contient le cours. */
-function scoreHtml() {
-  const s = S.stats;
+function scoreHtml(s = S.stats) {
   const fig = (n, key) => '<div><span class="figure">' + n + '</span><small>' + esc(t(key)) + '</small></div>';
   if (!s) {
     const exs = allExercises().filter((e) => e.kind !== 'step').length;
@@ -873,7 +881,7 @@ function scoreHtml() {
   return '<div class="score-head"><h2>' + esc(t('site.score_title', { n: s.level, title: s.level_title })) + '</h2>' +
     '<span class="muted">' + s.xp + (s.next_xp ? ' / ' + s.next_xp : '') + ' XP</span></div>' +
     '<div class="levelbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="transform:scaleX(' + pct / 100 + ')"></i></div>' +
-    '<div class="score">' + fig(s.level, 'site.fig.level') + fig(s.xp, 'site.fig.xp') + fig(s.done + '/' + s.total, 'site.fig.done') + fig(s.streak, 'site.fig.streak') + '</div>';
+    '<div class="score">' + fig(s.xp, 'site.fig.xp') + fig(s.done + '/' + s.total, 'site.fig.done') + fig(defisWon(s) + '/' + (S.course.defis || []).length, 'site.fig.defis_done') + fig(s.streak, 'site.fig.streak') + '</div>';
 }
 
 // ------------------------------------------------------------------ jeu : carte du parcours, étoiles, victoire
@@ -1192,8 +1200,10 @@ function pagePath() {
 
 function pageProfile() {
   if (!S.stats && S.mode !== 'static') return pageHome();
-  const quiz = (S.stats && S.stats.progress && S.stats.progress.quiz) || {};
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + accountSection() + scoreHtml() +
+  // Le profil montre toujours TA progression, même à zéro (jamais les chiffres du cours).
+  const stats = S.stats || staticStats(true);
+  const quiz = (stats.progress && stats.progress.quiz) || {};
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + accountSection() + scoreHtml(stats) +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);

@@ -188,7 +188,7 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .score { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .score > div { display: grid; gap: var(--space-xs); padding: var(--space-xl) var(--space-lg); border-left: var(--rule-bar) solid var(--color-rule); }
 .score > div:first-child { border-left: 0; padding-left: 0; }
-.score .figure { font-variant-numeric: tabular-nums; font-size: var(--text-display-s); }
+.score .figure { font-variant-numeric: tabular-nums; font-size: var(--text-display-s); letter-spacing: -0.06em; }
 .score > div:nth-child(odd) .figure { color: var(--color-accent); }
 .score > div:nth-child(even) .figure { color: var(--color-accent-2); }
 .score small { font-weight: 700; color: var(--color-ink-2); font-size: var(--text-md); }
@@ -501,7 +501,9 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 
 /* ---------- guest mode ---------- */
 .chip.guest { border-color: var(--color-accent-2); color: var(--color-ink); }
-.account-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; }
+/* the actions sit under the text, on one row, all the same size */
+.account > .account-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.account p { max-width: 60ch; }
 .file-btn { position: relative; }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .file-btn:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
