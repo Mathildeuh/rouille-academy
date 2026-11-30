@@ -834,7 +834,7 @@ async function boot() {
   $('.skip').textContent = t('site.skip');
   $('.brand').setAttribute('aria-label', t('site.brand_home'));
   renderFooter();
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { if (!stayInChapter()) route(); });
   // la connexion aux comptes démarre avant la première page : le classement l'attend
   Account.ready = accountInit();
   route();
@@ -939,10 +939,41 @@ function renderFooter() {
   $('#foot').querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
 }
 
+/**
+ * Même chapitre, autre exercice (« Niveau suivant », lien de la carte) : on ne redessine pas la page,
+ * on ouvre l'exercice et on y glisse depuis l'endroit où l'on est.
+ */
+function stayInChapter() {
+  const [page, id, focus] = (location.hash || '#/').slice(2).split('/');
+  if (page !== 'c' || !id || !focus || app.dataset.chapter !== id || !$('.ex, .quiz', app)) return false;
+  renderHeader();
+  focusChapter(focus, false);
+  return true;
+}
+
+function focusChapter(focus, instant) {
+  let target = null;
+  if (focus === 'quiz') target = $('.quiz', app);
+  else if (focus) {
+    target = $('.ex[data-ex="' + CSS.escape(focus) + '"]', app);
+    if (target && !target.classList.contains('current')) {
+      // l'exercice qu'on vient de finir se replie, le suivant s'ouvre
+      for (const old of app.querySelectorAll('.ex.current')) {
+        old.classList.remove('current');
+        if (old.classList.contains('open')) $('.ex-head', old).click();
+      }
+      target.classList.add('current');
+    }
+    if (target && !target.classList.contains('open')) $('.ex-head', target).click();
+  }
+  if (target) target.scrollIntoView({ block: 'start', behavior: instant || reduceMotion() ? 'auto' : 'smooth' });
+}
+
 function route() {
   const parts = (location.hash || '#/').slice(2).split('/');
   renderHeader();
   window.scrollTo(0, 0);
+  delete app.dataset.chapter;
   stopTimers();
   const [page, arg] = parts;
   if (page === 'c' && arg) return pageChapter(arg, parts[2]);
@@ -1614,6 +1645,7 @@ async function pageRanking() {
 async function pageChapter(id, focus) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
+  app.dataset.chapter = id;
   app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml() + '</article>' +
     '<section class="side" id="side" aria-labelledby="side-h"></section><div class="chapter-end" id="chapter-end"></div></div>';
   renderSide(ch, focus);
@@ -1648,8 +1680,8 @@ async function pageChapter(id, focus) {
     (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
     (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
   // Arrivée depuis la carte : on va droit au niveau choisi.
-  const target = focus === 'quiz' ? $('.quiz', end) : focus ? $('.ex.current', app) : null;
-  if (target) target.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
+  // arrivée d'ailleurs : on se pose directement sur le niveau, sans défiler depuis le haut
+  if (focus) focusChapter(focus, true);
 }
 
 /**
