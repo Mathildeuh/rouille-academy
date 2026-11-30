@@ -70,9 +70,12 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .me:hover .chip { border-color: var(--color-ink); }
 /* language switch: always in the header, a 44px target, names the language it switches to */
 .lang:empty { display: none; }
-.lang-btn { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 44px; min-width: 44px; padding: 0 var(--space-sm); background: var(--color-paper); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); font: inherit; font-size: var(--text-sm); font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1); }
+/* every control in the header shares one height */
+.top .chip, .top .btn.small, .lang-btn { box-sizing: border-box; height: 40px; min-height: 40px; }
+.lang-btn { position: relative; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 44px; padding: 0 var(--space-sm); background: var(--color-paper); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); font: inherit; font-size: var(--text-sm); font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1); }
 .lang-btn:hover { background: var(--color-accent-2); color: var(--color-accent-ink); }
 .lang-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lang-btn::after { content: ""; position: absolute; inset: -2px; }
 .lang-btn .short { display: none; }
 @media (max-width: 40rem) {
   .lang-btn { justify-content: center; padding: 0 var(--space-2xs); }
@@ -504,7 +507,7 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 .file-btn:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .login-guest { display: grid; gap: var(--space-sm); justify-items: start; padding-top: var(--space-md); margin-bottom: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 .login-guest p { color: var(--color-ink-2); font-size: var(--text-sm); }
-@media (max-width: 40rem) {
+@media (max-width: 60rem) {
   .me .chip.guest { display: none; }
 }
 
