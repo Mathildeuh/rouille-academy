@@ -16,7 +16,9 @@ const PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
 
 /** Texte d'interface. Les pictogrammes (utiles dans le terminal) sont retirés sur le site. */
 function t(key, args) {
-  let s = S.ui[key] !== undefined ? S.ui[key] : key;
+  const n = args && typeof args.n === 'number' ? args.n : null;
+  const one = n !== null && (S.lang === 'fr' ? n < 2 : n === 1) && S.ui[key + '.one'] !== undefined;
+  let s = one ? S.ui[key + '.one'] : S.ui[key] !== undefined ? S.ui[key] : key;
   if (args) for (const [k, v] of Object.entries(args)) s = s.split('{' + k + '}').join(String(v));
   return s.replace(PICTO, '').replace(/ {2,}/g, ' ').trim();
 }
@@ -890,6 +892,11 @@ function navEdges() {
   }
 }
 
+/** Les liens de la navigation (et du pied de page) : le classement n'existe qu'avec les comptes. */
+function navItems() {
+  return NAV.filter(([href]) => href !== '#/classement' || accountEnabled());
+}
+
 let lastXp = null;
 /** Hauteur de l'en-tête collant, pour placer la bannière du chapitre juste dessous. */
 function trackHeader() {
@@ -901,8 +908,7 @@ function trackHeader() {
 function renderHeader() {
   const cur = location.hash || '#/';
   const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
-  $('#nav').innerHTML = NAV
-    .filter(([href]) => href !== '#/classement' || accountEnabled())
+  $('#nav').innerHTML = navItems()
     .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
   navEdges();
@@ -931,7 +937,7 @@ function renderFooter() {
   $('#foot').innerHTML = '<div class="container">' +
     '<p class="mast" aria-hidden="true">Rouille<b>Academy</b></p>' +
     '<nav class="foot-links" aria-label="' + esc(t('site.foot_nav')) + '">' +
-    NAV.map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
+    navItems().map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
     '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a></nav>' +
     '<div class="lang-pick" role="group" aria-label="' + esc(t('site.lang_label')) + '">' +
     LANGS.map(([code, name]) => '<button type="button" class="btn small" lang="' + code + '" data-lang="' + code + '" aria-pressed="' + (code === S.lang) + '">' + esc(name) + '</button>').join('') + '</div>' +
@@ -1019,7 +1025,8 @@ function openVscodeHelp() {
       '<h2 id="vs-h">' + esc(t('site.vs_title')) + '</h2><p class="lead">' + esc(t('site.vs_line')) + '</p>' +
       '<ol class="vs-steps">' +
       '<li><b>' + esc(t('site.vs_step_rust')) + '</b><p>' + esc(t('site.vs_step_rust_line')) + '</p>' +
-      '<a class="btn small" href="https://rustup.rs/" target="_blank" rel="noopener">' + esc(t('site.vs_rust_btn')) + '</a></li>' +
+      '<span class="vs-btns"><a class="btn small" href="https://rustup.rs/" target="_blank" rel="noopener">' + esc(t('site.vs_rust_btn')) + '</a>' +
+      '<a class="btn small" href="https://git-scm.com/downloads" target="_blank" rel="noopener">' + esc(t('site.vs_git_btn')) + '</a></span></li>' +
       '<li><b>' + esc(t('site.vs_step_clone')) + '</b><p>' + esc(t('site.vs_step_clone_line')) + '</p>' +
       '<a class="btn small primary" href="' + esc(clone) + '">' + esc(t('site.vs_clone_btn')) + '</a></li>' +
       '<li><b>' + esc(t('site.vs_step_ext')) + '</b><p>' + esc(t('site.vs_step_ext_line')) + '</p>' +
@@ -1417,7 +1424,7 @@ function pageHome() {
     '<section class="live" aria-labelledby="live-h"><div class="container live-in">' +
     '<div class="live-text"><h2 id="live-h">' + esc(t('site.home_next_title')) + '</h2>' +
     (nx ? '<p class="lead">' + esc(t('site.home_next_line')) + '</p>' +
-      (nxCh ? '<a class="chapter-link" href="#/c/' + esc(nxCh.id) + '">' + esc(t('site.home_next_chapter', { title: nxCh.title })) + '</a>' : '')
+      (nxCh ? '<a class="chapter-link" href="#/c/' + esc(nxCh.id) + '/' + esc(nx.id) + '">' + esc(t('site.home_next_chapter', { title: nxCh.title })) + '</a>' : '')
       : '<p class="lead">' + esc(t('all_done')) + '</p>') +
     '</div><div id="live-ex"></div></div></section>' +
 
@@ -1655,7 +1662,8 @@ async function pageChapter(id, focus) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
   app.dataset.chapter = id;
-  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml() + '</article>' +
+  app.innerHTML = '<div class="container chapter"><p class="back"><a class="btn small" href="#/parcours">' + esc(t('site.back_map')) + '</a></p>' +
+    '<article class="lesson" id="lesson">' + loadingHtml() + '</article>' +
     '<section class="side" id="side" aria-labelledby="side-h"></section><div class="chapter-end" id="chapter-end"></div></div>';
   renderSide(ch, focus);
   let md = '';
@@ -1717,8 +1725,8 @@ function interleave(ch, lesson) {
   }
   if (!stops.size) return;
   lesson.classList.add('flow');
-  // la liste du bas n'a plus d'exercices : on garde seulement ses bandeaux (VS Code, version en ligne)
-  if (!side.querySelector('.ex')) side.querySelectorAll('.side-head > h2, .side-head > .tag').forEach((x) => x.remove());
+  // la liste du bas n'a plus d'exercices : elle disparaît
+  if (!side.querySelector('.ex')) side.innerHTML = '';
 }
 
 function renderSide(ch, focus) {

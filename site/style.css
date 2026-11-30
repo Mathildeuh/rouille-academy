@@ -285,6 +285,7 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 /* chapter: lesson + workbench */
 /* chapter: the lesson reads first, then the exercises get the whole width */
 .chapter { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3xl); padding-top: var(--space-2xl); }
+.chapter > .back { margin: 0 0 calc(var(--space-xl) - var(--space-3xl)); }
 .side { display: flex; flex-direction: column; gap: var(--space-lg); padding-top: var(--space-2xl); border-top: var(--rule-bar) solid var(--color-ink); scroll-margin-top: calc(var(--nav-h) + var(--space-md)); }
 .side:empty { display: none; }
 .side-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-sm) var(--space-lg); }
@@ -356,6 +357,7 @@ pre.code code { background: none; padding: 0; color: inherit; font: inherit; }
 .linkish:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .vs-steps { display: grid; gap: var(--space-lg); margin: 0 0 var(--space-lg); padding-left: var(--space-lg); }
 .vs-steps li { display: grid; gap: var(--space-xs); justify-items: start; }
+.vs-btns { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .vs-steps li::marker { font-weight: 900; color: var(--color-accent); }
 .vs-steps p { margin: 0; color: var(--color-ink-2); font-size: var(--text-sm); }
 .vs-steps .note code { color: var(--color-accent-2); }
