@@ -169,7 +169,7 @@ test("classement : le plafond d'XP du serveur reste au-dessus du maximum du cour
   assert.match(sql, /revoke insert, update on public\.profiles from authenticated;/);
   assert.match(sql, /grant update \(user_id, pseudo, in_ranking, updated_at\) on public\.profiles to authenticated;/);
   assert.match(sql, /revoke all on public\.validations from anon, authenticated;\ngrant select on public\.validations to authenticated;/);
-  assert.ok(!/grant (insert|update|all)[^;]*on public\.(validations|defi_starts|bug_runs|verify_calls)/.test(sql), 'réussites, départs et appels : jamais écrits par le navigateur');
+  assert.ok(!/grant (insert|update|all)[^;]*on public\.(validations|defi_starts|bug_runs|golf_entries|leagues|verify_calls)/.test(sql), 'réussites, départs et appels : jamais écrits par le navigateur');
   assert.match(sql, /least\(coalesce\(sum\(v\.xp\), 0\), (\d+)\)/);
   assert.equal(Number(sql.match(/least\(coalesce\(sum\(v\.xp\), 0\), (\d+)\)/)[1]), cap, 'la somme des réussites est plafonnée comme la colonne');
   for (const lang of ['fr', 'en']) {

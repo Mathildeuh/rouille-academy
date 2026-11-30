@@ -80,6 +80,8 @@ The browser does not set leaderboard XP: anyone can change a web page from their
 - if everything passes, it records the success in `validations`, a table the browser can read but not write. The database recomputes the profile's XP from those successes;
 - for challenges, it records the start time itself and measures the time to the millisecond. Under a floor time (a twelfth of the time limit, 15 s at least), it is a copy-paste: the success counts as out of time, with no record;
 - it keeps in memory, for an hour, the verdict of every program already tested (by SHA-256 fingerprint): the same code is not sent to the Playground again. If the Playground does not answer, it returns a 503 error ("try again in 30 s");
+- Rust golf: `golf_entries` keeps each player's shortest code per week (rule checked by the function); `golf_board` returns the leaderboard, and other players' code only for a finished week;
+- seasons: `season_board` gives the month's leaderboard per league (Bronze, Rust, Steel) from the successes dated this month; on the 1st, the scheduled job `rouille-saisons` runs `close_season()` (top 3 move up, bottom 3 move down, table `leagues`);
 - the same for the Daily bug (table `bug_runs`, one game per day and per account, deleted after 60 days): the `bug_leaderboard` function gives today's leaderboard, without XP. The number of compiles stays in the browser;
 - on equal XP, whoever got there first ranks higher (`xp_at`, to the microsecond);
 - at most 30 checks per minute per account.

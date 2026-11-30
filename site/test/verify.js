@@ -123,6 +123,25 @@ async function main() {
     assert.match(await v.programKey('a'), /^[0-9a-f]{64}$/);
   });
 
+  await test('Golf Rust : mêmes règles sur le site et dans la fonction', () => {
+    const grab = (name) => app.slice(app.indexOf('function ' + name), app.indexOf('\n}\n', app.indexOf('function ' + name)) + 3);
+    const site = new Function('GOLF_EPOCH', grab('golfWeek') + grab('golfStrip') + grab('golfScore') + grab('golfBroken') + 'return { golfWeek, golfScore, golfBroken };')(Date.UTC(2026, 10, 30));
+    for (const day of ['2026-11-30', '2026-12-06', '2026-12-07', '2027-02-01']) assert.equal(site.golfWeek(day), v.golfWeek(day), day);
+    assert.equal(v.golfWeek('2026-12-06'), 1, 'dimanche : encore la semaine 1');
+    assert.equal(v.golfWeek('2026-12-07'), 2, 'lundi : semaine 2');
+    const code = 'fn f(v: &[i32]) -> i32 { // somme\n  v.iter().sum()\n}\n';
+    assert.equal(v.golfScore(code), site.golfScore(code));
+    assert.equal(v.golfScore(code), 'fnf(v:&[i32])->i32{v.iter().sum()}'.length);
+    const cases = [['let b = a.clone();', 'no_clone', 'clone'], ['x.unwrap()', 'no_unwrap', 'unwrap'], ['for i in 0..3 {}', 'no_for', 'for i in'],
+      ['impl Display for Point {}', 'no_for', ''], ['// x.clone()\nlet b = a;', 'no_clone', ''], ['x.unwrap_or(0)', 'no_unwrap', '']];
+    for (const [c, rule, want] of cases) {
+      assert.equal(v.golfBroken(c, rule), want, c);
+      assert.equal(site.golfBroken(c, rule), want, 'site : ' + c);
+    }
+    assert.ok(v.golfWeekOk(v.golfWeek('2026-12-10'), Date.UTC(2026, 11, 10, 12)));
+    assert.ok(!v.golfWeekOk(5, Date.UTC(2026, 11, 10, 12)));
+  });
+
   console.log(n + ' tests de la fonction verify OK');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

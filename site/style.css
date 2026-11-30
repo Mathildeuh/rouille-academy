@@ -991,3 +991,28 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .ghost-intro { font-weight: 700; color: var(--color-accent-2); }
 .ghost-result { font-weight: 700; }
 .postcard-row { margin: var(--space-md) 0 var(--space-xl); }
+
+/* Saisons : une liste par ligue, l'acier en tête */
+.season { margin-top: var(--space-3xl); }
+.season:empty { display: none; }
+.season-me { font-weight: 700; color: var(--color-accent-2); }
+.league { margin-top: var(--space-xl); }
+.league h3 { margin: 0 0 var(--space-md); }
+.league-steel h3 { color: var(--color-ink); }
+.league-rust h3 { color: var(--crab-rust); }
+.league-bronze h3 { color: var(--crab-copper); }
+
+/* Golf Rust */
+.golf-card { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-xl); flex-wrap: wrap; padding: var(--space-md) var(--space-lg); margin-bottom: var(--space-xl); color: var(--color-ink); text-decoration: none; border-color: var(--color-accent-2); }
+.golf-card span:first-child { display: grid; gap: var(--space-2xs); min-width: 0; }
+.golf-card small { color: var(--color-muted); font-size: var(--text-sm); }
+.golf-card:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.golf-rule { font-size: var(--text-lg); color: var(--color-accent-2); }
+.golf-count .figure { font-family: var(--font-outlier); font-size: var(--text-display-s); line-height: 1; color: var(--color-accent-2); font-variant-numeric: tabular-nums; }
+.golf-bad { color: var(--color-error); font-weight: 700; }
+.golf-boards { margin-top: var(--space-2xl); }
+.golf-boards:empty { display: none; }
+.golf-hs .hs-row { grid-template-columns: 3.5rem 40px minmax(8rem, 1fr) 0 6.5rem; }
+.golf-code { grid-column: 1 / -1; }
+.golf-code summary { cursor: pointer; font-weight: 700; }
+.golf-code summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

@@ -188,7 +188,7 @@ const IMPORT_EXTRA = [
   [/^end_seen$/, (v) => typeof v === 'boolean'],
   [/^missed\.[\w-]{1,80}$/, (v) => v === true],
   // carnet d'erreurs, révisions de Ferris, gels de série, parties du Bug du jour
-  [/^(carnet|review|freeze|bug|boss)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
+  [/^(carnet|review|freeze|bug|boss|golf)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
   [/^reminder_at$/, (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)],
 ];
 
@@ -1035,7 +1035,7 @@ function trackHeader() {
 
 function renderHeader() {
   const cur = location.hash || '#/';
-  const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && cur.startsWith('#/defi/')) || (href === '#/parcours' && cur.startsWith('#/c/'));
+  const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && (cur.startsWith('#/defi/') || cur === '#/golf')) || (href === '#/parcours' && cur.startsWith('#/c/'));
   $('#nav').innerHTML = navItems()
     .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
@@ -1256,6 +1256,7 @@ function route() {
   if (page === 'parcours') return pagePath();
   if (page === 'bug') return pageBug();
   if (page === 'revision') return pageReview();
+  if (page === 'golf') return pageGolf();
   if (page === 'boss' && arg) return pageBoss(arg);
   if (page === 'defis') return pageDefis();
   if (page === 'defi' && arg) return pageDefi(arg, parts[2], parts[3]);
@@ -2173,6 +2174,138 @@ function levelOf(xp) {
   return level;
 }
 
+// ------------------------------------------------------------------ golf Rust
+
+/**
+ * Golf Rust : chaque semaine (du lundi au dimanche), un défi du cours et une contrainte qui tourne (le plus
+ * court, sans clone, sans unwrap, sans boucle for). Score : le nombre de caractères du code, sans espaces ni
+ * commentaires. Les solutions des autres s'ouvrent quand la semaine est finie.
+ */
+const GOLF_EPOCH = Date.UTC(2026, 10, 30); // lundi : semaine n° 1
+const GOLF_RULES = ['short', 'no_clone', 'no_unwrap', 'no_for'];
+/** Numéro de la semaine de golf d'un jour (AAAA-MM-JJ), du lundi au dimanche. */
+function golfWeek(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.max(1, Math.floor((Date.UTC(y, m - 1, d) - GOLF_EPOCH) / (7 * 864e5)) + 1);
+}
+/** Le code compté : sans les commentaires de ligne ni les espaces. */
+function golfStrip(code) {
+  return String(code).replace(/\/\/[^\n]*/g, '');
+}
+function golfScore(code) {
+  return golfStrip(code).replace(/\s+/g, '').length;
+}
+/** La contrainte de la semaine est-elle enfreinte ? Renvoie le mot fautif, sinon ''. */
+function golfBroken(code, rule) {
+  const c = golfStrip(code);
+  const m = rule === 'no_clone' ? /\b(clone|to_owned|cloned)\b/.exec(c)
+    : rule === 'no_unwrap' ? /\b(unwrap|expect)\b/.exec(c)
+      : rule === 'no_for' ? /\bfor\s+(?:\w+|\([^)]*\)|_)\s+in\b/.exec(c) : null;
+  return m ? m[0] : '';
+}
+
+function golfToday() {
+  const list = S.course.defis || [];
+  if (!list.length) return null;
+  const week = golfWeek(dayKey(new Date()));
+  return { week, defi: list[(week - 1) % list.length], rule: GOLF_RULES[(week - 1) % GOLF_RULES.length] };
+}
+function golfBest(week) {
+  const g = local.get('golf', {});
+  return (g && g[week]) || null;
+}
+function golfRow(r, i, showCode) {
+  return '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
+    '<span class="hs-rank">' + Number(r.rang) + '</span>' + rankFace(r) +
+    '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span></span>' +
+    '<span class="hs-bar" aria-hidden="true"></span>' +
+    '<span class="hs-xp">' + Number(r.chars) + '<small> ' + esc(t('golf.chars_short')) + '</small></span>' +
+    (showCode && typeof r.code === 'string' ? '<details class="golf-code"><summary>' + esc(t('golf.see_code')) + '</summary><pre class="code"><code>' + highlight(r.code) + '</code></pre></details>' : '') + '</li>';
+}
+async function golfBoards(g) {
+  const box = $('#golf-boards');
+  if (!box || !accountEnabled()) return;
+  await Account.ready;
+  if (!Account.sb || !$('#golf-boards')) return;
+  const [now, last] = await Promise.all([Account.sb.rpc('golf_board', { w: g.week, lim: 20 }), g.week > 1 ? Account.sb.rpc('golf_board', { w: g.week - 1, lim: 20 }) : Promise.resolve({ data: [] })]);
+  if (!$('#golf-boards') || now.error || !Array.isArray(now.data)) return;
+  const ok = (r) => r && typeof r.pseudo === 'string' && Number.isFinite(r.chars);
+  const a = now.data.filter(ok);
+  const b = Array.isArray(last.data) ? last.data.filter(ok) : [];
+  const hint = !Account.user ? t('bug.rank_guest') : !Account.ranking ? t('bug.rank_join') : '';
+  box.innerHTML = '<div class="head"><h2>' + esc(t('golf.board')) + '</h2></div>' + (hint ? '<p class="muted">' + esc(hint) + '</p>' : '') +
+    (a.length ? '<ol class="hs golf-hs">' + a.map((r, i) => golfRow(r, i, false)).join('') + '</ol>' : '<p class="lead">' + esc(t('golf.board_empty')) + '</p>') +
+    (b.length ? '<div class="head" style="margin-top:var(--space-2xl)"><h2>' + esc(t('golf.last_week')) + '</h2><p class="lead">' + esc(t('golf.last_week_lead')) + '</p></div>' +
+      '<ol class="hs golf-hs">' + b.map((r, i) => golfRow(r, i, true)).join('') + '</ol>' : '');
+}
+
+async function pageGolf() {
+  const g = golfToday();
+  if (!g) return pageDefis();
+  const best = golfBest(g.week);
+  app.innerHTML = '<div class="container page" id="golf"><p><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
+    '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(t('golf.heading', { n: g.week, title: g.defi.title })) + '</h1>' +
+    '<p class="lead">' + esc(t('golf.lead')) + '</p></div>' +
+    '<p class="golf-rule"><b>' + esc(t('golf.rule.' + g.rule)) + '</b></p>' +
+    '<div class="well brief lesson" id="brief"></div>' +
+    '<div class="defi-bar"><span class="golf-count" id="gcount" aria-live="polite"></span><span class="row" id="gbar"></span></div>' +
+    '<div class="split"><div id="ged"></div><div class="out" id="gout" aria-live="polite">' + esc(best ? t('golf.your_best', { n: best.chars }) : t('golf.help')) + '</div></div>' +
+    '<section class="golf-boards" id="golf-boards"></section></div>';
+  let src = '';
+  try { src = await (await fetch(asset('course/' + S.lang + '/' + g.defi.file), FRESH)).text(); } catch (e) { return toast(esc(e.message)); }
+  if (!$('#golf')) return;
+  const md = defiBrief(src);
+  if (md) $('#brief').innerHTML = markdown(md); else $('#brief').remove();
+  const [starter, tests] = splitTests(src.replace(/^(\/\/[^\n]*\n)+\n?/, ''));
+  const out = $('#gout');
+  const count = $('#gcount');
+  const recount = () => {
+    const mine = splitTests(ed.value())[0];
+    const bad = golfBroken(mine, g.rule);
+    count.innerHTML = '<span class="figure">' + golfScore(mine) + '</span> ' + esc(t('golf.chars')) + (bad ? ' <span class="golf-bad">' + esc(t('golf.broken', { word: bad })) + '</span>' : '');
+  };
+  const check = async () => {
+    const mine = splitTests(ed.value())[0];
+    const why = tamperReason(mine);
+    if (why) { out.textContent = why; return; }
+    const bad = golfBroken(mine, g.rule);
+    if (bad) { out.textContent = t('golf.broken', { word: bad }); sfx('ko'); return; }
+    bCheck.disabled = true;
+    out.innerHTML = esc(t('bug.compiling'));
+    try {
+      const r = await execute(mine + '\n' + tests, true);
+      if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
+        const chars = golfScore(mine);
+        const prev = golfBest(g.week);
+        const rec = !prev || chars < prev.chars;
+        if (rec) { const all = local.get('golf', {}); all[g.week] = { chars, code: mine }; local.set('golf', all); }
+        out.innerHTML = '<div class="result ok"><b>' + esc(t(rec ? 'golf.record' : 'golf.passed', { n: chars, best: prev ? Math.min(prev.chars, chars) : chars })) + '</b></div>';
+        sfx(rec ? 'win' : 'coin');
+        if (rec) confetti();
+        verifyOnServer({ action: 'check', kind: 'golf', id: g.defi.id, week: g.week, code: mine }).then((v) => {
+          if (v && v.valid === false) out.insertAdjacentHTML('beforeend', serverRefusedHtml(v.reason));
+          if (v) golfBoards(g);
+        });
+      } else {
+        out.innerHTML = runOutputHtml(r);
+        sfx('ko');
+      }
+    } catch (e) {
+      out.textContent = e.message;
+    }
+    bCheck.disabled = false;
+  };
+  const ed = editor(best ? best.code : starter, check);
+  $('#ged').appendChild(ed);
+  ed.addEventListener('input', recount);
+  recount();
+  if (tests) $('#ged').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary><pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+  const bCheck = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
+  bCheck.onclick = check;
+  $('#gbar').append(bCheck);
+  golfBoards(g);
+}
+
 /** L'avatar d'une ligne de classement (GitHub ou Discord seulement), sinon l'initiale du pseudo. */
 function rankFace(r) {
   const ok = typeof r.avatar === 'string' && /^https:\/\/(avatars\.githubusercontent\.com|cdn\.discordapp\.com)\/[A-Za-z0-9/._?=&-]+$/.test(r.avatar);
@@ -2248,7 +2381,38 @@ async function pageRanking() {
     (Account.user && Account.ranking && Account.pseudo
       ? '<div class="rank-sync"><p class="muted">' + esc(t('site.rank_verified')) + '</p><p class="row"><button class="btn small" type="button" data-rank-sync>' + esc(t('site.rank_sync')) + '</button><span class="rank-sync-msg muted" aria-live="polite"></span></p></div>'
       : '') +
-    (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>');
+    (rows.length ? '<ol class="hs">' + rows.map(row).join('') + '</ol>' : '<p class="lead">' + esc(t('site.rank_empty')) + '</p>') +
+    '<section class="season" id="season" aria-live="polite"></section>';
+  seasonSection();
+}
+
+/**
+ * La saison du mois : un classement par ligue (Acier, Rouille, Bronze), remis à zéro le 1er. Rien d'affiché
+ * tant que la base n'a pas la fonction season_board (schema.sql pas encore relancé).
+ */
+const LEAGUES = ['bronze', 'rust', 'steel'];
+async function seasonSection() {
+  const box = $('#season');
+  if (!box || !Account.sb) return;
+  const { data, error } = await Account.sb.rpc('season_board', { lim: 20 });
+  if (!$('#season') || error || !Array.isArray(data)) return;
+  const rows = data.filter((r) => r && typeof r.pseudo === 'string' && Number.isFinite(r.xp) && [0, 1, 2].includes(Number(r.tier)));
+  const month = new Date().toLocaleDateString(S.lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long' });
+  const mine = rows.find((r) => r.moi);
+  const row = (r, i, best) => '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
+    '<span class="hs-rank">' + Number(r.rang) + '</span>' + rankFace(r) +
+    '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span></span>' +
+    '<span class="hs-bar" aria-hidden="true"><i style="transform:scaleX(' + (r.xp / best).toFixed(3) + ')"></i></span>' +
+    '<span class="hs-xp">' + r.xp + '<small> XP</small></span></li>';
+  const leagues = [2, 1, 0].map((tier) => {
+    const list = rows.filter((r) => Number(r.tier) === tier);
+    if (!list.length) return '';
+    const best = Math.max(1, list[0].xp);
+    return '<div class="league league-' + LEAGUES[tier] + '"><h3>' + esc(t('season.league.' + LEAGUES[tier])) + '</h3><ol class="hs">' + list.map((r, i) => row(r, i, best)).join('') + '</ol></div>';
+  }).join('');
+  box.innerHTML = '<div class="head"><h2>' + esc(t('season.title', { month })) + '</h2><p class="lead">' + esc(t('season.lead')) + '</p></div>' +
+    (mine ? '<p class="season-me">' + esc(t('season.me', { league: t('season.league.' + LEAGUES[Number(mine.tier)]), rank: mine.rang })) + '</p>' : '') +
+    (leagues || '<p class="lead">' + esc(t('season.empty')) + '</p>');
 }
 
 // ------------------------------------------------------------------ chapitre
@@ -3341,7 +3505,10 @@ function defiBest(id) {
 }
 
 function pageDefis() {
-  app.innerHTML = '<div class="container page">' + pageHead(t('defi.title'), esc(t('site.defis_lead'))) + staticBanner() +
+  const g = golfToday();
+  const golf = g ? '<a class="well golf-card" href="#/golf"><span><b>' + esc(t('golf.heading', { n: g.week, title: g.defi.title })) + '</b><small>' + esc(t('golf.rule.' + g.rule)) + '</small></span>' +
+    '<span class="btn small">' + esc(t('golf.cta')) + '</span></a>' : '';
+  app.innerHTML = '<div class="container page">' + pageHead(t('defi.title'), esc(t('site.defis_lead'))) + staticBanner() + golf +
     '<ol class="menu defis">' + (S.course.defis || []).map((d) => {
       const best = defiBest(d.id);
       return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +

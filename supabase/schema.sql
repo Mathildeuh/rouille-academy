@@ -140,6 +140,20 @@ create table if not exists public.bug_runs (
 alter table public.bug_runs enable row level security;
 revoke all on public.bug_runs from anon, authenticated;
 
+-- Golf Rust : le plus court code de chaque joueur pour le défi de la semaine, vérifié par « verify ».
+-- Le code n'est montré aux autres qu'une fois la semaine finie (le lundi). Effacé au bout d'un an.
+create table if not exists public.golf_entries (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  week    integer not null check (week between 1 and 10000),
+  defi    text not null check (defi ~ '^[a-z0-9_]{1,40}$'),
+  chars   integer not null check (chars between 1 and 20000),
+  code    text not null check (length(code) <= 20000),
+  at      timestamptz not null default now(),
+  primary key (user_id, week)
+);
+alter table public.golf_entries enable row level security;
+revoke all on public.golf_entries from anon, authenticated;
+
 -- Garde-fou contre les abus : la fonction compte les vérifications de chaque compte.
 create table if not exists public.verify_calls (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -285,6 +299,126 @@ $$;
 revoke all on function public.bug_leaderboard(date, integer) from public;
 grant execute on function public.bug_leaderboard(date, integer) to anon, authenticated;
 
+-- Saisons : un classement par mois, en trois ligues (0 Bronze, 1 Rouille, 2 Acier). L'XP de saison est celle des
+-- réussites vérifiées datées du mois (un défi amélioré compte au mois de l'amélioration). L'XP totale ne bouge pas.
+-- Le 1er du mois, close_season() fait monter les 3 premiers de chaque ligue et descendre les 3 derniers.
+create table if not exists public.leagues (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  tier       smallint not null default 0 check (tier between 0 and 2),
+  changed_at timestamptz not null default now()
+);
+alter table public.leagues enable row level security;
+revoke all on public.leagues from anon, authenticated;
+
+create or replace function public.season_scores(since timestamptz, until timestamptz)
+returns table (user_id uuid, pseudo text, tier smallint, xp integer, last_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select f.user_id, f.pseudo, coalesce(l.tier, 0::smallint), sum(v.xp)::integer, max(v.at)
+  from public.profiles f
+  join public.validations v on v.user_id = f.user_id and v.at >= since and v.at < until
+  left join public.leagues l on l.user_id = f.user_id
+  where f.in_ranking
+  group by f.user_id, f.pseudo, l.tier
+  having sum(v.xp) > 0;
+$$;
+revoke all on function public.season_scores(timestamptz, timestamptz) from public, anon, authenticated;
+
+drop function if exists public.season_board(integer);
+create function public.season_board(lim integer default 20)
+returns table (tier smallint, rang bigint, pseudo text, xp integer, moi boolean, avatar text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with r as (
+    select s.*, rank() over (partition by s.tier order by s.xp desc, s.last_at asc) as rang
+    from public.season_scores(date_trunc('month', now()), date_trunc('month', now()) + interval '1 month') s
+  )
+  select r.tier, r.rang, r.pseudo, r.xp, r.user_id = auth.uid(),
+    (select a.url from (
+       select i.identity_data->>'avatar_url' as url
+       from auth.identities i
+       where i.user_id = r.user_id and i.provider in ('github', 'discord')
+       order by i.last_sign_in_at desc nulls last
+       limit 1
+     ) a
+     where a.url ~ '^https://(avatars\.githubusercontent\.com|cdn\.discordapp\.com)/[A-Za-z0-9/._?=&-]+$')
+  from r
+  where r.rang <= least(greatest(coalesce(lim, 20), 1), 50) or r.user_id = auth.uid()
+  order by r.tier desc, r.rang;
+$$;
+revoke all on function public.season_board(integer) from public;
+grant execute on function public.season_board(integer) to anon, authenticated;
+
+create or replace function public.close_season()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  with s as (
+    select * from public.season_scores(date_trunc('month', now()) - interval '1 month', date_trunc('month', now()))
+  ), r as (
+    select s.user_id, s.tier,
+      rank() over (partition by s.tier order by s.xp desc, s.last_at asc) as haut,
+      rank() over (partition by s.tier order by s.xp asc, s.last_at desc) as bas,
+      count(*) over (partition by s.tier) as taille
+    from s
+  ), moves as (
+    select user_id, case when haut <= 3 and tier < 2 then tier + 1
+                         when bas <= 3 and taille > 3 and tier > 0 then tier - 1 end as nouveau
+    from r
+  )
+  insert into public.leagues (user_id, tier, changed_at)
+  select user_id, nouveau, now() from moves where nouveau is not null
+  on conflict (user_id) do update set tier = excluded.tier, changed_at = excluded.changed_at;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.close_season() from public, anon, authenticated;
+
+-- Classement d'une semaine de golf : le moins de caractères, puis le premier arrivé. Le code des autres
+-- n'est rendu que pour une semaine terminée (semaine 1 = celle du lundi 30 novembre 2026).
+drop function if exists public.golf_board(integer, integer);
+create function public.golf_board(w integer, lim integer default 20)
+returns table (rang bigint, pseudo text, chars integer, moi boolean, avatar text, code text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with g as (
+    select e.user_id, f.pseudo, e.chars, e.code, rank() over (order by e.chars asc, e.at asc) as rang
+    from public.golf_entries e
+    join public.profiles f on f.user_id = e.user_id
+    where e.week = w and f.in_ranking
+  )
+  select g.rang, g.pseudo, g.chars, g.user_id = auth.uid(),
+    (select a.url from (
+       select i.identity_data->>'avatar_url' as url
+       from auth.identities i
+       where i.user_id = g.user_id and i.provider in ('github', 'discord')
+       order by i.last_sign_in_at desc nulls last
+       limit 1
+     ) a
+     where a.url ~ '^https://(avatars\.githubusercontent\.com|cdn\.discordapp\.com)/[A-Za-z0-9/._?=&-]+$'),
+    case when w < floor(extract(epoch from (now() - timestamptz '2026-11-30 00:00+00')) / 604800)::integer + 1 or g.user_id = auth.uid() then g.code end
+  from g
+  where g.rang <= least(greatest(coalesce(lim, 20), 1), 50) or g.user_id = auth.uid()
+  order by g.rang;
+$$;
+revoke all on function public.golf_board(integer, integer) from public;
+grant execute on function public.golf_board(integer, integer) to anon, authenticated;
+
 revoke all on function public.leaderboard(integer) from public;
 grant execute on function public.leaderboard(integer) to anon, authenticated;
 revoke all on function public.my_rank() from public, anon;
@@ -342,3 +476,7 @@ revoke all on function public.delete_inactive_accounts() from public, anon, auth
 -- Tous les jours à 3 h 17 (UTC). Relancer ce script remplace la tâche au lieu de la dupliquer.
 create extension if not exists pg_cron;
 select cron.schedule('rouille-comptes-inactifs', '17 3 * * *', 'select public.delete_inactive_accounts()');
+-- Chaque lundi à 1 h 07 (UTC) : les entrées de golf de plus d'un an sont effacées.
+select cron.schedule('rouille-golf', '7 1 * * 1', 'delete from public.golf_entries where at < now() - interval ''1 year''');
+-- Le 1er de chaque mois à 0 h 05 (UTC) : fin de saison, montées et descentes de ligue.
+select cron.schedule('rouille-saisons', '5 0 1 * *', 'select public.close_season()');

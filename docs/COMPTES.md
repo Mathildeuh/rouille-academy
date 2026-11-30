@@ -80,6 +80,8 @@ Le navigateur ne fixe pas l'XP du classement : n'importe qui peut modifier une p
 - si tout passe, elle enregistre la réussite dans `validations`, une table que le navigateur peut lire mais pas écrire. La base recalcule l'XP du profil à partir de ces réussites ;
 - pour les défis, elle note elle-même l'heure de départ et mesure le temps à la milliseconde. Sous un temps plancher (un douzième du temps imparti, 15 s au moins), c'est un copier-coller : la réussite compte comme hors temps, sans record ;
 - elle garde en mémoire, une heure, le verdict de chaque programme déjà testé (par empreinte SHA-256) : le même code n'est pas renvoyé au Playground. Si le Playground ne répond pas, elle renvoie une erreur 503 (« réessaie dans 30 s ») ;
+- Golf Rust : `golf_entries` garde le code le plus court de chaque joueur par semaine (contrainte vérifiée par la fonction) ; `golf_board` rend le classement, et le code des autres seulement pour une semaine finie ;
+- les saisons : `season_board` donne le classement du mois par ligue (Bronze, Rouille, Acier) à partir des réussites datées du mois ; le 1er, la tâche planifiée `rouille-saisons` lance `close_season()` (3 premiers montent, 3 derniers descendent, table `leagues`) ;
 - pour le Bug du jour, pareil (table `bug_runs`, une partie par jour et par compte, effacée au bout de 60 jours) : la fonction `bug_leaderboard` donne le classement du jour, sans XP. Le nombre de compilations, lui, reste dans le navigateur ;
 - à XP égale, le premier arrivé passe devant (`xp_at`, à la microseconde) ;
 - au plus 30 vérifications par minute et par compte.

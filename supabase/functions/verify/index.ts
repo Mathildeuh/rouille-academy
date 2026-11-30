@@ -110,6 +110,36 @@ export function bugForDay(day: string, list: Bug[], now: number): Bug | null {
   return list[bugOrder(list.length)[(bugDayNumber(day) - 1) % list.length]];
 }
 
+// Golf Rust : les mêmes règles que le site (site/app.js ; site/test/verify.js compare).
+const GOLF_EPOCH = Date.UTC(2026, 10, 30); // lundi : semaine n° 1
+export const GOLF_RULES = ['short', 'no_clone', 'no_unwrap', 'no_for'];
+/** Numéro de la semaine de golf d'un jour (AAAA-MM-JJ), du lundi au dimanche. */
+export function golfWeek(day: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.max(1, Math.floor((Date.UTC(y, m - 1, d) - GOLF_EPOCH) / (7 * 864e5)) + 1);
+}
+/** Le code compté : sans les commentaires de ligne ni les espaces. */
+export function golfStrip(code: string): string {
+  return String(code).replace(/\/\/[^\n]*/g, '');
+}
+export function golfScore(code: string): number {
+  return golfStrip(code).replace(/\s+/g, '').length;
+}
+/** La contrainte de la semaine est-elle enfreinte ? Renvoie le mot fautif, sinon ''. */
+export function golfBroken(code: string, rule: string): string {
+  const c = golfStrip(code);
+  const m = rule === 'no_clone' ? /\b(clone|to_owned|cloned)\b/.exec(c)
+    : rule === 'no_unwrap' ? /\b(unwrap|expect)\b/.exec(c)
+      : rule === 'no_for' ? /\bfor\s+(?:\w+|\([^)]*\)|_)\s+in\b/.exec(c) : null;
+  return m ? m[0] : '';
+}
+
+/** La semaine de golf demandée est-elle plausible (fuseaux horaires : ±14 h autour de maintenant) ? */
+export function golfWeekOk(week: number, now: number): boolean {
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return [now - 14 * 3_600_000, now, now + 14 * 3_600_000].some((ms) => golfWeek(day(ms)) === week);
+}
+
 /** Sortie du Playground : tous les tests passent, et il y en a au moins un. */
 export function testsPassed(r: { success?: boolean; stdout?: string; stderr?: string }): boolean {
   const out = (r.stdout || '') + '\n' + (r.stderr || '');
@@ -242,7 +272,7 @@ async function handle(req: Request): Promise<Response> {
   const kind = body.kind;
   const id = String(body.id || '');
   const lang = String(body.lang || 'fr');
-  if (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug'].includes(String(kind)) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
+  if (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug', 'golf'].includes(String(kind)) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
     return json(400, { error: 'requête' });
   }
 
@@ -259,6 +289,38 @@ async function handle(req: Request): Promise<Response> {
   const raw = await siteText('course/' + lang + '/course.json');
   if (raw === null) return json(502, { error: 'cours introuvable' });
   const course: Course = JSON.parse(raw);
+
+  if (kind === 'golf') {
+    // un défi par semaine, une contrainte ; on garde le plus court de chaque joueur
+    if (action !== 'check') return json(400, { error: 'requête' });
+    const week = Number(body.week);
+    const list = course.defis || [];
+    if (!Number.isInteger(week) || !golfWeekOk(week, Date.now()) || !list.length) return json(400, { error: 'semaine' });
+    const d = list[(week - 1) % list.length];
+    const rule = GOLF_RULES[(week - 1) % GOLF_RULES.length];
+    if (d.id !== id) return json(400, { error: 'golf' });
+    const code = body.code;
+    if (typeof code !== 'string' || code.length > 20_000) return json(400, { error: 'code' });
+    const what = 'golf:' + week;
+    const mine = splitTests(code)[0];
+    if (tamperReason(mine)) return verdict(what, 'tamper');
+    if (golfBroken(mine, rule)) return verdict(what, 'rule');
+    let program: string;
+    try {
+      const tests = splitTests(await defiSource(d.file, lang))[1];
+      if (!tests) return verdict(what, 'no_tests');
+      program = mine + '\n' + tests;
+    } catch (e) {
+      return json(502, { error: String(e) });
+    }
+    if (!(await passes(program))) return verdict(what, 'tests');
+    const chars = golfScore(mine);
+    const { data: old } = await db.from('golf_entries').select('chars').eq('user_id', user.id).eq('week', week).maybeSingle();
+    if (!old || chars < old.chars) {
+      await db.from('golf_entries').upsert({ user_id: user.id, week, defi: id, chars, code: mine, at: new Date().toISOString() });
+    }
+    return verdict(what, 'ok', { chars, best: old ? Math.min(old.chars, chars) : chars });
+  }
 
   if (kind === 'bug') {
     // une partie par jour : le premier départ compte, le temps est mesuré ici
