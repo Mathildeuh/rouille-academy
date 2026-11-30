@@ -235,7 +235,8 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 
 /* ---------- footer: mast ---------- */
 .foot { border-top: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-2); padding-block: var(--space-2xl) var(--space-xl); margin-top: var(--section-gap-s); }
-.foot .mast { font-family: var(--font-display); text-transform: uppercase; font-size: clamp(2.5rem, 9vw, 8.5rem); line-height: 0.95; color: var(--color-ink); overflow-wrap: break-word; min-width: 0; }
+.foot .container { container-type: inline-size; }
+.foot .mast { font-family: var(--font-display); text-transform: uppercase; font-size: clamp(2.5rem, min(9vw, 9.6cqi), 8.5rem); line-height: 0.95; color: var(--color-ink); overflow-wrap: break-word; min-width: 0; }
 .foot .mast b { font-weight: 400; color: var(--color-accent); }
 .foot-links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); margin-top: var(--space-xl); }
 .foot-links a { font-weight: 700; }
@@ -462,3 +463,18 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 @media (max-width: 40rem) {
   .me .chip.guest { display: none; }
 }
+
+/* ---------- account: pseudo, deletion ---------- */
+.field { display: grid; gap: var(--space-2xs); margin-bottom: var(--space-xs); font-weight: 600; }
+.field input { min-height: 48px; padding: 0 var(--space-md); background: var(--color-paper); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); font-weight: 400; min-width: 0; }
+.field input:focus-visible { border-color: var(--color-accent-2); }
+.form-err { min-height: 1.5em; margin-bottom: var(--space-sm); color: var(--color-error); font-size: var(--text-sm); }
+.form-err:empty { min-height: 0; margin: 0; }
+.btn.danger { border-color: var(--color-error); color: var(--color-error); box-shadow: 4px 4px 0 var(--color-error); }
+.btn.danger:hover { color: var(--color-error); box-shadow: 5px 5px 0 var(--color-error); }
+.btn.danger:active { box-shadow: 1px 1px 0 var(--color-error); }
+dialog.danger-zone { box-shadow: 8px 8px 0 var(--color-error); }
+.account-danger { flex-basis: 100%; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-ink-2); font-size: var(--text-sm); }
+.account-danger summary { cursor: pointer; width: fit-content; }
+.account-danger summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.account-danger p { margin-block: var(--space-sm) var(--space-md); }

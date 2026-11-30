@@ -29,3 +29,49 @@ create policy "supprimer sa progression" on public.progress
 -- Garde-fou : 256 Ko maximum par personne.
 alter table public.progress drop constraint if exists progress_taille;
 alter table public.progress add constraint progress_taille check (pg_column_size(data) < 262144);
+
+-- Pseudos : un par compte, choisi à la première connexion, modifiable ensuite.
+-- Unique sans tenir compte des majuscules. Personne ne peut lire le pseudo des autres.
+create table if not exists public.profiles (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  pseudo     text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles drop constraint if exists pseudo_format;
+alter table public.profiles add constraint pseudo_format check (pseudo ~ '^[A-Za-z0-9_-]{3,20}$');
+create unique index if not exists profiles_pseudo_unique on public.profiles (lower(pseudo));
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "lire son profil" on public.profiles;
+create policy "lire son profil" on public.profiles
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "créer son profil" on public.profiles;
+create policy "créer son profil" on public.profiles
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "modifier son profil" on public.profiles;
+create policy "modifier son profil" on public.profiles
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Supprimer son compte : efface la personne connectée, et elle seule.
+-- La progression et le profil partent avec (on delete cascade).
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'non connecté';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

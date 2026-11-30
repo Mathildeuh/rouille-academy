@@ -80,7 +80,8 @@ const local = {
 // synchronisée à chaque changement.
 
 const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
-const Account = { sb: null, user: null, timer: null };
+const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true };
+const PSEUDO = /^[A-Za-z0-9_-]{3,20}$/;
 
 function accountEnabled() {
   const c = window.ROUILLE_CONFIG || {};
@@ -100,10 +101,11 @@ async function accountInit() {
       const user = session ? session.user : null;
       const changed = (user && user.id) !== (Account.user && Account.user.id);
       Account.user = user;
-      if (changed && user) syncDown();
+      if (changed) Account.pseudo = '';
+      if (changed && user) syncDown().then(loadProfile);
       if (changed) renderHeader();
     });
-    if (Account.user) await syncDown();
+    if (Account.user) await syncDown().then(loadProfile);
   } catch (e) {
     console.warn('Comptes indisponibles :', e);
     Account.sb = null;
@@ -155,8 +157,137 @@ function scheduleSync() {
 }
 
 function accountName(u) {
+  if (Account.pseudo && u === Account.user) return Account.pseudo;
   const m = (u && u.user_metadata) || {};
   return m.full_name || m.user_name || m.preferred_username || m.name || (u && u.email) || '';
+}
+
+// Pseudo : demandé à la première connexion, modifiable depuis le profil.
+// Il vit dans la table « profiles » ; si elle n'existe pas encore, on garde le nom du fournisseur.
+
+function pseudoSuggestion(u) {
+  const m = (u && u.user_metadata) || {};
+  const raw = String(m.user_name || m.preferred_username || m.name || m.full_name || '');
+  const s = raw.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+  return s.length >= 3 ? s : '';
+}
+
+async function loadProfile() {
+  if (!Account.sb || !Account.user) return;
+  const { data, error } = await Account.sb.from('profiles').select('pseudo').eq('user_id', Account.user.id).maybeSingle();
+  if (error) {
+    Account.profiles = false;
+    return;
+  }
+  Account.profiles = true;
+  Account.pseudo = (data && typeof data.pseudo === 'string' && PSEUDO.test(data.pseudo)) ? data.pseudo : '';
+  renderHeader();
+  if (location.hash === '#/profil') route();
+  if (!Account.pseudo) openPseudo(true);
+}
+
+async function savePseudo(pseudo) {
+  const row = { user_id: Account.user.id, pseudo, updated_at: new Date().toISOString() };
+  const { error } = await Account.sb.from('profiles').upsert(row);
+  if (!error) return '';
+  if (error.code === '23505') return t('site.pseudo_taken');
+  if (error.code === '23514') return t('site.pseudo_rule');
+  return t('site.sync_error', { msg: error.message });
+}
+
+function openPseudo(first) {
+  if (!Account.sb || !Account.user || !Account.profiles) return;
+  let dlg = $('#pseudo');
+  if (!dlg) {
+    dlg = h('<dialog class="login" id="pseudo" aria-labelledby="pseudo-h"><form novalidate>' +
+      '<h2 id="pseudo-h"></h2><p class="lead"></p>' +
+      '<label class="field"><span>' + esc(t('site.pseudo_label')) + '</span>' +
+      '<input name="pseudo" autocomplete="nickname" spellcheck="false" maxlength="20" required aria-describedby="pseudo-rule pseudo-err"></label>' +
+      '<p class="note" id="pseudo-rule">' + esc(t('site.pseudo_rule')) + '</p>' +
+      '<p class="form-err" id="pseudo-err" role="alert"></p>' +
+      '<div class="login-actions"><button class="btn primary" type="submit">' + esc(t('site.pseudo_save')) + '</button>' +
+      '<button class="btn small" type="button" data-close>' + esc(t('site.login_close')) + '</button></div></form></dialog>');
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form');
+    const err = dlg.querySelector('.form-err');
+    dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pseudo = form.pseudo.value.trim();
+      if (!PSEUDO.test(pseudo)) { err.textContent = t('site.pseudo_rule'); form.pseudo.focus(); return; }
+      const btn = form.querySelector('[type=submit]');
+      btn.disabled = true;
+      err.textContent = '';
+      const msg = await savePseudo(pseudo);
+      btn.disabled = false;
+      if (msg) { err.textContent = msg; form.pseudo.focus(); return; }
+      Account.pseudo = pseudo;
+      dlg.close();
+      toast(esc(t('site.pseudo_saved', { pseudo })));
+      renderHeader();
+      if (location.hash === '#/profil') route();
+    });
+  }
+  if (dlg.open) return;
+  dlg.querySelector('h2').textContent = t(first ? 'site.pseudo_first_title' : 'site.pseudo_title');
+  dlg.querySelector('.lead').textContent = t(first ? 'site.pseudo_first_line' : 'site.pseudo_line');
+  dlg.querySelector('[data-close]').textContent = t(first ? 'site.pseudo_later' : 'site.login_close');
+  dlg.querySelector('.form-err').textContent = '';
+  dlg.querySelector('input').value = Account.pseudo || pseudoSuggestion(Account.user);
+  dlg.showModal();
+  dlg.querySelector('input').select();
+}
+
+// Suppression du compte : la fonction SQL delete_my_account() efface la personne connectée,
+// sa progression et son profil (cascade). On vide aussi ce navigateur.
+
+function openDeleteAccount() {
+  if (!Account.sb || !Account.user) return;
+  let dlg = $('#delete-account');
+  if (!dlg) {
+    dlg = h('<dialog class="login danger-zone" id="delete-account" aria-labelledby="del-h"><form novalidate>' +
+      '<h2 id="del-h">' + esc(t('site.delete_title')) + '</h2><p class="lead">' + esc(t('site.delete_line')) + '</p>' +
+      '<label class="field"><span></span><input name="confirm" autocomplete="off" spellcheck="false" aria-describedby="del-err"></label>' +
+      '<p class="form-err" id="del-err" role="alert"></p>' +
+      '<div class="login-actions"><button class="btn danger" type="submit" disabled>' + esc(t('site.delete_go')) + '</button>' +
+      '<button class="btn small" type="button" data-close>' + esc(t('site.delete_cancel')) + '</button></div></form></dialog>');
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form');
+    const go = form.querySelector('[type=submit]');
+    const err = dlg.querySelector('.form-err');
+    dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+    form.confirm.addEventListener('input', () => { go.disabled = form.confirm.value.trim() !== dlg.dataset.word; });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (form.confirm.value.trim() !== dlg.dataset.word) return;
+      go.disabled = true;
+      err.textContent = '';
+      const { error } = await Account.sb.rpc('delete_my_account');
+      if (error) {
+        go.disabled = false;
+        err.textContent = error.code === 'PGRST202' ? t('site.delete_unavailable') : t('site.sync_error', { msg: error.message });
+        return;
+      }
+      clearTimeout(Account.timer);
+      await Account.sb.auth.signOut({ scope: 'local' }).catch(() => {});
+      Account.user = null;
+      Account.pseudo = '';
+      for (const k of Object.keys(localStorage)) if (k.startsWith('rouille.')) localStorage.removeItem(k);
+      S.stats = staticStats();
+      dlg.close();
+      toast(esc(t('site.delete_done')));
+      renderHeader();
+      location.hash = '#/';
+      route();
+    });
+  }
+  const word = Account.pseudo || t('site.delete_word');
+  dlg.dataset.word = word;
+  dlg.querySelector('.field span').textContent = t('site.delete_type', { word });
+  dlg.querySelector('input').value = '';
+  dlg.querySelector('[type=submit]').disabled = true;
+  dlg.querySelector('.form-err').textContent = '';
+  dlg.showModal();
 }
 function accountProvider(u) {
   const p = (u && u.app_metadata && u.app_metadata.provider) || '';
@@ -198,6 +329,7 @@ async function logout() {
   await syncUp();
   await Account.sb.auth.signOut();
   Account.user = null;
+  Account.pseudo = '';
   renderHeader();
   route();
 }
@@ -217,7 +349,12 @@ function accountSection() {
   const avatar = u.user_metadata && u.user_metadata.avatar_url;
   return '<div class="well account">' + (avatar ? '<img src="' + esc(avatar) + '" alt="" width="56" height="56">' : '') +
     '<div><h2>' + esc(accountName(u)) + '</h2><p>' + esc(t('site.account_as', { provider: accountProvider(u) })) + '</p></div>' +
-    '<button class="btn" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>';
+    '<div class="account-actions">' +
+    (Account.profiles ? '<button class="btn small" type="button" data-pseudo>' + esc(t('site.pseudo_change')) + '</button>' : '') +
+    '<button class="btn" type="button" data-logout>' + esc(t('site.logout')) + '</button></div>' +
+    '<details class="account-danger"><summary>' + esc(t('site.delete_section')) + '</summary>' +
+    '<p>' + esc(t('site.delete_intro')) + '</p>' +
+    '<button class="btn small danger" type="button" data-delete-account>' + esc(t('site.delete_open')) + '</button></details></div>';
 }
 
 // Mode invité : tout reste dans ce navigateur (localStorage, clés « rouille.* »). Sauvegarde exportable en JSON.
@@ -269,6 +406,8 @@ function resetProgress() {
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-login]')) openLogin();
   else if (e.target.closest('[data-logout]')) logout();
+  else if (e.target.closest('[data-pseudo]')) openPseudo(false);
+  else if (e.target.closest('[data-delete-account]')) openDeleteAccount();
   else if (e.target.closest('[data-export]')) exportProgress();
   else if (e.target.closest('[data-reset]')) resetProgress();
 });

@@ -25,7 +25,7 @@ const course = {
 };
 
 function fakeSupabase() {
-  const st = { challenge: null, codes: new Set(), refresh: new Set(), access: new Set(), row: null, logouts: 0 };
+  const st = { challenge: null, codes: new Set(), refresh: new Set(), access: new Set(), row: null, logouts: 0, pseudo: null };
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
@@ -53,6 +53,10 @@ function fakeSupabase() {
         return send(200, session());
       }
       if (u.pathname === '/auth/v1/logout') { st.access.delete(bearer); st.refresh.clear(); st.logouts++; return send(204); }
+      if (u.pathname === '/rest/v1/profiles') {
+        if (!st.access.has(bearer)) return send(401, { message: 'JWT invalide' });
+        return send(200, st.pseudo ? [{ pseudo: st.pseudo }] : []);
+      }
       if (u.pathname === '/rest/v1/progress') {
         if (!st.access.has(bearer)) return send(401, { message: 'JWT invalide' });
         if (req.method === 'GET') {
@@ -124,6 +128,13 @@ function vault() {
   fake.st.challenge = new URL(acct.beginLogin('github', 'vscode://rouille-academy.rouille-academy/auth')).searchParams.get('code_challenge');
   await acct.finishLogin('code=bon-code-123');
   ok(acct.user && acct.name === 'ferris' && acct.provider === 'github', 'connecté : ' + acct.name);
+  fake.st.pseudo = 'Crabe_42';
+  await acct.loadProfile();
+  ok(acct.name === 'Crabe_42', 'pseudo choisi sur le site affiché : ' + acct.name);
+  fake.st.pseudo = '<img onerror=x>';
+  await acct.loadProfile();
+  ok(acct.name === 'ferris', 'pseudo invalide ignoré');
+  fake.st.pseudo = null;
   ok(secrets.m.size === 1 && fake.st.refresh.has([...secrets.m.values()][0]), 'jeton de renouvellement rangé dans le trousseau, seul');
   ok([...secrets.m.keys()][0] === 'rouille.session:' + acct.host, 'jeton rangé par hôte Supabase');
 

@@ -82,5 +82,8 @@ Le bouton 🌐 du panneau propose maintenant le site en ligne (progression synch
 
 - Sur l'offre gratuite, Supabase met un projet en pause après une semaine sans aucune activité. Un clic dans le tableau de bord le réveille.
 - Les indices et solutions consultés restent locaux (ils ne sont pas synchronisés).
-- Les données gardées : l'identifiant du compte, le nom et l'avatar fournis par GitHub ou Discord, et un objet JSON de progression (256 Ko maximum).
-- Supprimer un compte dans **Authentication → Users** supprime aussi sa progression (`on delete cascade`).
+- Les données gardées : l'identifiant du compte, le nom et l'avatar fournis par GitHub ou Discord, le pseudo choisi et un objet JSON de progression (256 Ko maximum).
+- **Pseudo.** À la première connexion, le site propose de choisir un pseudo (3 à 20 caractères : lettres sans accent, chiffres, `-` et `_`), prérempli avec le nom GitHub ou Discord. Il est unique sans tenir compte des majuscules et se change depuis **Mon profil**. Personne ne peut lire le pseudo des autres. VS Code l'affiche aussi.
+- **Supprimer son compte.** Dans **Mon profil → Supprimer mon compte**, après avoir retapé son pseudo. La fonction SQL `delete_my_account()` n'efface que la personne connectée ; sa progression et son profil partent avec (`on delete cascade`), et le navigateur est vidé. L'autorisation donnée à l'application reste visible dans les réglages GitHub ou Discord, d'où on peut la retirer.
+- Un compte peut aussi être supprimé à la main dans **Authentication → Users**.
+- **Projet déjà en place ?** Ré-exécute tout `supabase/schema.sql` dans le SQL Editor : il ne casse rien et ajoute ce qui manque (pseudos, suppression de compte).

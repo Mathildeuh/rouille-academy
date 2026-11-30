@@ -228,11 +228,13 @@ class Account {
     this.access = null;
     this.expires = 0;
     this.user = null;
+    this.pseudo = '';
   }
 
   get enabled() { return !!(this.url && this.key); }
   get host() { return this.url ? new URL(this.url).host : ''; }
   get name() {
+    if (this.pseudo) return this.pseudo;
     const m = (this.user && this.user.user_metadata) || {};
     return String(m.full_name || m.user_name || m.preferred_username || m.name || (this.user && this.user.email) || '').slice(0, 80);
   }
@@ -272,6 +274,7 @@ class Account {
     });
     if (r.status !== 200) throw apiError(r);
     await this.adopt(r.json);
+    await this.loadProfile();
     return this.user;
   }
 
@@ -292,6 +295,7 @@ class Account {
     if (!rt) return false;
     try {
       await this.refresh(rt);
+      await this.loadProfile();
       return true;
     } catch (e) {
       if (e.status >= 400 && e.status < 500) await this.forget();
@@ -325,6 +329,17 @@ class Account {
     }
   }
 
+  /** Pseudo choisi sur le site (table « profiles »). Facultatif : sans lui, on garde le nom du fournisseur. */
+  async loadProfile() {
+    try {
+      const r = await request('GET', this.url + '/rest/v1/profiles?select=pseudo&user_id=eq.' + this.user.id, { headers: this.headers() });
+      const row = r.status === 200 && Array.isArray(r.json) ? r.json[0] : null;
+      this.pseudo = row && typeof row.pseudo === 'string' && /^[A-Za-z0-9_-]{3,20}$/.test(row.pseudo) ? row.pseudo : '';
+    } catch (_) {
+      this.pseudo = '';
+    }
+  }
+
   async pull() {
     await this.ensure();
     const r = await request('GET', this.url + '/rest/v1/progress?select=data&user_id=eq.' + this.user.id, { headers: this.headers() });
@@ -354,6 +369,7 @@ class Account {
   async forget() {
     this.access = null;
     this.user = null;
+    this.pseudo = '';
     this.expires = 0;
     this.pending = null;
     await this.secrets.delete(this.slot);
