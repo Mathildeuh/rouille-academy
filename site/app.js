@@ -186,6 +186,10 @@ const IMPORT_EXTRA = [
   [/^draft\.[\w./-]{1,200}$/, (v) => typeof v === 'string' && v.length <= 200000],
   [/^(hint|solution)\.[\w-]{1,80}$/, (v) => v === true],
   [/^end_seen$/, (v) => typeof v === 'boolean'],
+  [/^missed\.[\w-]{1,80}$/, (v) => v === true],
+  // carnet d'erreurs, révisions de Ferris, gels de série, parties du Bug du jour
+  [/^(carnet|review|freeze|bug)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
+  [/^reminder_at$/, (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)],
 ];
 
 /** Fusionne deux progressions sans rien perdre : meilleure XP et meilleur quiz, meilleur temps aux défis, tous les jours joués. */
@@ -1244,6 +1248,7 @@ function route() {
   if (page === 'c' && arg) return pageChapter(arg, parts[2]);
   if (page === 'parcours') return pagePath();
   if (page === 'bug') return pageBug();
+  if (page === 'revision') return pageReview();
   if (page === 'defis') return pageDefis();
   if (page === 'defi' && arg) return pageDefi(arg);
   if (page === 'playground') return pagePlayground();
@@ -2349,6 +2354,73 @@ async function solutionSource(file) {
   return [rel, await r.text()];
 }
 
+/**
+ * Ferris se souvient (répétition espacée) : un exercice qui a résisté (raté au moins une fois, indice ou
+ * solution) revient 1, puis 3, puis 7 jours après sa réussite, à refaire en deux minutes. Dans ce navigateur.
+ */
+const REVIEW_GAPS = [1, 3, 7];
+function reviews() {
+  const r = local.get('review', {});
+  return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+}
+function inDays(n) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return dayKey(d);
+}
+function scheduleReview(id) {
+  const r = reviews();
+  if (r[id]) return;
+  r[id] = { step: 0, due: inDays(REVIEW_GAPS[0]) };
+  local.set('review', r);
+}
+function dueReviews() {
+  const today = dayKey(new Date());
+  const r = reviews();
+  const all = allExercises();
+  return Object.keys(r).filter((id) => r[id].due <= today).map((id) => all.find((e) => e.id === id)).filter((e) => e && e.kind !== 'step');
+}
+/** Révision réussie : l'écart suivant, ou la notion est acquise. Renvoie vrai si c'était une révision due. */
+function reviewPassed(id) {
+  const r = reviews();
+  const today = dayKey(new Date());
+  if (!r[id] || r[id].due > today) return false;
+  const step = r[id].step + 1;
+  if (step >= REVIEW_GAPS.length) delete r[id];
+  else r[id] = { step, due: inDays(REVIEW_GAPS[step]) };
+  local.set('review', r);
+  const days = new Set(local.get('days', []));
+  days.add(today);
+  local.set('days', [...days]);
+  S.stats = staticStats();
+  renderHeader();
+  toast('<b>' + esc(t(step >= REVIEW_GAPS.length ? 'review.learned' : 'review.next', { n: REVIEW_GAPS[step] })) + '</b>', 5000);
+  return true;
+}
+
+function pageReview() {
+  if (S.mode !== 'static') return pageHome();
+  const due = dueReviews();
+  const r = reviews();
+  const later = Object.values(r).map((x) => x.due).sort()[0];
+  app.innerHTML = '<div class="container page">' + pageHead(t('review.title'), esc(t('review.lead'))) +
+    (due.length ? '<div class="review-list" id="review-list"></div>'
+      : '<div class="well review-empty"><p class="lead">' + esc(t('review.none')) + '</p>' + (later ? '<p class="muted">' + esc(t('review.later', { date: later })) + '</p>' : '') +
+        '<p><a class="btn primary" href="#/bug">' + esc(t('bug.home_cta')) + '</a></p></div>') + '</div>';
+  for (const e of due) {
+    // on repart du code d'origine : le brouillon gardait la solution
+    localStorage.removeItem('rouille.draft.' + (S.lang === 'fr' ? '' : S.lang + '.') + e.id);
+    $('#review-list').appendChild(exerciseCard(e, due[0] === e));
+  }
+}
+
+/** Le rappel de Ferris (accueil, Bug du jour) : les révisions du jour. */
+function reviewLineHtml() {
+  if (S.mode !== 'static') return '';
+  const n = dueReviews().length;
+  return n ? '<p class="review-line"><a href="#/revision">' + esc(t('review.due', { n })) + '</a></p>' : '';
+}
+
 function staticExercise(e, el, body, actions, res, markDone) {
   const step = e.kind === 'step';
   // Les étapes d'un projet partagent le même fichier, donc le même brouillon.
@@ -2403,7 +2475,11 @@ function staticExercise(e, el, body, actions, res, markDone) {
         res.innerHTML = '<div class="result ok"><b>' + esc(t('res.success', { id: e.id })) + '</b>' + coachHints(ed.value()) + '</div>';
         confetti();
         sfx('win');
+        const resisted = !!local.get('missed.' + e.id, false) || hintUsed || !!local.get('solution.' + e.id, false);
         const gained = staticDone(e, hintUsed, !!local.get('solution.' + e.id, false));
+        if (gained && resisted && e.kind !== 'step') scheduleReview(e.id);
+        if (!gained) reviewPassed(e.id);
+        localStorage.removeItem('rouille.missed.' + e.id);
         verifyOnServer({ action: 'check', kind: 'ex', id: e.id, code: mine, hint: hintUsed, solution: !!local.get('solution.' + e.id, false) })
           .then((v) => { if (v && v.valid === false) res.insertAdjacentHTML('beforeend', serverRefusedHtml(v.reason)); });
         markDone();
@@ -2411,6 +2487,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
       } else {
         res.innerHTML = '<div class="out">' + runOutputHtml(r) + '</div>';
         sfx('ko');
+        if (!isDone(e.id)) local.set('missed.' + e.id, true);
       }
     } catch (err) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
@@ -2457,6 +2534,34 @@ function staticExercise(e, el, body, actions, res, markDone) {
   if (el.classList.contains('open')) mount();
 }
 
+/**
+ * Carnet d'erreurs : chaque code d'erreur du compilateur rencontré (E0382…) y est « capturé », avec la date de
+ * la première rencontre et le nombre de fois. Une erreur devient une prise, pas un échec. Dans ce navigateur.
+ */
+function notebook() {
+  const c = local.get('carnet', {});
+  return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+}
+function capture(codes) {
+  const c = notebook();
+  const fresh = [];
+  for (const code of new Set(codes)) {
+    if (!/^E\d{4}$/.test(code || '')) continue;
+    if (!c[code]) { c[code] = { first: dayKey(new Date()), n: 0 }; fresh.push(code); }
+    c[code].n = (c[code].n || 0) + 1;
+  }
+  if (!codes.length) return;
+  local.set('carnet', c);
+  fresh.forEach((code, i) => {
+    const e = S.errors[code];
+    setTimeout(() => {
+      toast('<b>' + esc(t('carnet.caught', { code })) + '</b>' + (e ? '<br><small>' + esc(e.title) + '</small>' : '') +
+        '<br><a href="#/erreurs">' + esc(t('carnet.see')) + '</a>', 6000);
+      sfx('badge');
+    }, 600 + i * 400);
+  });
+}
+
 function explainHtml(code, e) {
   if (!e) return '';
   return '<div class="explain"><b>[' + esc(code) + '] ' + esc(e.title) + '</b><br>' + esc(e.explain) + (e.fix ? '<br>' + esc(e.fix) : '') + '</div>';
@@ -2464,6 +2569,7 @@ function explainHtml(code, e) {
 
 function resultHtml(r) {
   const diags = (r.diagnostics || []).filter((d) => d.severity === 'error' && d.code !== 'test');
+  capture(diags.map((d) => d.code));
   if (r.status === 'success') {
     let html = '<div class="result ok"><b>' + esc(t('res.success', { id: r.id })) + '</b>';
     for (const a of r.advice || []) html += '<pre>' + esc(a.rendered) + '</pre>' + explainHtml(a.code, a.explanation);
@@ -2934,6 +3040,7 @@ function runOutputHtml(r) {
     if (d.rendered) html += esc(d.rendered) + '\n';
     html += explainHtml(d.code, d.explanation);
   }
+  capture(diags.map((d) => d.code));
   if (r.output) html += esc(r.output);
   const head = { success: 'OK', compile_error: t('site.compile_error'), test_failed: t('site.tests_failed'), runtime_error: t('site.runtime_error'), timeout: t('res.timeout') }[r.status] || r.status;
   return '<b>' + esc(head) + '</b>\n\n' + (html || '');
@@ -3258,7 +3365,9 @@ function downloadReminder(hhmm) {
     'END:VEVENT', 'END:VCALENDAR', '',
   ];
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+  // lignes de plus de 75 caractères repliées (RFC 5545 : la suite commence par une espace)
+  const fold = (l) => (l.length <= 74 ? l : l.match(/.{1,73}/gu).join('\r\n '));
+  a.href = URL.createObjectURL(new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
   a.download = 'rouille-bug-du-jour.ics';
   document.body.appendChild(a);
   a.click();
@@ -3349,7 +3458,7 @@ async function pageBug() {
   };
   if (rec && rec.done) return show();
   if (!rec) {
-    play.innerHTML = '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(BUG_TIME) + '</span><br><small class="muted">' +
+    play.innerHTML = reviewLineHtml() + '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(BUG_TIME) + '</span><br><small class="muted">' +
       esc(t('bug.rules', { max: BUG_TRIES })) + '</small></div><p>' + esc(t('bug.ready')) + '</p><div><button class="btn primary" type="button" data-bug-go>' +
       esc(t('bug.go')) + '</button></div></div>';
     await new Promise((ok) => $('[data-bug-go]', play).addEventListener('click', ok, { once: true }));
@@ -3481,7 +3590,7 @@ function bugHomeHtml() {
   const rec = bugRecord(today.day);
   const line = !rec || !rec.done ? t('bug.home_todo') : rec.won ? t('bug.home_won', { n: rec.tries.length, max: BUG_TRIES }) : t('bug.home_lost');
   return '<section class="section tight bug-home" aria-labelledby="bug-h"><div class="container bug-home-in">' +
-    '<div><h2 id="bug-h">' + esc(t('bug.heading', { n: today.n, title: today.bug.title })) + '</h2><p class="lead">' + esc(line) + '</p></div>' +
+    '<div><h2 id="bug-h">' + esc(t('bug.heading', { n: today.n, title: today.bug.title })) + '</h2><p class="lead">' + esc(line) + '</p>' + reviewLineHtml() + '</div>' +
     (rec && rec.done ? bugTriesHtml(rec.tries) : '') +
     '<a class="btn' + (rec && rec.done ? '' : ' primary') + '" href="#/bug">' + esc(t(rec && rec.done ? 'bug.home_see' : 'bug.home_cta')) + '</a></div></section>';
 }
@@ -3502,18 +3611,35 @@ async function pageLegal() {
 
 function pageErrors() {
   const entries = Object.entries(S.errors);
+  const c = notebook();
+  const codes = entries.filter(([k]) => /^E\d{4}$/.test(k)).map(([k]) => k);
+  const caught = codes.filter((k) => c[k]).length;
+  // les erreurs capturées hors du dictionnaire comptent aussi
+  const extra = Object.keys(c).filter((k) => !S.errors[k]);
   app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.errors'), esc(t('site.errors_lead'))) +
+    '<section class="well carnet" aria-labelledby="carnet-h"><div><h2 id="carnet-h">' + esc(t('carnet.title')) + '</h2>' +
+    '<p class="carnet-n"><span class="figure">' + caught + '</span> ' + esc(t('carnet.count', { total: codes.length })) + '</p>' +
+    '<p class="muted">' + esc(t(caught ? 'carnet.lead' : 'carnet.empty')) + (extra.length ? ' ' + esc(t('carnet.extra', { list: extra.join(', ') })) : '') + '</p></div>' +
+    '<div class="carnet-bar" aria-hidden="true"><i style="transform:scaleX(' + (codes.length ? caught / codes.length : 0).toFixed(3) + ')"></i></div>' +
+    '<label class="carnet-only"><input type="checkbox" id="only"> ' + esc(t('carnet.only')) + '</label></section>' +
     '<input class="search" id="q" type="search" aria-label="' + esc(t('site.search_label')) + '" placeholder="' + esc(t('site.search')) + '"><ul class="errs" id="errs"></ul></div>';
-  const render = (q) => {
-    q = q.toLowerCase();
+  const render = () => {
+    const q = $('#q').value.toLowerCase();
+    const only = $('#only').checked;
     $('#errs').innerHTML = entries
-      .filter(([k, e]) => !q || (k + ' ' + e.title + ' ' + e.explain).toLowerCase().includes(q))
-      .map(([k, e]) => '<li><code>' + esc(k) + '</code><div><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + esc(e.fix) + '</p>' : '') +
-        (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">' + esc(t('site.doc_link', { code: k })) + '</a>' : '') + '</div></li>')
-      .join('');
+      .filter(([k, e]) => (!q || (k + ' ' + e.title + ' ' + e.explain).toLowerCase().includes(q)) && (!only || c[k]))
+      .map(([k, e]) => {
+        const got = c[k];
+        const tag = /^E\d{4}$/.test(k) ? '<small class="carnet-tag' + (got ? ' got' : '') + '">' +
+          esc(got ? t('carnet.got', { date: got.first, n: got.n }) : t('carnet.not_yet')) + '</small>' : '';
+        return '<li' + (got ? ' class="got"' : '') + '><div><code>' + esc(k) + '</code>' + tag + '</div><div><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + esc(e.fix) + '</p>' : '') +
+          (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">' + esc(t('site.doc_link', { code: k })) + '</a>' : '') + '</div></li>';
+      })
+      .join('') || '<li><p class="muted">' + esc(t('carnet.none')) + '</p></li>';
   };
-  $('#q').addEventListener('input', (e) => render(e.target.value));
-  render('');
+  $('#q').addEventListener('input', render);
+  $('#only').addEventListener('change', render);
+  render();
 }
 
 boot().catch((e) => {
