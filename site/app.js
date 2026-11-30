@@ -165,9 +165,10 @@ function guestCount(mine, remote) {
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
   const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: localProgress(), updated_at: new Date().toISOString() });
-  // 23503 : la ligne pointe vers un compte qui n'existe plus.
-  if (error && (error.code === '23503' || !(await accountAlive()))) return;
-  if (error) toast(esc(t('site.sync_error', { msg: error.message })));
+  if (!error) return;
+  // Compte supprimé entre-temps (23503 : la ligne pointe vers un compte qui n'existe plus) → déconnexion.
+  const alive = await accountAlive();
+  if (alive && error.code !== '23503') toast(esc(t('site.sync_error', { msg: error.message })));
 }
 
 /**
