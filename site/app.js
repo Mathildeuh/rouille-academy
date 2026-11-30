@@ -870,6 +870,26 @@ const NAV = [
   ['#/classement', 'site.nav.ranking'],
 ];
 
+/**
+ * Sur mobile, la navigation défile : l'onglet actif vient à l'écran, et un fondu sur le bord
+ * montre qu'il reste des liens de ce côté-là.
+ */
+function navEdges() {
+  const nav = $('#nav');
+  const cur = $('[aria-current="page"]', nav);
+  if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+  const edges = () => {
+    nav.classList.toggle('more-right', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    nav.classList.toggle('more-left', nav.scrollLeft > 2);
+  };
+  edges();
+  if (!nav.dataset.edges) {
+    nav.dataset.edges = '1';
+    nav.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges);
+  }
+}
+
 let lastXp = null;
 /** Hauteur de l'en-tête collant, pour placer la bannière du chapitre juste dessous. */
 function trackHeader() {
@@ -885,6 +905,7 @@ function renderHeader() {
     .filter(([href]) => href !== '#/classement' || accountEnabled())
     .map(([href, key]) => '<a href="' + href + '"' + (active(href) ? ' aria-current="page"' : '') + '>' + esc(t(key)) + '</a>')
     .join('');
+  navEdges();
   const s = S.stats;
   const user = Account.user;
   const guest = S.mode === 'static' && !user;
@@ -1929,13 +1950,24 @@ function quizBox(ch) {
   let score = 0;
   const show = () => {
     if (i >= qs.length) {
-      box.innerHTML = '<h3>' + esc(t('quiz.score', { score, total: qs.length })) + '</h3>';
-      const again = h('<button class="btn" type="button">' + esc(t('site.retry')) + '</button>');
-      again.onclick = () => { i = 0; score = 0; show(); };
-      box.appendChild(again);
-      if (score === qs.length) confetti();
+      // Fin du quiz : le score en grand, les étoiles, un mot, et la suite.
+      const total = qs.length;
+      const perfect = score === total;
+      const stars = perfect ? 3 : score / total >= 0.6 ? 2 : score ? 1 : 0;
+      const next = S.course.chapters[S.course.chapters.indexOf(ch) + 1];
+      const nextBtn = next ? '<a class="btn' + (perfect ? ' primary' : '') + '" href="#/c/' + esc(next.id) + '">' + esc(t('site.next')) + '</a>' : '';
+      const retry = '<button class="btn' + (perfect ? '' : ' primary') + '" type="button" data-retry>' + esc(t('site.retry')) + '</button>';
+      box.innerHTML = '<div class="quiz-end' + (perfect ? ' perfect' : '') + '">' +
+        '<p class="qe-score" aria-label="' + esc(t('quiz.score', { score, total })) + '"><span class="figure">' + score + '</span><span class="qe-total">/' + total + '</span></p>' +
+        '<div class="qe-text">' + starsHtml(stars, 'qe-stars') +
+        '<p class="qe-msg">' + esc(t(perfect ? 'site.quiz_end_perfect' : stars >= 2 ? 'site.quiz_end_good' : 'site.quiz_end_low')) + '</p>' +
+        '<p class="qe-xp" hidden></p>' +
+        '<div class="qe-actions">' + (perfect ? nextBtn + retry : retry + nextBtn) + '</div></div></div>';
+      $('[data-retry]', box).onclick = () => { i = 0; score = 0; show(); };
+      const xpLine = (n) => { if (n > 0) { const el = $('.qe-xp', box); el.textContent = t('site.quiz_end_xp', { n }); el.hidden = false; } };
+      if (perfect) confetti();
       if (S.mode === 'local') {
-        post('/api/quiz/' + encodeURIComponent(ch.id), { score, total: qs.length }).then(rewards).catch(() => {});
+        post('/api/quiz/' + encodeURIComponent(ch.id), { score, total: qs.length }).then((r) => { xpLine(r && r.xp_gained); rewards(r); }).catch(() => {});
       } else {
         const prev = S.stats || staticStats(true);
         const best = local.get('quiz', {});
@@ -1948,6 +1980,7 @@ function quizBox(ch) {
           local.set('days', [...days]);
         }
         S.stats = staticStats();
+        xpLine(gained);
         rewards({ xp_gained: gained, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
       }
       return;

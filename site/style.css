@@ -96,6 +96,9 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
   .brand { flex: 1; }
   nav#nav { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-sm)); padding-bottom: var(--space-xs); }
   nav#nav::-webkit-scrollbar { display: none; }
+  nav#nav.more-right { mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 3rem), transparent); }
+  nav#nav.more-left { mask-image: linear-gradient(to left, var(--color-ink) calc(100% - 3rem), transparent); }
+  nav#nav.more-left.more-right { mask-image: linear-gradient(to right, transparent, var(--color-ink) 3rem, var(--color-ink) calc(100% - 3rem), transparent); }
 }
 
 /* ---------- controls: the press surface ---------- */
@@ -391,6 +394,22 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
 .choice.wrong { border-color: var(--color-ko); background: color-mix(in oklab, var(--color-ko) 16%, var(--color-paper)); opacity: 1; }
 .why { margin: var(--space-md) 0; color: var(--color-ink-2); }
 .quiz .btn { margin-top: var(--space-sm); }
+/* fin du quiz : le score en grand, les étoiles qui tombent, la suite */
+.quiz-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-2xl); }
+.qe-score { margin: 0; display: flex; align-items: baseline; line-height: 1; animation: qe-in 0.5s var(--ease-out) both; }
+.qe-score .figure { font-size: var(--text-display); color: var(--color-accent-2); }
+.qe-total { font-family: var(--font-outlier); font-weight: 700; font-size: var(--text-2xl); color: var(--color-muted); }
+.quiz-end.perfect .qe-score .figure { color: var(--color-accent); }
+.qe-text { flex: 1 1 18rem; display: grid; gap: var(--space-sm); justify-items: start; }
+.stars.qe-stars { gap: var(--space-xs); }
+.stars.qe-stars i { width: 36px; height: 36px; }
+.stars.qe-stars i.on { animation: star-pop 0.5s var(--ease-out) both; animation-delay: calc(0.3s + var(--i) * 0.2s); }
+.qe-msg { margin: 0; font-size: var(--text-lg); font-weight: 700; }
+.qe-xp { margin: 0; font-weight: 900; color: var(--color-accent-2); animation: qe-in 0.4s var(--ease-out) 0.9s both; }
+.qe-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.qe-actions .btn { margin-top: var(--space-2xs); }
+@keyframes qe-in { from { opacity: 0; transform: scale(0.6); } 70% { opacity: 1; transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .qe-score, .stars.qe-stars i.on, .qe-xp { animation: none; } }
 
 /* editor */
 .editor { position: relative; background: var(--color-paper); border: var(--rule-bar) solid var(--color-muted); border-radius: var(--radius-card); font: 0.875rem/1.6 var(--font-code); height: var(--editor-h); overflow: hidden; }
