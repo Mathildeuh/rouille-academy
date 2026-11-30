@@ -63,7 +63,7 @@ function confetti() {
     setTimeout(() => el.remove(), 3600);
   }
 }
-const loadingHtml = '<div class="loading" role="status" aria-label="Chargement">' + CRAB + '</div>';
+const loadingHtml = () => '<div class="loading" role="status" aria-label="' + esc(t('site.loading')) + '">' + CRAB + '</div>';
 const local = {
   get(k, d) {
     try { return JSON.parse(localStorage.getItem('rouille.' + k)) ?? d; } catch (_) { return d; }
@@ -626,6 +626,46 @@ function markdown(src) {
   return html;
 }
 
+// ------------------------------------------------------------------ langues
+
+// Les langues du cours en ligne (un dossier course/<code>/ chacune).
+const LANGS = [['fr', 'Français'], ['en', 'English']];
+
+/** Langue du site en ligne : le choix enregistré, sinon celle du navigateur, sinon le français. */
+function pickLang() {
+  const saved = local.get('lang', '');
+  if (LANGS.some(([c]) => c === saved)) return saved;
+  const nav = (navigator.languages || [navigator.language || '']).map((l) => String(l).slice(0, 2).toLowerCase());
+  const hit = nav.find((l) => LANGS.some(([c]) => c === l));
+  return hit || 'fr';
+}
+
+async function setLang(code) {
+  if (code === S.lang) return;
+  if (S.mode === 'local') {
+    try {
+      await post('/api/lang/' + encodeURIComponent(code));
+    } catch (err) {
+      toast(esc(err.message));
+      return;
+    }
+  } else {
+    local.set('lang', code);
+  }
+  location.reload();
+}
+
+/** Fichier d'exercice : la version traduite (course/<langue>/…) si elle existe, sinon l'originale. */
+async function exerciseSource(file) {
+  if (S.lang !== 'fr') {
+    const r = await fetch('course/' + S.lang + '/' + file, FRESH);
+    if (r.ok) return r.text();
+  }
+  const r = await fetch(file, FRESH);
+  if (!r.ok) throw new Error(file + ' : ' + r.status);
+  return r.text();
+}
+
 // ------------------------------------------------------------------ chargement
 
 async function boot() {
@@ -634,7 +674,7 @@ async function boot() {
     Object.assign(S, { mode: 'local', lang: st.lang, course: st.course, ui: st.ui, stats: st.stats, root: st.root });
   } catch (_) {
     S.mode = 'static';
-    S.lang = local.get('lang', 'fr');
+    S.lang = pickLang();
     const base = 'course/' + S.lang + '/';
     [S.course, S.ui] = await Promise.all([getJSON(base + 'course.json'), getJSON(base + 'ui.json')]);
     S.stats = staticStats();
@@ -645,6 +685,7 @@ async function boot() {
     getJSON(base + 'lints.json').catch(() => []),
   ]);
   document.documentElement.lang = S.lang;
+  document.title = t('site.doc_title');
   $('.skip').textContent = t('site.skip');
   $('.brand').setAttribute('aria-label', t('site.brand_home'));
   renderFooter();
@@ -706,10 +747,13 @@ function renderHeader() {
 function renderFooter() {
   $('#foot').innerHTML = '<div class="container">' +
     '<p class="mast" aria-hidden="true">Rouille<b>Academy</b></p>' +
-    '<nav class="foot-links" aria-label="Pied de page">' +
+    '<nav class="foot-links" aria-label="' + esc(t('site.foot_nav')) + '">' +
     NAV.map(([href, key]) => '<a href="' + href + '">' + esc(t(key)) + '</a>').join('') +
     '<a href="' + REPO + '" rel="noopener">' + esc(t('site.foot_repo')) + '</a></nav>' +
+    '<div class="lang-pick" role="group" aria-label="' + esc(t('site.lang_label')) + '">' +
+    LANGS.map(([code, name]) => '<button type="button" class="btn small" lang="' + code + '" data-lang="' + code + '" aria-pressed="' + (code === S.lang) + '">' + esc(name) + '</button>').join('') + '</div>' +
     '<p class="legal">' + esc(t('site.foot_legal')) + '</p></div>';
+  $('#foot').querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
 }
 
 function route() {
@@ -1147,7 +1191,7 @@ function pageProfile() {
 async function pageChapter(id, focus) {
   const ch = S.course.chapters.find((c) => c.id === id);
   if (!ch) return pageHome();
-  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml + '</article>' +
+  app.innerHTML = '<div class="container chapter"><article class="lesson" id="lesson">' + loadingHtml() + '</article>' +
     '<section class="side" id="side" aria-labelledby="side-h"></section><div class="chapter-end" id="chapter-end"></div></div>';
   renderSide(ch, focus);
   let md = '';
@@ -1176,7 +1220,7 @@ async function pageChapter(id, focus) {
   const idx = S.course.chapters.indexOf(ch);
   const prev = S.course.chapters[idx - 1];
   const next = S.course.chapters[idx + 1];
-  end.appendChild(h('<nav class="pager" aria-label="Chapitres">' +
+  end.appendChild(h('<nav class="pager" aria-label="' + esc(t('site.chapters')) + '">' +
     (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
     (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
   // Arrivée depuis la carte : on va droit au niveau choisi.
@@ -1222,7 +1266,7 @@ function exerciseCard(e, current) {
         code = r.code;
         abs = r.abs_file;
       } else {
-        code = await (await fetch(e.file, FRESH)).text();
+        code = await exerciseSource(e.file);
       }
       $('pre code', body).innerHTML = highlight(code);
       if (abs) actions.append(h('<a class="btn small" href="vscode://file/' + encodeURI(abs) + '">' + esc(t('site.open_vscode')) + '</a>'));
@@ -1309,7 +1353,7 @@ function staticExercise(e, el, body, actions, res, markDone) {
   const mount = async () => {
     if (ed) return;
     try {
-      original = await (await fetch(e.file, FRESH)).text();
+      original = await exerciseSource(e.file);
     } catch (err) {
       res.innerHTML = '<div class="result ko">' + esc(err.message) + '</div>';
       return;

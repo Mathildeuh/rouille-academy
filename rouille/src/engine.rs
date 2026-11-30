@@ -123,11 +123,118 @@ pub fn reset(c: &Course, ex: &Exercise) -> Result<(), String> {
         .current_dir(&c.root)
         .output()
         .map_err(|e| e.to_string())?;
-    if st.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&st.stderr).into_owned())
+    if !st.status.success() {
+        return Err(String::from_utf8_lossy(&st.stderr).into_owned());
     }
+    // Dans une autre langue, l'état d'origine est la version traduite (commentaires traduits).
+    if let Ok(src) = std::fs::read_to_string(c.root.join("course").join(&c.lang).join(&ex.file)) {
+        std::fs::write(c.abs(&ex.file), src).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- langues
+
+/// Le code d'un fichier Rust sans ses commentaires `//` ni ses lignes vides.
+/// Deux traductions d'un même exercice doivent avoir exactement le même.
+pub fn code_only(src: &str) -> String {
+    let mut out = String::new();
+    for line in src.lines() {
+        let b = line.as_bytes();
+        let (mut i, mut in_str, mut esc, mut cut) = (0, false, false, b.len());
+        while i < b.len() {
+            let ch = b[i];
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if ch == b'\\' {
+                    esc = true;
+                } else if ch == b'"' {
+                    in_str = false;
+                }
+            } else if ch == b'\'' && i + 2 < b.len() && b[i + 2] == b'\'' {
+                i += 3;
+                continue;
+            } else if ch == b'"' {
+                in_str = true;
+            } else if ch == b'/' && b.get(i + 1) == Some(&b'/') {
+                cut = i;
+                break;
+            }
+            i += 1;
+        }
+        let l = line[..cut].trim_end();
+        if !l.trim().is_empty() {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// Le fichier d'origine d'un exercice dans une langue : `course/<langue>/<fichier>` s'il existe,
+/// sinon la version du dépôt git (en français).
+pub fn original(c: &Course, file: &str, lang: &str) -> Option<String> {
+    if let Ok(s) = std::fs::read_to_string(c.root.join("course").join(lang).join(file)) {
+        return Some(s);
+    }
+    let out = Command::new("git")
+        .args(["show", &format!("HEAD:{file}")])
+        .current_dir(&c.root)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Change la langue du cours. Les exercices pas encore commencés (même code que l'original)
+/// prennent la version traduite ; ceux en cours ne sont pas touchés.
+/// Renvoie le nombre de fichiers remplacés.
+pub fn switch_lang(c: &Course, to: &str) -> Result<usize, String> {
+    let dir = c.root.join(".rouille");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("lang"), to).map_err(|e| e.to_string())?;
+    let norm = |s: &str| s.replace("\r\n", "\n");
+    let langs = languages(c);
+    let mut n = 0;
+    let mut seen = std::collections::HashSet::new();
+    for e in &c.exercises {
+        if !seen.insert(e.file.clone()) {
+            continue;
+        }
+        let Some(src) = original(c, &e.file, to) else {
+            continue;
+        };
+        let path = c.abs(&e.file);
+        let Ok(cur) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let cur = norm(&cur);
+        // Intact = identique à la version d'origine d'une des langues.
+        // Le moindre changement (même un commentaire) et on n'y touche pas.
+        let pristine = langs
+            .iter()
+            .any(|l| original(c, &e.file, l).is_some_and(|o| norm(&o) == cur));
+        if pristine && cur != norm(&src) && std::fs::write(&path, src).is_ok() {
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// Les langues disponibles : les dossiers de `course/` qui ont un course.json.
+pub fn languages(c: &Course) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(c.root.join("course"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().join("course.json").is_file())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
 }
 
 // ---------------------------------------------------------------- défis chronométrés
@@ -332,4 +439,21 @@ pub fn playground(c: &Course, code: &str, test_mode: bool) -> Json {
     };
     base.with("status", status)
         .with("output", format!("{out}{err}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::code_only;
+
+    #[test]
+    fn code_only_ignore_les_commentaires_mais_pas_les_chaines() {
+        let fr = "// Bonjour\nfn f() -> &'static str {\n    \"a // b\" // fin\n}\n\n";
+        let en = "// Hello\nfn f() -> &'static str {\n    \"a // b\" // end\n}\n";
+        assert_eq!(code_only(fr), code_only(en));
+        assert_ne!(
+            code_only(fr),
+            code_only("fn f() -> &'static str {\n    \"a\"\n}\n")
+        );
+        assert_eq!(code_only("let c = '/'; // x"), code_only("let c = '/';"));
+    }
 }

@@ -847,10 +847,13 @@ async function handleOpenUri(context, query) {
     return;
   }
   await context.globalState.update(PENDING_OPEN, { id, until: Date.now() + OPEN_TTL });
-  const clone = 'Récupérer le projet';
-  const folder = 'Ouvrir le dossier';
+  // Hors du projet, ui.json n'est pas lisible : ces trois textes suivent la langue de VS Code.
+  const fr = String(vscode.env.language || '').startsWith('fr');
+  const clone = fr ? 'Récupérer le projet' : 'Get the project';
+  const folder = fr ? 'Ouvrir le dossier' : 'Open folder';
   const pick = await vscode.window.showInformationMessage(
-    'Rouille Academy : ouvre le dossier du projet pour faire cet exercice. Pas encore de copie ? VS Code peut la télécharger (Git nécessaire).',
+    fr ? 'Rouille Academy : ouvre le dossier du projet pour faire cet exercice. Pas encore de copie ? VS Code peut la télécharger (Git nécessaire).'
+      : 'Rouille Academy: open the project folder to do this exercise. No copy yet? VS Code can download it (Git required).',
     clone, folder);
   if (pick === clone) await vscode.commands.executeCommand('git.clone', REPO_GIT);
   else if (pick === folder) await vscode.commands.executeCommand('vscode.openFolder');

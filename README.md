@@ -2,7 +2,9 @@
 
 **Apprendre Rust en jouant.** 👉 **[Essayer en ligne, sans rien installer](https://mathildeuh.github.io/rouille-academy/)**
 
-Un parcours complet de 20 chapitres et 3 mini-projets, avec des défis chronométrés, des quiz, de l'XP, des niveaux et des badges. Ferris, ton coach, t'explique chaque erreur du compilateur en français, directement dans VS Code.
+🇬🇧 *Also in English: [README.en.md](README.en.md).*
+
+Un parcours complet de 20 chapitres et 3 mini-projets, avec des défis chronométrés, des quiz, de l'XP, des niveaux et des badges. Ferris, ton coach, t'explique chaque erreur du compilateur en français (ou en anglais), directement dans VS Code.
 
 ```
 git clone https://github.com/Mathildeuh/rouille-academy.git
@@ -42,9 +44,17 @@ Raccourcis : `Ctrl+Alt+Entrée` pour vérifier, `Ctrl+Alt+H` pour un indice.
 cargo rouille site
 ```
 
-Le site s'ouvre dans ton navigateur, en local uniquement. Il propose les leçons, les quiz, un **playground** pour tester du code, les **défis chronométrés**, un dictionnaire des erreurs et ton profil avec tes badges.
+Le site s'ouvre dans ton navigateur, en local uniquement. Le parcours y prend la forme d'une **carte de jeu** : chaque exercice est un niveau sur le chemin, à valider pour avancer.
 
-Le même site peut être publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org), et la progression (XP, niveau, série) reste enregistrée dans le navigateur. Les mini-projets et les badges demandent la version locale. Une connexion GitHub ou Discord, facultative, sauvegarde cette progression dans un compte, partagé avec l'extension VS Code : voir [docs/COMPTES.md](docs/COMPTES.md).
+- ⭐ **3 étoiles** par exercice réussi sans indice, 2 sinon ; les quiz en donnent selon ton score.
+- 🏆 Un **écran de victoire** à chaque niveau : étoiles, XP gagnée, barre de niveau.
+- ⏱️ Les **défis chronométrés**, chacun avec un énoncé complet (but, exemples, indice).
+- 🧪 Un **playground** pour tester du code, un dictionnaire des erreurs et ton profil avec tes badges.
+
+Le même site est publié sur **GitHub Pages** (la CI s'en charge) pour apprendre **sans rien installer** : leçons, quiz, exercices et défis. Le code y est vérifié par le [Playground Rust officiel](https://play.rust-lang.org). Les tests des exercices y sont affichés mais verrouillés, pour qu'on ne puisse pas les contourner. La progression (XP, niveau, série, étoiles) reste enregistrée dans le navigateur. Les mini-projets et les badges demandent la version locale.
+
+- **Compte, facultatif** : une connexion GitHub ou Discord sauvegarde ta progression et la partage avec l'extension VS Code. Tu choisis un pseudo à la première connexion, et tu peux supprimer ton compte à tout moment depuis ton profil. Détails : [docs/COMPTES.md](docs/COMPTES.md).
+- **Passer à VS Code** : le bouton « Ouvrir dans VS Code » d'un exercice récupère le projet et l'ouvre au bon endroit. L'extension se télécharge depuis le site (fichier `.vsix`).
 
 ### 3. Dans le terminal
 
@@ -59,6 +69,19 @@ cargo rouille help       # toutes les commandes
 ```
 
 Les commandes existent aussi en français : `suivre`, `liste`, `indice`, `profil`, `défi`, `aide`…
+
+---
+
+## 🌍 Langues
+
+Tout le cours existe en **français** et en **anglais** : leçons, quiz, énoncés des défis, explications d'erreurs, interface et commentaires des exercices.
+
+```
+cargo rouille lang en    # passer en anglais
+cargo rouille lang fr    # revenir en français
+```
+
+Les exercices que tu n'as pas encore commencés changent de langue ; ceux que tu as modifiés ne bougent pas. Sur le site, le choix de la langue est en bas de page. Les noms des fonctions et des variables restent en français dans les deux versions : le code est le même pour tout le monde.
 
 ---
 
@@ -95,7 +118,8 @@ Ta progression est enregistrée dans `.rouille/progress.json`. Ce fichier est ig
 ## 📁 Organisation du dépôt
 
 ```
-course/fr/          le contenu : course.json, leçons, explications d'erreurs, règles du coach, textes de l'interface
+course/fr/          le contenu : course.json, leçons, défis, explications d'erreurs, règles du coach, textes de l'interface
+course/en/          la version anglaise (mêmes fichiers, plus les exercices commentés en anglais)
 exercises/          les exercices à corriger (un fichier = un exercice)
 projets/            les mini-projets (tests par étape dans tests/)
 solutions/          les solutions (vérifiées par la CI)

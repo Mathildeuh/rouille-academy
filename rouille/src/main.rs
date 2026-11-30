@@ -894,14 +894,7 @@ fn cmd_vscode(c: &Course, no_install: bool) -> i32 {
 }
 
 fn cmd_lang(c: &Course, arg: Option<&str>) -> i32 {
-    let avail: Vec<String> = std::fs::read_dir(c.root.join("course"))
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| e.path().join("course.json").is_file())
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let avail = engine::languages(c);
     match arg {
         None => {
             println!(
@@ -912,14 +905,129 @@ fn cmd_lang(c: &Course, arg: Option<&str>) -> i32 {
             );
             0
         }
-        Some(l) if avail.iter().any(|a| a == l) => {
-            let dir = c.root.join(".rouille");
-            let _ = std::fs::create_dir_all(&dir);
-            let _ = std::fs::write(dir.join("lang"), l);
-            println!("✅ {l}");
-            0
-        }
+        Some(l) if avail.iter().any(|a| a == l) => match engine::switch_lang(c, l) {
+            Ok(n) => {
+                // Le message vient de la nouvelle langue.
+                let c2 = Course::load().ok();
+                let t = |k: &str, n: usize| {
+                    c2.as_ref()
+                        .map(|c2| c2.tf(k, &[("n", n.to_string())]))
+                        .unwrap_or_default()
+                };
+                println!("✅ {l}");
+                if n > 0 {
+                    println!("{}", t("lang.swapped", n));
+                }
+                0
+            }
+            Err(e) => fail(e, false),
+        },
         Some(l) => fail(format!("{l} ? ({})", avail.join(", ")), false),
+    }
+}
+
+/// Les autres langues doivent suivre le français : mêmes textes d'interface, mêmes exercices,
+/// mêmes quiz, et le même code (seuls les commentaires changent).
+fn check_translations(c: &Course, problems: &mut Vec<String>) {
+    let course = c.root.join("course");
+    let read = |p: std::path::PathBuf| {
+        std::fs::read_to_string(&p)
+            .ok()
+            .and_then(|s| Json::parse(&s).ok())
+            .unwrap_or_default()
+    };
+    let fr_ui = read(course.join("fr").join("ui.json"));
+    let fr = read(course.join("fr").join("course.json"));
+    let exs = |j: &Json| {
+        j["exercises"]
+            .arr()
+            .iter()
+            .map(|e| format!("{}|{}", e["id"].str_or(""), e["file"].str_or("")))
+            .collect::<Vec<_>>()
+    };
+    let quiz = |j: &Json| {
+        j["quiz"]
+            .arr()
+            .iter()
+            .map(|q| (q["choices"].arr().len(), q["answer"].u64_or(99)))
+            .collect::<Vec<_>>()
+    };
+    let defis = |j: &Json| {
+        j["defis"]
+            .arr()
+            .iter()
+            .map(|d| {
+                (
+                    d["id"].str_or("").to_string(),
+                    d["file"].str_or("").to_string(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    for lang in engine::languages(c) {
+        if lang == "fr" {
+            continue;
+        }
+        let dir = course.join(&lang);
+        let ui = read(dir.join("ui.json"));
+        for k in fr_ui.keys() {
+            if ui[k.as_str()].is_null() {
+                problems.push(format!("{lang}/ui.json : texte manquant {k}"));
+            }
+        }
+        let tr = read(dir.join("course.json"));
+        let (a, b) = (fr["chapters"].arr(), tr["chapters"].arr());
+        if a.len() != b.len() {
+            problems.push(format!(
+                "{lang}/course.json : {} chapitres au lieu de {}",
+                b.len(),
+                a.len()
+            ));
+        }
+        for (x, y) in a.iter().zip(b) {
+            let id = x["id"].str_or("?");
+            if y["id"].str() != Some(id) {
+                problems.push(format!(
+                    "{lang}/course.json : chapitre {id} manquant ou déplacé"
+                ));
+                continue;
+            }
+            if let Some(l) = y["lesson"].str() {
+                if !dir.join(l).is_file() {
+                    problems.push(format!("{lang} : leçon manquante {l}"));
+                }
+            }
+            if exs(x) != exs(y) {
+                problems.push(format!(
+                    "{lang}/course.json : exercices différents dans {id}"
+                ));
+            }
+            if quiz(x) != quiz(y) {
+                problems.push(format!("{lang}/course.json : quiz différent dans {id}"));
+            }
+        }
+        if defis(&fr) != defis(&tr) {
+            problems.push(format!("{lang}/course.json : défis différents"));
+        }
+        for (id, file) in defis(&tr) {
+            let a = std::fs::read_to_string(course.join("fr").join(&file)).unwrap_or_default();
+            match std::fs::read_to_string(dir.join(&file)) {
+                Ok(b) if engine::code_only(&a) == engine::code_only(&b) => {}
+                Ok(_) => {
+                    problems.push(format!("{lang} : le code du défi {id} diffère du français"))
+                }
+                Err(_) => problems.push(format!("{lang} : défi manquant {file}")),
+            }
+        }
+        for e in &c.exercises {
+            let Ok(b) = std::fs::read_to_string(dir.join(&e.file)) else {
+                continue;
+            };
+            let a = engine::original(c, &e.file, "fr").unwrap_or_default();
+            if engine::code_only(&a) != engine::code_only(&b) {
+                problems.push(format!("{lang}/{} : le code diffère du français", e.file));
+            }
+        }
     }
 }
 
@@ -1127,6 +1235,7 @@ fn cmd_selftest(c: &Course, quick: bool) -> i32 {
             problems.push(format!("texte d'interface manquant dans ui.json : {k}"));
         }
     }
+    check_translations(c, &mut problems);
     println!(
         "📋 {} {}",
         c.t("selftest.content"),

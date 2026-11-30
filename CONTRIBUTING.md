@@ -85,11 +85,17 @@ Les règles du **coach** (conseils en direct dans VS Code) sont dans `course/fr/
 
 ## Traduire
 
-Tout le texte est dans `course/<langue>/`. Pour ajouter l'anglais par exemple :
+Tout le texte est dans `course/<langue>/`. Le français (`fr`) est la référence ; l'anglais (`en`) est complet. Pour ajouter une langue :
 
-1. Copie `course/fr/` vers `course/en/` et traduis `ui.json`, `errors.json`, `lints.json`, `course.json`, les leçons et les énoncés des défis.
-2. Garde les mêmes `id` et les mêmes chemins d'exercices. Le code des exercices est partagé, et seuls les commentaires sont en français pour l'instant.
-3. Pour changer de langue : `cargo rouille lang en` (ou la variable d'environnement `ROUILLE_LANG=en`).
+1. Copie `course/en/` (ou `course/fr/`) vers `course/<langue>/` et traduis `ui.json`, `errors.json`, `lints.json`, `course.json`, les leçons et les énoncés des défis (`defis/`).
+2. Garde les mêmes `id`, les mêmes chemins de fichiers et les mêmes réponses de quiz.
+3. **Exercices commentés** : `course/<langue>/exercises/…` et `course/<langue>/projets/…` sont des copies des exercices dont **seuls les commentaires `//`** sont traduits. Le code, les noms et les chaînes restent identiques (les tests vérifient souvent les messages en français).
+4. Lance `ROUILLE_LANG=<langue> cargo rouille selftest`. Pour chaque langue autre que `fr`, il vérifie :
+   - toutes les clés de `ui.json` ;
+   - les mêmes chapitres, exercices, quiz et défis qu'en français, et que les leçons existent ;
+   - que le code des défis et des exercices traduits est exactement celui de l'original, commentaires et lignes vides mis à part.
+
+Pour changer de langue : `cargo rouille lang <langue>` (ou la variable d'environnement `ROUILLE_LANG`). Les exercices encore intacts sont remplacés par leur version dans la nouvelle langue ; un fichier modifié, même d'un seul commentaire, n'est jamais touché. `cargo rouille reset <id>` remet la version de la langue choisie. Sur le site, la langue se choisit en bas de page et se retrouve dans la liste `LANGS` de `site/app.js`.
 
 ## Travailler sur les outils
 

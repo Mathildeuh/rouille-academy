@@ -293,6 +293,15 @@ fn handle(stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
                 Err(e) => err_resp(&stream, "400 Bad Request", &e),
             }
         }
+        ("POST", ["api", "lang", l]) => {
+            if !engine::languages(&c).iter().any(|a| a == l) {
+                return err_resp(&stream, "404 Not Found", "langue inconnue");
+            }
+            match engine::switch_lang(&c, l) {
+                Ok(n) => json_resp(&stream, &Json::obj().with("ok", true).with("swapped", n)),
+                Err(e) => err_resp(&stream, "500 Internal Server Error", &e),
+            }
+        }
         ("POST", ["api", "defi", "abandon"]) => {
             engine::defi_abandon(&c);
             json_resp(&stream, &Json::obj().with("ok", true))

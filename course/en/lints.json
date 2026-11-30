@@ -1,0 +1,90 @@
+[
+  {
+    "id": "coach::unwrap",
+    "pattern": "\\.(?<hl>unwrap)\\(\\)",
+    "severity": "hint",
+    "message": "unwrap() crashes the program if the value is None or Err. It's handy while learning, but in real code prefer `?`, `match`, `if let` or `unwrap_or(...)`."
+  },
+  {
+    "id": "coach::expect_empty",
+    "pattern": "\\.expect\\(\\s*\"\\s*\"\\s*\\)",
+    "severity": "info",
+    "message": "An expect(\"\") with an empty message helps nobody: describe what should have happened."
+  },
+  {
+    "id": "coach::string_param",
+    "pattern": "\\w+\\s*:\\s*(?<hl>&String)\\b",
+    "severity": "info",
+    "message": "A `&str` parameter accepts both `&String` and \"...\" literals: it's more flexible than `&String`.",
+    "fix": { "pattern": "&String", "replacement": "&str", "title": "&String → &str" }
+  },
+  {
+    "id": "coach::vec_param",
+    "pattern": "\\w+\\s*:\\s*(?<hl>&Vec<[^>]+>)",
+    "severity": "info",
+    "message": "A `&[T]` parameter (a slice) accepts a `&Vec<T>`, an array or part of a vector: prefer it to `&Vec<T>`.",
+    "fix": { "pattern": "&Vec<([^>]+)>", "replacement": "&[$1]", "title": "&Vec<T> → &[T]" }
+  },
+  {
+    "id": "coach::len_zero",
+    "pattern": "\\.len\\(\\)\\s*==\\s*0\\b",
+    "severity": "info",
+    "message": "`.is_empty()` says what you're testing more clearly than `.len() == 0`.",
+    "fix": { "pattern": "\\.len\\(\\)\\s*==\\s*0", "replacement": ".is_empty()", "title": ".is_empty()" }
+  },
+  {
+    "id": "coach::bool_eq",
+    "pattern": "\\s*==\\s*true\\b",
+    "severity": "info",
+    "message": "`x == true` is simply `x`.",
+    "fix": { "pattern": "\\s*==\\s*true", "replacement": "", "title": "remove == true" }
+  },
+  {
+    "id": "coach::clone",
+    "pattern": "\\.(?<hl>clone)\\(\\)",
+    "severity": "hint",
+    "message": "clone() copies the whole data. Sometimes it's the right call, but ask yourself whether a borrow (`&`) would do."
+  },
+  {
+    "id": "coach::index_loop",
+    "pattern": "for\\s+\\w+\\s+in\\s+0\\s*\\.\\.\\s*[\\w.]+\\.len\\(\\)",
+    "severity": "info",
+    "message": "Rather than going through indices, iterate directly: `for x in &v`, or `for (i, x) in v.iter().enumerate()` if you need the index."
+  },
+  {
+    "id": "coach::return_last",
+    "pattern": "(?<hl>return\\s[^;{}]+;)\\s*\\n\\s*\\}\\s*$",
+    "severity": "hint",
+    "message": "In Rust, the last expression of a function (without `;`) is the returned value: `return` isn't needed here."
+  },
+  {
+    "id": "coach::unsafe",
+    "pattern": "\\b(?<hl>unsafe)\\b",
+    "severity": "warning",
+    "message": "No exercise needs `unsafe`: there's always a safe solution. unsafe turns off some of the compiler's checks."
+  },
+  {
+    "id": "coach::todo",
+    "pattern": "\\b(?<hl>todo!|unimplemented!)\\(",
+    "severity": "info",
+    "message": "There's still a todo!() here: this code compiles but will crash if it runs. Replace it with your implementation."
+  },
+  {
+    "id": "coach::to_string_literal_cmp",
+    "pattern": "==\\s*\"[^\"]*\"\\.to_string\\(\\)",
+    "severity": "info",
+    "message": "No need to create a String to compare: `s == \"text\"` works directly."
+  },
+  {
+    "id": "coach::println_debug_struct",
+    "pattern": "dbg!\\(",
+    "severity": "hint",
+    "message": "dbg!() is perfect for debugging… remember to remove it once you've found the problem."
+  },
+  {
+    "id": "coach::static_mut",
+    "pattern": "\\bstatic\\s+mut\\b",
+    "severity": "warning",
+    "message": "`static mut` is dangerous (and needs unsafe). Prefer passing values as parameters, or use `std::sync::atomic` / `Mutex`."
+  }
+]
