@@ -965,3 +965,18 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .review-list { display: grid; gap: var(--space-md); }
 .carnet, .streak-box, .review-empty { padding: var(--space-lg) var(--space-xl); }
 @media (max-width: 40rem) { .carnet, .streak-box, .review-empty { padding: var(--space-md); } }
+
+/* Le crabe qui mue : rouille, cuivre, or ; endormi (pâle) tant qu'on n'a pas joué aujourd'hui */
+.brand[data-shell="rust"] svg { color: var(--crab-rust); }
+.brand[data-shell="copper"] svg { color: var(--crab-copper); }
+.brand[data-shell="gold"] svg { color: var(--crab-gold); }
+.brand.asleep svg { opacity: 0.45; }
+/* Boss de chapitre */
+.boss-card { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-xl); flex-wrap: wrap; padding: var(--space-lg) var(--space-xl); margin-bottom: var(--space-xl); border-color: var(--color-error); }
+.boss-card.won { border-color: var(--color-success); }
+.boss-card h2 { margin: 0 0 var(--space-2xs); overflow-wrap: break-word; min-width: 0; }
+.boss-card p { margin: 0; }
+.boss-lives { display: inline-flex; gap: var(--space-2xs); color: var(--color-error); }
+.boss-lives .heart.lost { color: var(--color-paper-3); }
+@media (max-width: 40rem) { .boss-card { padding: var(--space-md); } }
+#boss .page-head { margin-top: var(--space-xl); }

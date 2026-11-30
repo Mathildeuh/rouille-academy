@@ -505,5 +505,20 @@
   "review.later": "Next review on {date}.",
   "review.due": "Ferris remembers: {n} review(s) waiting before the Daily bug.",
   "review.next": "Review passed! It will come back in {n} days.",
-  "review.learned": "Learned for good: Ferris won't ask again."
+  "review.learned": "Learned for good: Ferris won't ask again.",
+  "crab.awake": "Ferris is well fed: your streak holds.",
+  "crab.asleep": "Ferris fell asleep: play today to wake him up.",
+  "boss.title": "Boss: {title}",
+  "boss.lead": "The chapter's toughest exercise, with no hint and no solution. You have {lives} lives: every failed compile costs one.",
+  "boss.ready": "Chapter done: its boss is waiting. Three lives, no hints.",
+  "boss.go": "Fight the boss",
+  "boss.back": "Back to the chapter",
+  "boss.locked": "Finish every exercise in the chapter to wake its boss.",
+  "boss.help": "Make the code compile and pass the tests. Ctrl+Enter to compile.",
+  "boss.lives": "{n} of {max} lives",
+  "boss.won": "Boss defeated!",
+  "boss.won_line": "With {n} of {max} lives left.",
+  "boss.won_on": "Boss defeated on {date}.",
+  "boss.lost": "Game over.",
+  "boss.lost_today": "Try the boss again tomorrow."
 }

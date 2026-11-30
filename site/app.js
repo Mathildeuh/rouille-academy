@@ -188,7 +188,7 @@ const IMPORT_EXTRA = [
   [/^end_seen$/, (v) => typeof v === 'boolean'],
   [/^missed\.[\w-]{1,80}$/, (v) => v === true],
   // carnet d'erreurs, révisions de Ferris, gels de série, parties du Bug du jour
-  [/^(carnet|review|freeze|bug)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
+  [/^(carnet|review|freeze|bug|boss)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
   [/^reminder_at$/, (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)],
 ];
 
@@ -1061,6 +1061,13 @@ function renderHeader() {
     (s ? chip('xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : ''), accountEnabled() ? ' href="#/classement"' : prof,
         t('level') + ' ' + s.level + ', ' + s.xp + ' XP' + (accountEnabled() ? ', ' + t('site.rank_title') : ''), s.xp + ' XP', true) : '');
   lastXp = s ? s.xp : null;
+  // Ferris mue avec la série : rouille, puis cuivre (3 jours), puis or (7) ; il s'endort si on n'a pas joué aujourd'hui
+  const brand = $('.brand');
+  if (brand) {
+    brand.dataset.shell = streak >= 7 ? 'gold' : streak >= 3 ? 'copper' : streak >= 1 ? 'rust' : '';
+    brand.classList.toggle('asleep', streak > 0 && !playedToday);
+    brand.title = streak > 0 ? t(playedToday ? 'crab.awake' : 'crab.asleep') : '';
+  }
   if (S.frozen) {
     toast('<b>' + esc(t('streak.saved', { n: S.frozen })) + '</b>', 6000);
     S.frozen = 0;
@@ -1249,6 +1256,7 @@ function route() {
   if (page === 'parcours') return pagePath();
   if (page === 'bug') return pageBug();
   if (page === 'revision') return pageReview();
+  if (page === 'boss' && arg) return pageBoss(arg);
   if (page === 'defis') return pageDefis();
   if (page === 'defi' && arg) return pageDefi(arg);
   if (page === 'playground') return pagePlayground();
@@ -2168,6 +2176,8 @@ async function pageChapter(id, focus) {
     head.append(h1, jump);
   }
   const end = $('#chapter-end');
+  const boss = bossHtml(ch);
+  if (boss) end.appendChild(h(boss));
   if ((ch.quiz || []).length) end.appendChild(quizBox(ch));
   const idx = S.course.chapters.indexOf(ch);
   const prev = S.course.chapters[idx - 1];
@@ -2412,6 +2422,127 @@ function pageReview() {
     localStorage.removeItem('rouille.draft.' + (S.lang === 'fr' ? '' : S.lang + '.') + e.id);
     $('#review-list').appendChild(exerciseCard(e, due[0] === e));
   }
+}
+
+/**
+ * Boss de chapitre : le chapitre fini, son exercice le plus coriace revient, sans indice ni solution, avec
+ * trois vies. Chaque compilation ratée coûte un cœur ; la dernière lance le game over, et le boss se retente
+ * le lendemain. Dans ce navigateur (rouille.boss).
+ */
+const BOSS_LIVES = 3;
+function bossOf(ch) {
+  const list = (ch.exercises || []).map((x) => (typeof x === 'string' ? allExercises().find((e) => e.id === x) : x))
+    .filter((e) => e && e.kind !== 'step' && !/\/\d+_tests\//.test(e.file));
+  if (!list.length || ch.kind === 'project') return null;
+  return list.reduce((a, e) => ((e.difficulty || 1) >= (a.difficulty || 1) ? e : a), list[0]);
+}
+function bossState(id) {
+  const all = local.get('boss', {});
+  return (all && all[id]) || null;
+}
+function setBoss(id, st) {
+  const all = local.get('boss', {});
+  all[id] = st;
+  local.set('boss', all);
+}
+function chapterDone(ch) {
+  return (ch.exercises || []).length > 0 && ch.exercises.every((x) => isDone(typeof x === 'string' ? x : x.id));
+}
+/** L'encart du boss en bas d'un chapitre fini. */
+function bossHtml(ch) {
+  if (S.mode !== 'static' || !bossOf(ch) || !chapterDone(ch)) return '';
+  const st = bossState(ch.id);
+  const today = dayKey(new Date());
+  const line = st && st.won ? t('boss.won_on', { date: st.won }) : st && st.lost === today ? t('boss.lost_today') : t('boss.ready');
+  const can = !(st && st.won) && !(st && st.lost === today);
+  return '<section class="well boss-card' + (st && st.won ? ' won' : '') + '"><div><h2>' + esc(t('boss.title', { title: ch.title })) + '</h2><p>' + esc(line) + '</p></div>' +
+    (can ? '<a class="btn primary" href="#/boss/' + esc(ch.id) + '">' + esc(t('boss.go')) + '</a>' : '') + '</section>';
+}
+
+const HEART = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.7 4.5c2.1 0 3.6 1.1 5.3 3 1.7-1.9 3.2-3 5.3-3 3.7 0 5.8 4 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+
+async function pageBoss(id) {
+  const ch = S.course.chapters.find((c) => c.id === id);
+  const e = ch && bossOf(ch);
+  if (!e || S.mode !== 'static') return pageHome();
+  const today = dayKey(new Date());
+  const st = bossState(id);
+  app.innerHTML = '<div class="container page" id="boss"><p><a class="btn small" href="#/c/' + esc(id) + '">' + esc(t('boss.back')) + '</a></p>' +
+    pageHead(t('boss.title', { title: ch.title }), esc(t('boss.lead', { lives: BOSS_LIVES }))) + '<div id="boss-play"></div></div>';
+  const play = $('#boss-play');
+  if (!chapterDone(ch)) { play.innerHTML = '<p class="lead">' + esc(t('boss.locked')) + '</p>'; return; }
+  if (st && (st.won || st.lost === today)) {
+    play.innerHTML = '<div class="well boss-card' + (st.won ? ' won' : '') + '"><p class="lead">' + esc(st.won ? t('boss.won_on', { date: st.won }) : t('boss.lost_today')) + '</p></div>';
+    return;
+  }
+  let src;
+  try { src = await exerciseSource(e.file); } catch (err) { play.textContent = err.message; return; }
+  if (!$('#boss')) return;
+  const [code, tests] = splitTests(src);
+  let lives = BOSS_LIVES;
+  play.innerHTML = '<div class="defi-bar"><span class="boss-lives" id="lives" role="status"></span><span class="row" id="bossbar"></span></div>' +
+    '<div class="split"><div id="bed"></div><div class="out" id="bout" aria-live="polite">' + esc(t('boss.help')) + '</div></div>';
+  const livesEl = $('#lives');
+  const drawLives = () => {
+    livesEl.innerHTML = Array.from({ length: BOSS_LIVES }, (_, i) => '<span class="heart' + (i < lives ? '' : ' lost') + '">' + HEART + '</span>').join('') +
+      '<span class="visually-hidden">' + esc(t('boss.lives', { n: lives, max: BOSS_LIVES })) + '</span>';
+  };
+  drawLives();
+  const out = $('#bout');
+  let busy = false;
+  const fight = async () => {
+    if (busy || lives <= 0) return;
+    const mine = splitTests(ed.value())[0];
+    const why = tamperReason(mine);
+    if (why) { out.textContent = why; return; }
+    busy = true;
+    bFight.disabled = true;
+    out.innerHTML = esc(t('bug.compiling'));
+    try {
+      const r = await execute(mine + '\n' + tests, true);
+      if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
+        setBoss(id, { won: today });
+        confetti();
+        sfx('win');
+        sfx('level', 0.6);
+        const days = new Set(local.get('days', []));
+        days.add(today);
+        local.set('days', [...days]);
+        S.stats = staticStats();
+        renderHeader();
+        $('#bossbar').replaceChildren();
+        out.classList.add('won');
+        out.innerHTML = '<div class="defi-end"><h2>' + esc(t('boss.won')) + '</h2><p>' + esc(t('boss.won_line', { n: lives, max: BOSS_LIVES })) + '</p>' +
+          '<div class="defi-end-actions"><a class="btn primary" href="#/c/' + esc(id) + '">' + esc(t('boss.back')) + '</a><a class="btn" href="#/parcours">' + esc(t('site.nav.path')) + '</a></div></div>';
+        return;
+      }
+      lives--;
+      drawLives();
+      out.innerHTML = runOutputHtml(r);
+      if (lives <= 0) {
+        setBoss(id, { lost: today });
+        sfx('gameover');
+        $('#bossbar').replaceChildren();
+        out.insertAdjacentHTML('afterbegin', '<div class="result ko"><b>' + esc(t('boss.lost')) + '</b> ' + esc(t('boss.lost_today')) + '</div>');
+      } else {
+        sfx('ko');
+      }
+    } catch (err) {
+      out.textContent = err.message; // réseau : pas de cœur perdu
+    } finally {
+      busy = false;
+      bFight.disabled = false;
+    }
+  };
+  const ed = editor(code, fight);
+  $('#bed').appendChild(ed);
+  if (tests) {
+    $('#bed').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary><pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+  }
+  const bFight = h('<button class="btn primary" type="button">' + esc(t('bug.compile')) + '</button>');
+  bFight.onclick = fight;
+  $('#bossbar').append(bFight);
+  sfx('go');
 }
 
 /** Le rappel de Ferris (accueil, Bug du jour) : les révisions du jour. */

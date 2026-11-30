@@ -505,5 +505,20 @@
   "review.later": "Prochaine révision le {date}.",
   "review.due": "Ferris se souvient : {n} révision(s) t'attendent avant le Bug du jour.",
   "review.next": "Révision réussie ! Elle reviendra dans {n} jours.",
-  "review.learned": "Notion acquise : Ferris ne la reposera plus."
+  "review.learned": "Notion acquise : Ferris ne la reposera plus.",
+  "crab.awake": "Ferris est bien nourri : ta série tient.",
+  "crab.asleep": "Ferris s'est endormi : joue aujourd'hui pour le réveiller.",
+  "boss.title": "Boss : {title}",
+  "boss.lead": "L'exercice le plus coriace du chapitre, sans indice ni solution. Tu as {lives} vies : chaque compilation ratée en coûte une.",
+  "boss.ready": "Chapitre fini : son boss t'attend. Trois vies, pas d'indice.",
+  "boss.go": "Affronter le boss",
+  "boss.back": "Retour au chapitre",
+  "boss.locked": "Finis tous les exercices du chapitre pour réveiller son boss.",
+  "boss.help": "Fais compiler le code et passer les tests. Ctrl+Entrée pour compiler.",
+  "boss.lives": "{n} vie(s) sur {max}",
+  "boss.won": "Boss vaincu !",
+  "boss.won_line": "Avec {n} vie(s) sur {max}.",
+  "boss.won_on": "Boss vaincu le {date}.",
+  "boss.lost": "Game over.",
+  "boss.lost_today": "Le boss se retente demain."
 }

@@ -16,6 +16,7 @@
   --color-focus: oklch(84% 0.115 88);
   --color-crt-r: oklch(63% 0.15 30); --color-crt-c: oklch(76% 0.09 200); --color-shade: oklch(8% 0.01 300);
   --color-hi: oklch(100% 0 0 / 0.16); --color-lo: oklch(0% 0 0 / 0.32); --color-deep: oklch(6% 0.01 300);
+  --crab-rust: oklch(62% 0.15 40); --crab-copper: oklch(70% 0.13 58); --crab-gold: oklch(84% 0.13 88);
   --diploma-paper: oklch(97% 0.014 85); --diploma-ink: oklch(19% 0.02 300); --diploma-muted: oklch(45% 0.02 300); --diploma-teal: oklch(56% 0.1 195); --diploma-gold: oklch(78% 0.13 82); --diploma-red: oklch(62% 0.15 30);
   --font-display: "Bungee", "Impact", sans-serif; --font-body: "Chivo", ui-sans-serif, sans-serif; --font-outlier: "Silkscreen", monospace;
   --radius-card: 4px; --radius-pill: 0; --rule-hair: 1px; --rule-bar: 2px;
@@ -32,6 +33,7 @@
   --color-rule: oklch(84% 0.014 85);
   --color-accent: oklch(52% 0.1 195); --color-accent-2: oklch(56% 0.12 70); --color-code-ink: oklch(45% 0.11 65); --color-accent-ink: oklch(98.5% 0.005 85);
   --color-focus: oklch(50% 0.12 70);
+  --crab-rust: oklch(50% 0.15 40); --crab-copper: oklch(55% 0.13 58); --crab-gold: oklch(62% 0.13 85);
   --color-crt-r: oklch(60% 0.15 30); --color-crt-c: oklch(52% 0.09 200); --color-shade: oklch(82% 0.012 85);
   --color-hi: oklch(100% 0 0 / 0.75); --color-lo: oklch(0% 0 0 / 0.14); --color-deep: oklch(30% 0.02 300);
 }
@@ -44,6 +46,7 @@
     --color-rule: oklch(84% 0.014 85);
     --color-accent: oklch(52% 0.1 195); --color-accent-2: oklch(56% 0.12 70); --color-code-ink: oklch(45% 0.11 65); --color-accent-ink: oklch(98.5% 0.005 85);
     --color-focus: oklch(50% 0.12 70);
+    --crab-rust: oklch(50% 0.15 40); --crab-copper: oklch(55% 0.13 58); --crab-gold: oklch(62% 0.13 85);
     --color-crt-r: oklch(60% 0.15 30); --color-crt-c: oklch(52% 0.09 200); --color-shade: oklch(82% 0.012 85);
     --color-hi: oklch(100% 0 0 / 0.75); --color-lo: oklch(0% 0 0 / 0.14); --color-deep: oklch(30% 0.02 300);
   }
