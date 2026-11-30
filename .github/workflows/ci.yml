@@ -96,3 +96,10 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
         continue-on-error: true
+      # L'archive met parfois quelques secondes à être visible : on réessaie une fois.
+      - name: Attendre l'archive avant de réessayer
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
