@@ -22,7 +22,7 @@ Le compte est facultatif et sert à retrouver ta progression sur plusieurs appar
 
 Rien n'est publié sur ton compte GitHub ou Discord. Ces données servent uniquement à faire fonctionner le service, que tu as demandé en te connectant.
 
-**Classement.** Tu n'y apparais que si tu t'y inscris. Il montre alors ton pseudo et ton XP à tout le monde. Tu peux en sortir à tout moment depuis **Mon profil** ou la page du classement.
+**Classement.** Tu n'y apparais que si tu t'y inscris. Il montre alors ton pseudo, ton XP et ton avatar GitHub ou Discord à tout le monde. Tu peux en sortir à tout moment depuis **Mon profil** ou la page du classement.
 
 **Durée.** Un compte sans aucune activité pendant 2 ans est supprimé automatiquement, avec toutes ses données.
 
@@ -33,7 +33,7 @@ Le site s'appuie sur quelques services extérieurs. Comme pour toute page web, i
 - **Playground Rust** (play.rust-lang.org) : le code que tu fais vérifier y est envoyé pour être compilé et exécuté ;
 - **Google Fonts** : les polices d'écriture du site ;
 - **esm.sh** : le module qui permet de se connecter à un compte ;
-- **GitHub ou Discord** : seulement si tu te connectes avec, et pour afficher ton avatar.
+- **GitHub ou Discord** : seulement si tu te connectes avec, et pour afficher ton avatar. Les avatars du classement sont chargés depuis leurs serveurs, sans transmettre l'adresse de la page.
 
 ## Tes droits
 

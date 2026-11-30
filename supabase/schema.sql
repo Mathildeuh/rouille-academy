@@ -92,15 +92,26 @@ alter table public.profiles add column if not exists xp integer not null default
 alter table public.profiles drop constraint if exists xp_borne;
 alter table public.profiles add constraint xp_borne check (xp between 0 and 10000);
 
--- Le haut du classement : pseudo et XP, rien d'autre. Lisible par tout le monde, même sans compte.
-create or replace function public.leaderboard(lim integer default 50)
-returns table (rang bigint, pseudo text, xp integer, moi boolean)
+-- Le haut du classement : pseudo, XP et avatar, rien d'autre. Lisible par tout le monde, même sans compte.
+-- L'avatar vient de l'identité GitHub ou Discord (auth.identities, écrite à la connexion), pas des
+-- métadonnées que l'utilisateur peut modifier lui-même ; seules les adresses de ces deux services passent.
+drop function if exists public.leaderboard(integer);
+create function public.leaderboard(lim integer default 50)
+returns table (rang bigint, pseudo text, xp integer, moi boolean, avatar text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select rank() over (order by f.xp desc), f.pseudo, f.xp, f.user_id = auth.uid()
+  select rank() over (order by f.xp desc), f.pseudo, f.xp, f.user_id = auth.uid(),
+    (select a.url from (
+       select i.identity_data->>'avatar_url' as url
+       from auth.identities i
+       where i.user_id = f.user_id and i.provider in ('github', 'discord')
+       order by i.last_sign_in_at desc nulls last
+       limit 1
+     ) a
+     where a.url ~ '^https://(avatars\.githubusercontent\.com|cdn\.discordapp\.com)/[A-Za-z0-9/._?=&-]+$')
   from public.profiles f
   where f.in_ranking and f.xp > 0
   order by f.xp desc, f.updated_at asc

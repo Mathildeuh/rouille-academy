@@ -1678,8 +1678,14 @@ async function pageRanking() {
 
   // Le tableau des scores, façon borne d'arcade : une ligne par joueur, une jauge à l'échelle du premier.
   const best = rows.length ? Math.max(1, rows[0].xp) : 1;
+  const face = (r) => {
+    const ok = typeof r.avatar === 'string' && /^https:\/\/(avatars\.githubusercontent\.com|cdn\.discordapp\.com)\/[A-Za-z0-9/._?=&-]+$/.test(r.avatar);
+    return ok
+      ? '<img class="hs-face" src="' + esc(r.avatar) + '" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" decoding="async">'
+      : '<span class="hs-face" aria-hidden="true">' + esc(Array.from(String(r.pseudo || '?'))[0].toUpperCase()) + '</span>';
+  };
   const row = (r, i) => '<li class="hs-row' + (Number(r.rang) <= 3 ? ' r' + Number(r.rang) : '') + (r.moi ? ' me' : '') + '" style="--i:' + Math.min(i, 20) + '">' +
-    '<span class="hs-rank">' + Number(r.rang) + '</span>' +
+    '<span class="hs-rank">' + Number(r.rang) + '</span>' + face(r) +
     '<span class="hs-name"><span class="hs-who"><b>' + esc(r.pseudo) + '</b>' + (r.moi ? '<span class="rank-you">' + esc(t('site.rank_you')) + '</span>' : '') + '</span>' +
     '<small>' + esc(t('level')) + ' ' + levelOf(r.xp) + '</small></span>' +
     '<span class="hs-bar" aria-hidden="true"><i style="transform:scaleX(' + (r.xp / best).toFixed(3) + ')"></i></span>' +
@@ -2599,6 +2605,31 @@ async function pageDefi(id) {
     tick();
     timers.push(setInterval(tick, 250));
     const out = $('#dout');
+    // Défi réussi : le chrono affiche le temps réalisé, et la suite remplace Vérifier / Abandonner.
+    const finish = (el, inTime, record) => {
+      timerEl.textContent = fmtTime(el);
+      timerEl.classList.remove('late');
+      timerEl.classList.add('done');
+      const list = S.course.defis || [];
+      const i = list.findIndex((x) => x.id === id);
+      const rest = list.slice(i + 1).concat(list.slice(0, i));
+      const next = rest.find((x) => defiBest(x.id) === undefined) || rest[0];
+      const actions = () => {
+        const row = h('<div class="row"></div>');
+        if (next) row.appendChild(h('<a class="btn primary" href="#/defi/' + esc(next.id) + '">' + esc(t('site.defi_next', { title: next.title })) + '</a>'));
+        const again = h('<button class="btn" type="button">' + esc(t('site.retry')) + '</button>');
+        again.onclick = () => { pageDefi(id); window.scrollTo(0, 0); };
+        row.append(again, h('<a class="btn" href="#/defis">' + esc(t('site.all_defis')) + '</a>'));
+        return row;
+      };
+      $('#dbar').replaceChildren();
+      out.innerHTML = '<div class="defi-end' + (inTime ? '' : ' late') + '"><h2>' + esc(t(inTime ? 'site.defi_done' : 'site.defi_done_late')) + '</h2>' +
+        '<p class="defi-end-time"><span class="figure">' + fmtTime(el) + '</span><small class="muted">' + esc(t('site.defi_out_of', { time: fmtTime(d.time) })) + '</small></p>' +
+        (record ? '<p class="defi-end-rec">' + esc(t('site.defi_record')) + '</p>' : '') +
+        (inTime ? '' : '<p class="muted">' + esc(t('site.defi_late_tip')) + '</p>') + '</div>';
+      out.firstChild.appendChild(actions());
+      confetti();
+    };
     const verify = async () => {
       out.innerHTML = esc(t('checking_defi'));
       try {
@@ -2606,8 +2637,7 @@ async function pageDefi(id) {
           const r = await post('/api/defi/check', { code: ed.value() });
           if (r.status === 'success') {
             stopTimers();
-            out.innerHTML = '<div class="result ok"><b>' + esc(t(r.in_time ? 'defi.win' : 'defi.late', { time: fmtTime(r.elapsed) })) + '</b>' + (r.record ? '<br>' + esc(t('defi.record')) : '') + '</div>';
-            confetti();
+            finish(r.elapsed, r.in_time, r.record);
             rewards(r);
           } else {
             out.innerHTML = resultHtml(Object.assign({ id: d.title }, r));
@@ -2629,8 +2659,7 @@ async function pageDefi(id) {
             local.set('days', [...days]);
             S.stats = staticStats();
             rewards({ xp_gained: S.stats.xp - prev.xp, level_up: S.stats.level > prev.level, stats: S.stats, new_badges: newBadges(prev, S.stats) });
-            out.innerHTML = '<div class="result ok"><b>' + esc(t(el <= d.time ? 'defi.win' : 'defi.late', { time: fmtTime(el) })) + '</b>' + (rec ? '<br>' + esc(t('defi.record')) : '') + '</div>';
-            confetti();
+            finish(el, el <= d.time, rec);
           } else {
             out.innerHTML = runOutputHtml(r);
           }

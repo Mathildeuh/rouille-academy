@@ -22,7 +22,7 @@ An account is optional and lets you find your progress on several devices. We ke
 
 Nothing is posted on your GitHub or Discord account. This data is only used to run the service you asked for by signing in.
 
-**Leaderboard.** You only appear in it if you join. It then shows your username and your XP to everyone. You can leave at any time from **My profile** or the leaderboard page.
+**Leaderboard.** You only appear in it if you join. It then shows your username, your XP and your GitHub or Discord avatar to everyone. You can leave at any time from **My profile** or the leaderboard page.
 
 **Retention.** An account with no activity for 2 years is deleted automatically, with all its data.
 
@@ -33,7 +33,7 @@ The site relies on a few outside services. As with any web page, they receive yo
 - **Rust Playground** (play.rust-lang.org): the code you check is sent there to be compiled and run;
 - **Google Fonts**: the site's typefaces;
 - **esm.sh**: the module used to sign in to an account;
-- **GitHub or Discord**: only if you sign in with them, and to show your avatar.
+- **GitHub or Discord**: only if you sign in with them, and to show your avatar. Leaderboard avatars are loaded from their servers, without sending the page address.
 
 ## Your rights
 
