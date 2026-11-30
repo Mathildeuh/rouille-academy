@@ -1,0 +1,14 @@
+{
+  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.linkedProjects": ["Cargo.toml"],
+  "editor.formatOnSave": false,
+  "files.exclude": {
+    "**/target": true,
+    ".rouille": true
+  },
+  "search.exclude": {
+    "solutions/**": true
+  },
+  "rouille.checkOnSave": true,
+  "rouille.coach": true
+}

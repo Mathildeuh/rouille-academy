@@ -1,0 +1,6 @@
+/target
+/solutions/target
+/.rouille
+*.vsix
+node_modules/
+/.claude/

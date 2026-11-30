@@ -1,0 +1,202 @@
+{
+  "name": "rouille-academy",
+  "displayName": "Rouille Academy",
+  "description": "%ext.description%",
+  "version": "0.1.0",
+  "publisher": "rouille-academy",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Education",
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "rust",
+    "apprendre",
+    "learn",
+    "exercices",
+    "rustlings"
+  ],
+  "activationEvents": [
+    "workspaceContains:course/*/course.json"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "rouille",
+          "title": "Rouille Academy",
+          "icon": "media/crab.svg"
+        }
+      ]
+    },
+    "views": {
+      "rouille": [
+        {
+          "id": "rouilleParcours",
+          "name": "%view.parcours%"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "rouilleParcours",
+        "contents": "%view.welcome%"
+      }
+    ],
+    "commands": [
+      {
+        "command": "rouille.check",
+        "title": "%cmd.check%",
+        "category": "Rouille",
+        "icon": "$(play)"
+      },
+      {
+        "command": "rouille.hint",
+        "title": "%cmd.hint%",
+        "category": "Rouille",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "rouille.solution",
+        "title": "%cmd.solution%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.lesson",
+        "title": "%cmd.lesson%",
+        "category": "Rouille",
+        "icon": "$(book)"
+      },
+      {
+        "command": "rouille.next",
+        "title": "%cmd.next%",
+        "category": "Rouille",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "rouille.reset",
+        "title": "%cmd.reset%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.stats",
+        "title": "%cmd.stats%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.openSite",
+        "title": "%cmd.site%",
+        "category": "Rouille",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "rouille.defiStart",
+        "title": "%cmd.defi%",
+        "category": "Rouille",
+        "icon": "$(watch)"
+      },
+      {
+        "command": "rouille.defiAbandon",
+        "title": "%cmd.defiAbandon%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.explain",
+        "title": "%cmd.explain%",
+        "category": "Rouille"
+      },
+      {
+        "command": "rouille.refresh",
+        "title": "%cmd.refresh%",
+        "category": "Rouille",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "rouille.next",
+          "when": "view == rouilleParcours",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rouille.defiStart",
+          "when": "view == rouilleParcours",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rouille.openSite",
+          "when": "view == rouilleParcours",
+          "group": "navigation@3"
+        },
+        {
+          "command": "rouille.refresh",
+          "when": "view == rouilleParcours",
+          "group": "navigation@4"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "rouille.check",
+          "when": "rouille.isExercise",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rouille.hint",
+          "when": "rouille.isExercise",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rouille.lesson",
+          "when": "rouille.isExercise",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "rouille.explain",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "rouille.check",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "when": "editorLangId == rust"
+      },
+      {
+        "command": "rouille.hint",
+        "key": "ctrl+alt+h",
+        "mac": "cmd+alt+h",
+        "when": "editorLangId == rust"
+      }
+    ],
+    "configuration": {
+      "title": "Rouille Academy",
+      "properties": {
+        "rouille.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "%cfg.checkOnSave%"
+        },
+        "rouille.coach": {
+          "type": "boolean",
+          "default": true,
+          "description": "%cfg.coach%"
+        },
+        "rouille.coachInTests": {
+          "type": "boolean",
+          "default": false,
+          "description": "%cfg.coachInTests%"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "rouille"
+version = "0.1.0"
+edition.workspace = true
+description = "Rouille Academy : apprendre Rust en jouant"
+license = "MIT"
+
+# Aucune dépendance : le projet se compile partout, même hors ligne.
+[dependencies]

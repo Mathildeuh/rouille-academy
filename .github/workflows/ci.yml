@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: selftest (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            solutions
+      - name: Format de la CLI
+        run: cargo fmt -p rouille --check
+      - name: Tests unitaires de la CLI
+        run: cargo test -p rouille
+      - name: Contenu, solutions et exercices
+        run: cargo rouille selftest
+      - name: Construire l'extension VS Code
+        run: cargo rouille vscode --no-install
+      - uses: actions/setup-node@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          node-version: 20
+      - name: Syntaxe JavaScript
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          node --check site/app.js
+          node --check vscode-extension/extension.js
+
+  pages:
+    name: GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: selftest
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assembler le site statique
+        run: |
+          mkdir _site
+          cp -r site/* _site/
+          cp -r course exercises projets _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true

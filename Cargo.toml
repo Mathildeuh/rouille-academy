@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+# `rouille` = la CLI. `exercises` et `projets/*` = ce que tu modifies pour apprendre.
+members = ["rouille", "exercises", "projets/*"]
+# `cargo build` à la racine ne compile que la CLI (les exercices sont cassés exprès !).
+default-members = ["rouille"]
+# Les solutions forment un workspace séparé (vérifié par `cargo rouille selftest` et la CI).
+exclude = ["solutions"]
+
+[workspace.package]
+edition = "2024"

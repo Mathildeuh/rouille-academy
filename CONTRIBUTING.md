@@ -1,0 +1,108 @@
+# Contribuer à Rouille Academy
+
+Merci ! 🦀 Toutes les contributions sont bienvenues : coquilles, nouveaux exercices, meilleures explications, traductions.
+
+## La règle d'or
+
+Avant d'ouvrir une pull request, lance :
+
+```
+cargo rouille selftest
+```
+
+Le selftest vérifie que :
+
+- chaque exercice, leçon, indice, quiz et défi référencé dans `course.json` existe et est valide ;
+- les `Cargo.toml` générés sont à jour (sinon, lance `cargo rouille sync`) ;
+- chaque clé de texte utilisée par la CLI, le site ou l'extension existe dans `ui.json` ;
+- **toutes les solutions passent leurs tests** ;
+- **aucun exercice ne passe déjà dans son état initial**.
+
+La CI lance la même commande sous Linux, macOS et Windows.
+
+`cargo rouille selftest --quick` saute la dernière étape, la plus longue.
+
+## Ajouter un exercice
+
+1. **Écris l'exercice** dans `exercises/NN_chapitre/nom.rs`. Il doit échouer au départ : erreur de compilation ou test qui échoue.
+   - Le nom du fichier sert d'identifiant et doit être unique.
+   - Commence par un commentaire qui explique le but.
+   - Mets les tests dans `#[cfg(test)] mod tests`.
+   - Ne fais jamais boucler un exercice indéfiniment dans son état initial, car les tests ont un délai de 30 s.
+2. **Écris la solution** dans `solutions/NN_chapitre/nom.rs` (même chemin, sans le préfixe `exercises/`), avec exactement les mêmes tests.
+3. **Déclare l'exercice** dans `course/fr/course.json`, dans la liste `exercises` du chapitre :
+   ```json
+   { "id": "nom", "title": "Titre court", "file": "exercises/NN_chapitre/nom.rs", "difficulty": 2, "hint": "Un indice qui débloque sans tout donner." }
+   ```
+   La difficulté va de 1 à 5 et l'XP gagnée vaut difficulté × 10.
+4. **Lance `cargo rouille sync`**, puis **`cargo rouille selftest`**.
+
+## Ajouter une étape de mini-projet
+
+Un projet est une crate de bibliothèque, `projets/<nom>/`.
+
+- Chaque étape a son fichier de tests d'intégration, `tests/etapeN.rs`.
+- Une étape déclare la liste **cumulée** des tests à faire passer :
+
+```json
+{ "id": "monprojet2", "kind": "step", "package": "monprojet", "tests": ["etape1", "etape2"], "title": "…", "file": "projets/monprojet/src/lib.rs", "difficulty": 3, "hint": "…" }
+```
+
+Le squelette `src/lib.rs` doit compiler : utilise `todo!()`. La solution complète va dans `solutions/projets/<nom>/src/lib.rs`, et `sync` génère son `Cargo.toml`.
+
+## Ajouter un défi
+
+1. Écris `course/fr/defis/<id>.rs` : un squelette avec `todo!()` et ses tests.
+2. Écris la solution, `solutions/defis/<id>.rs`.
+3. Déclare le défi dans la liste `defis` de `course.json` :
+   ```json
+   { "id": "<id>", "title": "…", "file": "defis/<id>.rs", "time": 300, "difficulty": 2, "description": "…" }
+   ```
+   `time` est en secondes.
+
+## Ajouter un chapitre
+
+Ajoute un objet dans `chapters` avec `id`, `emoji`, `title`, `summary`, `lesson` (le chemin d'un fichier Markdown dans `course/fr/lessons/`), `exercises` et `quiz`.
+
+Chaque question de quiz a cette forme :
+
+```json
+{ "q": "La question ?", "code": "optionnel", "choices": ["A", "B", "C"], "answer": 1, "explain": "Pourquoi B." }
+```
+
+`answer` est l'indice, à partir de 0, de la bonne réponse.
+
+## Améliorer les explications d'erreurs
+
+`course/fr/errors.json` associe un code d'erreur (`E0382`, `clippy::needless_return`…) à un `title`, une explication (`explain`) et une piste de correction (`fix`). Ces textes s'affichent dans le terminal, dans VS Code et sur le site.
+
+Les règles du **coach** (conseils en direct dans VS Code) sont dans `course/fr/lints.json` :
+
+- une expression régulière `pattern` ;
+- un groupe nommé `hl`, facultatif, pour ne souligner qu'une partie ;
+- un `message` ;
+- un remplacement `fix`, facultatif.
+
+## Traduire
+
+Tout le texte est dans `course/<langue>/`. Pour ajouter l'anglais par exemple :
+
+1. Copie `course/fr/` vers `course/en/` et traduis `ui.json`, `errors.json`, `lints.json`, `course.json`, les leçons et les énoncés des défis.
+2. Garde les mêmes `id` et les mêmes chemins d'exercices. Le code des exercices est partagé, et seuls les commentaires sont en français pour l'instant.
+3. Pour changer de langue : `cargo rouille lang en` (ou la variable d'environnement `ROUILLE_LANG=en`).
+
+## Travailler sur les outils
+
+| Outil | Où | Comment tester |
+|---|---|---|
+| CLI | `rouille/` (Rust, std uniquement : merci de ne pas ajouter de dépendance) | `cargo test -p rouille` |
+| Site | `site/` (JavaScript sans framework ni étape de build) | `cargo rouille site` |
+| Extension | `vscode-extension/` (JavaScript sans dépendance) | Ouvre le dépôt dans VS Code et lance « Extension Rouille Academy » (F5) |
+
+Pour construire le `.vsix` sans l'installer : `cargo rouille vscode --no-install`.
+
+## Style
+
+- `cargo fmt` pour le Rust.
+- Des messages bienveillants : on s'adresse à des débutants, en les tutoyant.
+- Des exercices courts, avec une seule notion nouvelle à la fois.

@@ -1,0 +1,20 @@
+{
+  "ext.description": "Apprends Rust en t'amusant : exercices vérifiés à la sauvegarde, erreurs expliquées en français, coach de bonnes pratiques, XP, badges et défis chronométrés.",
+  "view.parcours": "Parcours",
+  "view.welcome": "Ouvre le dossier racine du repo Rouille Academy pour commencer.\n[Exercice suivant](command:rouille.next)",
+  "cmd.check": "Vérifier l'exercice",
+  "cmd.hint": "Afficher un indice",
+  "cmd.solution": "Voir la solution",
+  "cmd.lesson": "Ouvrir la leçon",
+  "cmd.next": "Exercice suivant",
+  "cmd.reset": "Réinitialiser l'exercice",
+  "cmd.stats": "Mon profil (XP, badges)",
+  "cmd.site": "Ouvrir le site Rouille Academy",
+  "cmd.defi": "Lancer un défi chronométré",
+  "cmd.defiAbandon": "Abandonner le défi",
+  "cmd.explain": "Expliquer une erreur",
+  "cmd.refresh": "Rafraîchir",
+  "cfg.checkOnSave": "Vérifie automatiquement l'exercice à chaque sauvegarde.",
+  "cfg.coach": "Affiche en direct les conseils pédagogiques du coach (bonnes pratiques Rust).",
+  "cfg.coachInTests": "Applique aussi le coach dans les modules de tests."
+}
