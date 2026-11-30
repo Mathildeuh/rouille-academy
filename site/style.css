@@ -990,3 +990,4 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .ghost.arrived .ghost-name { color: var(--color-accent-2); }
 .ghost-intro { font-weight: 700; color: var(--color-accent-2); }
 .ghost-result { font-weight: 700; }
+.postcard-row { margin: var(--space-md) 0 var(--space-xl); }

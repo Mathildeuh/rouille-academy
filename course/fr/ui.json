@@ -530,5 +530,12 @@
   "ghost.lost": "Le fantôme ({name}) gagne de {time}.",
   "ghost.dare": "Défier un ami",
   "ghost.share_text": "J'ai réussi « {title} » en {time} sur Rouille Academy. À toi de me battre !",
-  "ghost.copied": "Lien copié : envoie-le, ton temps sera son fantôme."
+  "ghost.copied": "Lien copié : envoie-le, ton temps sera son fantôme.",
+  "postcard.button": "Carte postale",
+  "postcard.done": "Carte postale téléchargée : partage-la où tu veux.",
+  "postcard.boss": "Boss vaincu",
+  "postcard.chapter": "Chapitre terminé",
+  "postcard.chapter_line": "{n} exercices réussis, en Rust, sur Rouille Academy.",
+  "postcard.level": "Nouveau palier",
+  "postcard.level_line": "{xp} XP, {done} exercices réussis, {streak} jour(s) de série."
 }

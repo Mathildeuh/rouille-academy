@@ -1692,6 +1692,111 @@ async function downloadDiploma(btn, s, f) {
   }
 }
 
+/**
+ * Carte postale (1200 × 630, le format des aperçus de liens) : papier du diplôme, bande turquoise, Ferris,
+ * un grand titre et une ligne. Partagée comme image quand le téléphone sait le faire, sinon téléchargée.
+ */
+async function drawPostcard(kicker, title, line) {
+  const W = 1200, H = 630;
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n) => css.getPropertyValue(n).trim();
+  const C = { paper: tok('--diploma-paper'), ink: tok('--diploma-ink'), muted: tok('--diploma-muted'), teal: tok('--diploma-teal'), gold: tok('--diploma-gold'), red: tok('--diploma-red') };
+  const F = { display: tok('--font-display'), body: tok('--font-body'), pixel: tok('--font-outlier') };
+  await Promise.all(['400 80px ' + F.display, '700 30px ' + F.body, '700 28px ' + F.pixel].map((x) => document.fonts.load(x).catch(() => {})));
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = C.paper;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = C.ink;
+  g.globalAlpha = 0.05;
+  for (let y = 40; y < H - 30; y += 24) for (let x = 40; x < W - 30; x += 24) g.fillRect(x, y, 3, 3);
+  g.globalAlpha = 1;
+  // bande turquoise à gauche, timbre doré à droite
+  g.fillStyle = C.teal;
+  g.fillRect(0, 0, 28, H);
+  g.strokeStyle = C.gold;
+  g.lineWidth = 6;
+  g.setLineDash([10, 8]);
+  g.strokeRect(W - 230, 40, 180, 180);
+  g.setLineDash([]);
+  const crab = new Image();
+  crab.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CRAB.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('fill="currentColor"', 'fill="' + C.red + '" width="200" height="200"'));
+  await crab.decode().catch(() => {});
+  if (crab.complete && crab.naturalWidth) g.drawImage(crab, W - 210, 60, 140, 140);
+  const fit = (txt, max, size, family, weight = '400') => {
+    while (size > 28) { g.font = weight + ' ' + size + 'px ' + family; if (g.measureText(txt).width <= max) break; size -= 3; }
+    return weight + ' ' + size + 'px ' + family;
+  };
+  g.textAlign = 'left';
+  g.font = '700 28px ' + F.pixel;
+  g.fillStyle = C.teal;
+  g.fillText(kicker.toUpperCase(), 90, 120);
+  const big = title.toUpperCase();
+  g.font = fit(big, W - 380, 96, F.display);
+  g.fillStyle = C.red;
+  g.fillText(big, 94, 284);
+  g.fillStyle = C.ink;
+  g.fillText(big, 90, 280);
+  // la ligne, sur deux lignes au plus
+  g.font = '700 32px ' + F.body;
+  g.fillStyle = C.ink;
+  const words = String(line).split(' ');
+  const rows = [''];
+  for (const w of words) {
+    const tryRow = (rows[rows.length - 1] + ' ' + w).trim();
+    if (g.measureText(tryRow).width > W - 200 && rows[rows.length - 1]) rows.push(w);
+    else rows[rows.length - 1] = tryRow;
+  }
+  rows.slice(0, 2).forEach((r, i) => g.fillText(r, 90, 380 + i * 46));
+  g.font = '400 34px ' + F.display;
+  const w1 = g.measureText('ROUILLE').width;
+  g.fillStyle = C.ink;
+  g.fillText('ROUILLE', 90, H - 70);
+  g.fillStyle = C.teal;
+  g.fillText('ACADEMY', 90 + w1, H - 70);
+  g.font = '700 22px ' + F.body;
+  g.fillStyle = C.muted;
+  g.textAlign = 'right';
+  g.fillText(String((window.ROUILLE_CONFIG && window.ROUILLE_CONFIG.siteUrl) || location.host).replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 60, H - 70);
+  return new Promise((ok) => cv.toBlob(ok, 'image/png'));
+}
+
+async function sharePostcard(btn, kicker, title, line) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  try {
+    const blob = await drawPostcard(kicker, title, line);
+    const file = new File([blob], 'rouille-academy-carte.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Rouille Academy', text: title + ' : ' + line });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(esc(t('postcard.done')));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+/** Un bouton « carte postale » prêt à poser dans une page. */
+function postcardButton(kicker, title, line) {
+  const b = h('<button class="btn" type="button">' + esc(t('postcard.button')) + '</button>');
+  b.onclick = () => sharePostcard(b, kicker, title, line);
+  return b;
+}
+
 async function drawDiploma(name, s, f) {
   const W = 2480, H = 1754;
   const css = getComputedStyle(document.documentElement);
@@ -2054,6 +2159,10 @@ function pageProfile() {
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
   bindReminder(app);
+  const row = h('<p class="postcard-row"></p>');
+  row.appendChild(postcardButton(t('postcard.level'), t('level') + ' ' + stats.level + ' : ' + stats.level_title, t('postcard.level_line', { xp: stats.xp, done: stats.done, streak: stats.streak || 0 })));
+  const sb = $('.streak-box', app);
+  if (sb) sb.after(row);
 }
 
 // ------------------------------------------------------------------ classement
@@ -2178,6 +2287,11 @@ async function pageChapter(id, focus) {
   const end = $('#chapter-end');
   const boss = bossHtml(ch);
   if (boss) end.appendChild(h(boss));
+  if (chapterDone(ch)) {
+    const row = h('<p class="postcard-row"></p>');
+    row.appendChild(postcardButton(t('postcard.chapter'), ch.title, t('postcard.chapter_line', { n: (ch.exercises || []).length })));
+    end.appendChild(row);
+  }
   if ((ch.quiz || []).length) end.appendChild(quizBox(ch));
   const idx = S.course.chapters.indexOf(ch);
   const prev = S.course.chapters[idx - 1];
@@ -2514,6 +2628,7 @@ async function pageBoss(id) {
         out.classList.add('won');
         out.innerHTML = '<div class="defi-end"><h2>' + esc(t('boss.won')) + '</h2><p>' + esc(t('boss.won_line', { n: lives, max: BOSS_LIVES })) + '</p>' +
           '<div class="defi-end-actions"><a class="btn primary" href="#/c/' + esc(id) + '">' + esc(t('boss.back')) + '</a><a class="btn" href="#/parcours">' + esc(t('site.nav.path')) + '</a></div></div>';
+        $('.defi-end-actions', out).appendChild(postcardButton(t('postcard.boss'), ch.title, t('boss.won_line', { n: lives, max: BOSS_LIVES })));
         return;
       }
       lives--;

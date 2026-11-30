@@ -530,5 +530,12 @@
   "ghost.lost": "The ghost ({name}) wins by {time}.",
   "ghost.dare": "Challenge a friend",
   "ghost.share_text": "I passed \"{title}\" in {time} on Rouille Academy. Your turn to beat me!",
-  "ghost.copied": "Link copied: send it, your time will be their ghost."
+  "ghost.copied": "Link copied: send it, your time will be their ghost.",
+  "postcard.button": "Postcard",
+  "postcard.done": "Postcard downloaded: share it anywhere.",
+  "postcard.boss": "Boss defeated",
+  "postcard.chapter": "Chapter complete",
+  "postcard.chapter_line": "{n} exercises passed, in Rust, on Rouille Academy.",
+  "postcard.level": "New milestone",
+  "postcard.level_line": "{xp} XP, {done} exercises passed, a {streak}-day streak."
 }
