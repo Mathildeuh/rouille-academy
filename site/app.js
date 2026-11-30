@@ -629,7 +629,18 @@ function markdown(src) {
 // ------------------------------------------------------------------ langues
 
 // Les langues du cours en ligne (un dossier course/<code>/ chacune).
-const LANGS = [['fr', 'Français'], ['en', 'English']];
+// [code, nom, abréviation, action] : le nom et l'action sont écrits dans la langue visée,
+// pour qu'on reconnaisse sa langue même sans lire celle du site.
+const LANGS = [['fr', 'Français', 'FR', 'Passer le site en français'], ['en', 'English', 'EN', 'Switch the site to English']];
+
+/** Le bouton de l'en-tête : propose l'autre langue (la suivante s'il y en a plus de deux). */
+function langButton() {
+  const i = LANGS.findIndex(([c]) => c === S.lang);
+  const [code, name, short, action] = LANGS[(i + 1) % LANGS.length];
+  return '<button type="button" class="lang-btn" lang="' + code + '" data-lang="' + code + '" aria-label="' + esc(action) + '" title="' + esc(action) + '">' +
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg>' +
+    '<span class="long">' + esc(name) + '</span><span class="short" aria-hidden="true">' + esc(short) + '</span></button>';
+}
 
 /** Langue du site en ligne : le choix enregistré, sinon celle du navigateur, sinon le français. */
 function pickLang() {
@@ -742,6 +753,11 @@ function renderHeader() {
   if (s || S.mode === 'static') $('#me').setAttribute('href', '#/profil');
   else $('#me').removeAttribute('href');
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
+  const lang = $('#lang');
+  if (lang && !lang.firstChild) {
+    lang.innerHTML = langButton();
+    lang.firstChild.addEventListener('click', (ev) => setLang(ev.currentTarget.dataset.lang));
+  }
 }
 
 function renderFooter() {

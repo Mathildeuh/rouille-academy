@@ -68,6 +68,18 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .chip { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 32px; padding: 0 var(--space-sm); border: var(--rule-bar) solid var(--color-rule); border-radius: var(--radius-card); font-size: var(--text-sm); font-weight: 700; white-space: nowrap; }
 .chip.xp { border-color: var(--color-accent-2); color: var(--color-accent-2); }
 .me:hover .chip { border-color: var(--color-ink); }
+/* language switch: always in the header, a 44px target, names the language it switches to */
+.lang:empty { display: none; }
+.lang-btn { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 44px; min-width: 44px; padding: 0 var(--space-sm); background: var(--color-paper); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); font: inherit; font-size: var(--text-sm); font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1); }
+.lang-btn:hover { background: var(--color-accent-2); color: var(--color-accent-ink); }
+.lang-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lang-btn .short { display: none; }
+@media (max-width: 40rem) {
+  .lang-btn { justify-content: center; padding: 0 var(--space-2xs); }
+  .lang-btn .long { display: none; }
+  .lang-btn .short { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { .lang-btn { transition: none; } }
 
 @media (max-width: 60rem) {
   .top-in { flex-wrap: wrap; gap: 0 var(--space-md); padding-top: var(--space-xs); }
@@ -431,6 +443,7 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
   .menu .meta .figure { display: inline; font-size: var(--text-xl); margin-right: var(--space-xs); }
     .actions .btn { flex: 1 1 100%; }
   .me .chip.lvl, .me .chip.mode { display: none; }
+  .top-in { column-gap: var(--space-xs); }
   nav#nav a { padding-inline: var(--space-xs); }
   .ember-in .btn { width: 100%; }
   .players { grid-template-columns: minmax(0, 1fr); }
