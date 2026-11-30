@@ -964,8 +964,10 @@ function renderHeader() {
   // tip : l'infobulle ; pour l'XP elle sert aussi de nom accessible (elle contient le texte visible)
   const chip = (cls, href, tip, text, named) => '<a class="chip ' + cls + '"' + href + (tip ? ' title="' + esc(tip) + '"' : '') +
     (named ? ' aria-label="' + esc(tip) + '"' : '') + '>' + text + '</a>';
-  $('#me').innerHTML = (user ? chip('who', prof, t('site.profile'), esc(accountName(user))) : '') +
-    (guest ? chip('guest', prof, t('site.profile'), esc(t('site.guest'))) : '') +
+  // Le nom se replie en icône sur petit écran (le profil reste à un clic) ; le nom accessible garde tout.
+  const who = (cls, name) => chip(cls, prof, t('site.profile') + ' : ' + name, PERSON + '<span class="chip-txt">' + esc(name) + '</span>', true);
+  $('#me').innerHTML = (user ? who('who', accountName(user)) : '') +
+    (guest ? who('guest', t('site.guest')) : '') +
     (s ? chip('xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : ''), accountEnabled() ? ' href="#/classement"' : prof,
         t('level') + ' ' + s.level + ', ' + s.xp + ' XP' + (accountEnabled() ? ', ' + t('site.rank_title') : ''), s.xp + ' XP', true) : '');
   lastXp = s ? s.xp : null;
@@ -977,6 +979,8 @@ function renderHeader() {
     lang.querySelector('[data-theme-toggle]').addEventListener('click', toggleTheme);
   }
 }
+
+const PERSON = '<svg class="chip-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 
 // Thème clair ou sombre : le choix enregistré (appliqué dès index.html), sinon celui du système.
 const SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
