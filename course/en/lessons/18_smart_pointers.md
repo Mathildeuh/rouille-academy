@@ -6,7 +6,7 @@ A smart pointer is a struct that behaves like a reference, but with **superpower
 
 ```rust
 let b = Box::new(5);   // 5 is stored on the heap
-println!("{}", b + 1); // usable like the value
+println!("{}", *b + 1); // * gives access to the value
 ```
 
 Uses:

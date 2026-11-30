@@ -1,6 +1,6 @@
 # 🔑 Ownership
 
-This is **THE** concept that makes Rust unique. It manages memory **without a garbage collector** and **without leaks**, and it's all checked at compile time.
+This is **THE** concept that makes Rust unique. It manages memory **without a garbage collector** and **without freeing anything by hand**, and it's all checked at compile time.
 
 ## The three rules
 

@@ -5,7 +5,7 @@
 //     let m = dico! { "un" => 1, "deux" => 2 };
 //
 // Motif à capturer : `$( $k:expr => $v:expr ),* $(,)?`
-// Le code généré est un BLOC qui crée une map, l'insère et la renvoie :
+// Le code généré est un BLOC qui crée une map, y insère chaque paire et la renvoie :
 //     {{ let mut m = ::std::collections::HashMap::new(); $( m.insert($k, $v); )* m }}
 
 // TODO : macro_rules! dico { ... }

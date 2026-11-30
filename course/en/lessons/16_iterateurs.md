@@ -14,11 +14,11 @@ let carre = |x: i32| -> i32 { x * x };
 
 Depending on what it does with its captures, a closure implements:
 
-| Trait | Captures | Calls |
+| Trait | What it does with its captures | Calls |
 |---|---|---|
-| `Fn` | by reference `&` | as many as you like |
-| `FnMut` | by reference `&mut` | as many as you like (modifies) |
-| `FnOnce` | by value | only once |
+| `Fn` | reads them | as many as you like |
+| `FnMut` | modifies them | as many as you like |
+| `FnOnce` | consumes them (moves them out) | only once |
 
 The `move` keyword forces capture **by value**, essential when the closure must outlive the function (returned, or sent to a thread):
 
@@ -58,7 +58,7 @@ The most useful: `map`, `filter`, `enumerate`, `zip`, `rev`, `skip`, `take`, `ch
 let v = vec![3, 1, 4, 1, 5];
 v.iter().sum::<i32>();          // 14
 v.iter().count();               // 5
-v.iter().max();                 // Some(5)
+v.iter().max();                 // Some(&5)
 v.iter().any(|&x| x > 4);       // true
 v.iter().all(|&x| x > 0);       // true
 v.iter().position(|&x| x == 4); // Some(2)

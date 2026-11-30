@@ -64,7 +64,7 @@ j.marquer(50);
 | `self` | la méthode consomme l'objet |
 | rien | fonction associée, appelée avec `Type::f()` |
 
-## Tuple structs et struct unitaires
+## Tuple structs et structs unitaires
 
 ```rust
 struct Metres(f64);      // tuple struct : un type qui a du sens

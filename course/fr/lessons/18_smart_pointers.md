@@ -6,7 +6,7 @@ Un pointeur intelligent est une struct qui se comporte comme une référence, ma
 
 ```rust
 let b = Box::new(5);   // 5 est stocké sur le tas
-println!("{}", b + 1); // utilisable comme la valeur
+println!("{}", *b + 1); // * donne accès à la valeur
 ```
 
 Usages :

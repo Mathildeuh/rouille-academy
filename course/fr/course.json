@@ -275,7 +275,7 @@
       "quiz": [
         { "q": "Pourquoi faut-il souvent `move` dans `thread::spawn` ?", "choices": ["Pour la performance", "Le thread peut survivre à la fonction : il doit posséder ses données", "C'est obligatoire pour toutes les closures", "Pour pouvoir faire join"], "answer": 1, "explain": "spawn exige une closure 'static : elle ne peut pas emprunter des variables locales." },
         { "q": "Quel est l'équivalent « thread-safe » de `Rc` ?", "choices": ["`Box`", "`Arc`", "`Cell`", "`Mutex`"], "answer": 1, "explain": "Arc = Atomically Reference Counted." },
-        { "q": "Pourquoi peut-on utiliser `Rc` dans un thread ?", "choices": ["On peut", "On ne peut pas : Rc n'est pas Send (erreur de compilation)", "On peut avec unsafe seulement", "On peut si on clone"], "answer": 1, "explain": "Le trait Send est vérifié par le compilateur : c'est ce qui rend la concurrence « sans peur »." }
+        { "q": "Peut-on envoyer un `Rc` dans un autre thread ?", "choices": ["Oui, comme n'importe quelle valeur", "Non : Rc n'est pas Send (erreur de compilation)", "Oui, mais seulement avec unsafe", "Oui, si on le clone d'abord"], "answer": 1, "explain": "Le trait Send est vérifié par le compilateur : c'est ce qui rend la concurrence « sans peur »." }
       ]
     },
     {
@@ -327,7 +327,7 @@
     { "id": "cesar", "title": "Le chiffre de César", "file": "defis/cesar.rs", "time": 360, "difficulty": 2, "description": "Chiffre un message en décalant les lettres de l'alphabet." },
     { "id": "transposee", "title": "Matrice transposée", "file": "defis/transposee.rs", "time": 360, "difficulty": 2, "description": "Échange les lignes et les colonnes d'une matrice." },
     { "id": "rle", "title": "Compression RLE", "file": "defis/rle.rs", "time": 420, "difficulty": 2, "description": "Compresse « aaabcc » en « 3a1b2c »." },
-    { "id": "parentheses", "title": "Parenthèses équilibrées", "file": "defis/parentheses.rs", "time": 480, "difficulty": 2, "description": "Vérifie que (), [] et {} sont bien appariées." },
+    { "id": "parentheses", "title": "Parenthèses équilibrées", "file": "defis/parentheses.rs", "time": 480, "difficulty": 2, "description": "Vérifie que (), [] et {} sont bien appariés." },
     { "id": "dichotomie", "title": "Recherche dichotomique", "file": "defis/dichotomie.rs", "time": 480, "difficulty": 2, "description": "Trouve un élément dans un tableau trié en O(log n)." },
     { "id": "romains", "title": "Chiffres romains", "file": "defis/romains.rs", "time": 600, "difficulty": 3, "description": "Convertis MCMXCIV en 1994." },
     { "id": "top_mots", "title": "Les mots les plus fréquents", "file": "defis/top_mots.rs", "time": 600, "difficulty": 3, "description": "Compte, trie et départage les mots d'un texte." }

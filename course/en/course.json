@@ -275,7 +275,7 @@
       "quiz": [
         { "q": "Why do you often need `move` in `thread::spawn`?", "choices": ["For performance", "The thread may outlive the function: it must own its data", "It's required for every closure", "To be able to join"], "answer": 1, "explain": "spawn requires a 'static closure: it can't borrow local variables." },
         { "q": "What is the thread-safe equivalent of `Rc`?", "choices": ["`Box`", "`Arc`", "`Cell`", "`Mutex`"], "answer": 1, "explain": "Arc = Atomically Reference Counted." },
-        { "q": "Why can you use `Rc` in a thread?", "choices": ["You can", "You can't: Rc isn't Send (compile error)", "Only with unsafe", "You can if you clone it"], "answer": 1, "explain": "The Send trait is checked by the compiler: that's what makes concurrency \"fearless\"." }
+        { "q": "Can you send an `Rc` to another thread?", "choices": ["Yes, like any value", "No: Rc isn't Send (compile error)", "Yes, but only with unsafe", "Yes, if you clone it first"], "answer": 1, "explain": "The Send trait is checked by the compiler: that's what makes concurrency \"fearless\"." }
       ]
     },
     {

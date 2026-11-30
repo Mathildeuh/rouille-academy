@@ -137,6 +137,10 @@ Adding an exercise, a challenge, an error explanation or a translation is descri
 cargo rouille selftest
 ```
 
+## 🔒 Security
+
+Found a vulnerability? Report it privately, not in a public issue: see [SECURITY.md](SECURITY.md#security-policy). The same file describes what protects the site, the CLI and the extension, and the tests that check it.
+
 ## 📜 License
 
 [MIT](LICENSE). Ferris the crab is Rust's unofficial mascot, in the public domain.

@@ -10,7 +10,7 @@ Code : `projets/donjon/src/lib.rs`, tests : `projets/donjon/tests/`.
 - `subir(puissance)` : dégâts = puissance − défense, **au minimum 1**, et jamais plus que les PV restants ;
 - `soigner(montant)` : sans dépasser `pv_max`.
 
-Les entiers non signés (`u32`) ne peuvent pas être négatifs : `5u32 - 10` **panique** ! Utilise les méthodes sûres :
+Les entiers non signés (`u32`) ne peuvent pas être négatifs : `self.pv - degats` **panique** en mode debug si `degats` dépasse `self.pv` ! Utilise les méthodes sûres :
 
 ```rust
 puissance.saturating_sub(self.defense)   // s'arrête à 0 au lieu de paniquer

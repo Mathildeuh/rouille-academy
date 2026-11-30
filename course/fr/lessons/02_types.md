@@ -16,7 +16,7 @@ let population: u64 = 8_000_000_000; // les _ rendent les grands nombres lisible
 let temperature: i8 = -12;
 ```
 
-> 💡 Un dépassement (`255u8 + 1`) fait **paniquer** le programme en mode debug. Rust ne laisse pas passer les bugs silencieux.
+> 💡 Un dépassement (ajouter 1 à un `u8` qui vaut 255) fait **paniquer** le programme en mode debug. Rust ne laisse pas passer les bugs silencieux.
 
 ## Les flottants
 

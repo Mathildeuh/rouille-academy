@@ -136,6 +136,10 @@ Ajouter un exercice, un défi, une explication d'erreur ou une traduction : tout
 cargo rouille selftest
 ```
 
+## 🔒 Sécurité
+
+Une faille ? Signale-la en privé, sans ticket public : voir [SECURITY.md](SECURITY.md). Le même fichier décrit ce qui protège le site, la CLI et l'extension, et les tests qui le vérifient.
+
 ## 📜 Licence
 
 [MIT](LICENSE). Ferris le crabe est la mascotte non officielle de Rust, dans le domaine public.

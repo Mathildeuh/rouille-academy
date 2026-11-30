@@ -1,6 +1,6 @@
 # 🔑 L'ownership (la possession)
 
-C'est **LE** concept qui rend Rust unique. Il permet de gérer la mémoire **sans ramasse-miettes** (garbage collector) et **sans fuite** — et c'est vérifié à la compilation.
+C'est **LE** concept qui rend Rust unique. Il permet de gérer la mémoire **sans ramasse-miettes** (garbage collector) et **sans libération manuelle**, et c'est vérifié à la compilation.
 
 ## Les trois règles
 

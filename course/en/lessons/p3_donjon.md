@@ -12,7 +12,7 @@ Code: `projets/donjon/src/lib.rs`, tests: `projets/donjon/tests/`.
 - `subir(puissance)`: damage = power − defence, **at least 1**, and never more than the remaining hit points;
 - `soigner(montant)`: without going over `pv_max`.
 
-Unsigned integers (`u32`) can't be negative: `5u32 - 10` **panics**! Use the safe methods:
+Unsigned integers (`u32`) can't be negative: `self.pv - damage` **panics** in debug mode if `damage` is larger than `self.pv`! Use the safe methods:
 
 ```rust
 puissance.saturating_sub(self.defense)   // stops at 0 instead of panicking

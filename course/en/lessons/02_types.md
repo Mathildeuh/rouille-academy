@@ -16,7 +16,7 @@ let population: u64 = 8_000_000_000; // the _ make big numbers readable
 let temperature: i8 = -12;
 ```
 
-> 💡 An overflow (`255u8 + 1`) makes the program **panic** in debug mode. Rust doesn't let silent bugs through.
+> 💡 An overflow (adding 1 to a `u8` that holds 255) makes the program **panic** in debug mode. Rust doesn't let silent bugs through.
 
 ## Floats
 
