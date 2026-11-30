@@ -917,7 +917,22 @@ const NAV = [
  * Sur mobile, la navigation défile : l'onglet actif vient à l'écran, et un fondu sur le bord
  * montre qu'il reste des liens de ce côté-là.
  */
+/**
+ * L'en-tête passe sur deux lignes quand la navigation ne tient plus à côté des pastilles (compte, invité,
+ * Connexion, langue : la place prise varie). On mesure sur une ligne, puis on décide.
+ */
+function fitHeader() {
+  const row = $('.top-in');
+  const nav = $('#nav');
+  if (!row || !nav) return;
+  row.classList.remove('stack');
+  if (getComputedStyle(row).flexWrap === 'wrap') return; // petit écran : deux lignes d'office
+  if (nav.scrollWidth > nav.clientWidth + 1) row.classList.add('stack');
+}
+if ('ResizeObserver' in window) new ResizeObserver(() => fitHeader()).observe(document.documentElement);
+
 function navEdges() {
+  fitHeader();
   const nav = $('#nav');
   const cur = $('[aria-current="page"]', nav);
   if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
@@ -968,8 +983,9 @@ function renderHeader() {
     (s ? chip('xp' + (lastXp !== null && s.xp > lastXp ? ' bump' : ''), accountEnabled() ? ' href="#/classement"' : prof,
         t('level') + ' ' + s.level + ', ' + s.xp + ' XP' + (accountEnabled() ? ', ' + t('site.rank_title') : ''), s.xp + ' XP', true) : '');
   lastXp = s ? s.xp : null;
-  $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="btn small" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
+  $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="lang-btn acct-btn" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
+  requestAnimationFrame(fitHeader);
   if (lang && !lang.firstChild) {
     // Sur grand écran les trois boutons sont à plat ; sur téléphone ils passent dans le menu « Réglages ».
     lang.innerHTML = '<button type="button" class="lang-btn lang-more" aria-expanded="false" aria-controls="lang-menu" aria-label="' + esc(t('site.settings')) + '" title="' + esc(t('site.settings')) + '">' + GEAR + '</button>' +

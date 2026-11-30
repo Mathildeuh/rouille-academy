@@ -93,6 +93,14 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .lang-btn:hover { background: var(--color-accent-2); color: var(--color-accent-ink); border-color: var(--color-accent-2); }
 .lang-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .lang-btn::after { content: ""; position: absolute; inset: -2px; }
+/* une seule famille dans l'en-tête : pastilles, réglages et Connexion ont le même biseau et les mêmes coins ;
+   seule la couleur change (or pour l'XP, turquoise pour le compte, Connexion pleine car c'est l'action) */
+.top .chip { border-radius: 8px; background-color: var(--color-paper-3); box-shadow: inset 0 2px 0 var(--color-hi), inset 0 -2px 0 var(--color-lo); }
+.top .chip.xp { border-color: var(--color-accent-2); }
+.top .chip.who { border-color: var(--color-accent); }
+.top .chip.guest { border-color: var(--color-accent-2); }
+.top .acct-btn { padding: 0 var(--space-md); background-color: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
+.top .acct-btn:hover { background: var(--color-accent-2); color: var(--color-accent-ink); border-color: var(--color-accent-2); }
 .lang-btn .short { display: none; }
 @media (max-width: 40rem) {
   /* téléphone : un seul bouton « Réglages » ouvre son, thème et langue */
@@ -110,6 +118,17 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 @media (max-width: 84rem) {
   .me .chip.who .chip-txt { display: none; }
 }
+/* Deux lignes (marque et pastilles, puis la navigation) dès que la navigation n'a plus la place à côté des
+   pastilles : app.js mesure et pose .stack (le conteneur est plafonné, un seuil de largeur ne suffit pas :
+   tout dépend de ce qu'affiche l'en-tête). Sous 72rem, deux lignes d'office, même sans script. */
+html:has(.top-in.stack) { --nav-h: 104px; }
+.top-in.stack { flex-wrap: wrap; gap: 0 var(--space-md); padding-top: var(--space-xs); }
+.top-in.stack .brand { flex: 1; }
+.top-in.stack nav#nav { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-sm)); padding-bottom: var(--space-xs); }
+.top-in.stack nav#nav::-webkit-scrollbar { display: none; }
+.top-in.stack nav#nav.more-right { mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 3rem), transparent); }
+.top-in.stack nav#nav.more-left { mask-image: linear-gradient(to left, var(--color-ink) calc(100% - 3rem), transparent); }
+.top-in.stack nav#nav.more-left.more-right { mask-image: linear-gradient(to right, transparent, var(--color-ink) 3rem, var(--color-ink) calc(100% - 3rem), transparent); }
 @media (max-width: 72rem) {
   :root { --nav-h: 104px; }
   .top-in { flex-wrap: wrap; gap: 0 var(--space-md); padding-top: var(--space-xs); }
@@ -552,7 +571,7 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
   .top-in { column-gap: var(--space-2xs); }
   .me { gap: var(--space-2xs); }
   .top .chip { padding: 0 var(--space-xs); }
-  .top .btn.small { padding: 0 var(--space-sm); }
+  .top .acct-btn { padding: 0 var(--space-sm); }
 }
 @media (max-width: 21rem) {
   .me:has(~ .acct:not(:empty)) .chip.guest { display: none; }
