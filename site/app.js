@@ -1604,6 +1604,7 @@ async function pageChapter(id, focus) {
   const lesson = $('#lesson');
   if (!lesson) return;
   lesson.innerHTML = markdown(md || '# ' + ch.title);
+  interleave(ch, lesson);
   const h1 = $('h1', lesson);
   const nEx = (ch.exercises || []).length;
   if (h1 && nEx) {
@@ -1611,7 +1612,7 @@ async function pageChapter(id, focus) {
     h1.replaceWith(head);
     const jump = h('<button class="btn small" type="button">' + esc(t('site.to_exercises', { n: nEx })) + '</button>');
     jump.onclick = () => {
-      const target = $('.ex.current', $('#side')) || $('.ex', $('#side'));
+      const target = $('.ex.current', app) || $('.ex', app);
       target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
       $('.ex-head', target).focus({ preventScroll: true });
     };
@@ -1626,8 +1627,35 @@ async function pageChapter(id, focus) {
     (prev ? '<a class="well prev" href="#/c/' + esc(prev.id) + '"><small>' + esc(t('site.prev')) + '</small><b>' + esc(prev.title) + '</b></a>' : '') +
     (next ? '<a class="well next" href="#/c/' + esc(next.id) + '"><small>' + esc(t('site.next')) + '</small><b>' + esc(next.title) + '</b></a>' : '') + '</nav>'));
   // Arrivée depuis la carte : on va droit au niveau choisi.
-  const target = focus === 'quiz' ? $('.quiz', end) : focus ? $('.ex.current', $('#side')) : null;
+  const target = focus === 'quiz' ? $('.quiz', end) : focus ? $('.ex.current', app) : null;
   if (target) target.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
+}
+
+/**
+ * Cours, exercice, cours, exercice : chaque exercice quitte la liste du bas et vient se placer
+ * juste après la partie de la leçon (## n) qu'il met en pratique (champ « after » de course.json).
+ */
+function interleave(ch, lesson) {
+  const side = $('#side');
+  const parts = [...lesson.querySelectorAll('h2')];
+  const stops = new Map();
+  for (const e of ch.exercises || []) {
+    const card = side && side.querySelector('.ex[data-ex="' + CSS.escape(e.id) + '"]');
+    if (!card || !Number.isInteger(e.after) || e.after < 0 || e.after >= parts.length) continue;
+    let stop = stops.get(e.after);
+    if (!stop) {
+      stop = h('<div class="ex-stop"><p class="ex-stop-label">' + esc(t('site.your_turn')) + '</p></div>');
+      const next = parts[e.after + 1];
+      if (next) next.before(stop);
+      else lesson.append(stop);
+      stops.set(e.after, stop);
+    }
+    stop.append(card);
+  }
+  if (!stops.size) return;
+  lesson.classList.add('flow');
+  // la liste du bas n'a plus d'exercices : on garde seulement ses bandeaux (VS Code, version en ligne)
+  if (!side.querySelector('.ex')) side.querySelectorAll('.side-head > h2, .side-head > .tag').forEach((x) => x.remove());
 }
 
 function renderSide(ch, focus) {
@@ -1646,7 +1674,7 @@ function doneTag() {
 
 function exerciseCard(e, current) {
   const done = isDone(e.id);
-  const el = h('<div class="ex ' + (current ? 'current open' : '') + '">' +
+  const el = h('<div class="ex ' + (current ? 'current open' : '') + '" data-ex="' + esc(e.id) + '">' +
     '<button class="ex-head" type="button" aria-expanded="' + !!current + '"><b>' + esc(e.title || e.id) + '</b><span class="xp">+' + (e.difficulty || 1) * 10 + ' XP</span>' +
     '<span class="st">' + (done ? starsHtml(starsFor(e)) + doneTag() : '') + '<span class="tag">' + esc(t('site.difficulty', { n: e.difficulty || 1 })) + '</span></span></button>' +
     '<div class="ex-body"><div class="file">' + esc(e.file) + (e.tests ? ', tests : ' + esc(e.tests.join(', ')) : '') + '</div>' +

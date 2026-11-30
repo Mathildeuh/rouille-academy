@@ -256,6 +256,7 @@
   "site.search_label": "Search an error",
   "site.all_defis": "All challenges",
   "site.quiz": "Quiz",
+  "site.your_turn": "Your turn",
   "site.to_exercises": "Go to the exercises ({n})",
   "site.replay_label": "Demo: a compiler error, Ferris's explanation, the fix",
   "site.cmp_online": "Here, online",

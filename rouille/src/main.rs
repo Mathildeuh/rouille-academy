@@ -945,7 +945,14 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
         j["exercises"]
             .arr()
             .iter()
-            .map(|e| format!("{}|{}", e["id"].str_or(""), e["file"].str_or("")))
+            .map(|e| {
+                format!(
+                    "{}|{}|{}",
+                    e["id"].str_or(""),
+                    e["file"].str_or(""),
+                    e["after"].u64_or(99)
+                )
+            })
             .collect::<Vec<_>>()
     };
     let quiz = |j: &Json| {
@@ -967,6 +974,31 @@ fn check_translations(c: &Course, problems: &mut Vec<String>) {
             })
             .collect::<Vec<_>>()
     };
+    // Leçon et exercices s'intercalent : chaque exercice vient après une partie (## ) de la leçon,
+    // dans l'ordre des exercices.
+    for lang in engine::languages(c) {
+        let dir = course.join(&lang);
+        for ch in read(dir.join("course.json"))["chapters"].arr() {
+            let id = ch["id"].str_or("?");
+            let parts = ch["lesson"]
+                .str()
+                .and_then(|l| std::fs::read_to_string(dir.join(l)).ok())
+                .map(|md| md.lines().filter(|l| l.starts_with("## ")).count() as u64)
+                .unwrap_or(0);
+            let mut last = 0;
+            for e in ch["exercises"].arr() {
+                let k = e["after"].u64_or(u64::MAX);
+                if k >= parts || k < last {
+                    problems.push(format!(
+                        "{lang}/course.json : {} doit venir après une partie de la leçon de {id} (0 à {}), dans l'ordre",
+                        e["id"].str_or("?"),
+                        parts.saturating_sub(1)
+                    ));
+                }
+                last = k.min(parts);
+            }
+        }
+    }
     for lang in engine::languages(c) {
         if lang == "fr" {
             continue;

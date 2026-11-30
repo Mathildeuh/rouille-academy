@@ -256,6 +256,7 @@
   "site.search_label": "Rechercher une erreur",
   "site.all_defis": "Tous les défis",
   "site.quiz": "Quiz",
+  "site.your_turn": "À toi de jouer",
   "site.to_exercises": "Aller aux exercices ({n})",
   "site.replay_label": "Démo : une erreur du compilateur, l'explication de Ferris, la correction",
   "site.cmp_online": "Ici, en ligne",
