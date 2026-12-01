@@ -1046,7 +1046,7 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .install-why { margin-top: var(--space-xl); padding-left: var(--space-lg); color: var(--color-muted); display: grid; gap: var(--space-2xs); }
 
 /* raretés du carnet d'erreurs */
-.rarity { display: inline-block; margin: var(--space-2xs) var(--space-xs) 0 0; padding: 0 var(--space-xs); border: 1px solid currentColor; border-radius: var(--radius-card); font-size: var(--text-sm); }
+.tag.rarity { display: block; margin-top: var(--space-xs); border-color: currentColor; }
 .rarity-common { color: var(--color-muted); }
 .rarity-uncommon { color: var(--color-success); }
 .rarity-rare { color: var(--crab-copper); }
@@ -1061,14 +1061,15 @@ svg.wear-cap, .brand svg.wear-cap, svg.wear-bow, .brand svg.wear-bow { color: va
 svg.wear-glasses, .brand svg.wear-glasses { color: var(--color-ink); }
 svg.wear-hardhat, .brand svg.wear-hardhat { color: var(--color-accent-2); }
 svg.wear-crown, .brand svg.wear-crown { color: var(--crab-gold); }
-.wear-box { margin-top: var(--space-xl); padding: var(--space-lg) var(--space-xl); }
-.wear-box h2 { margin: 0; }
+.wear-box { margin-top: var(--space-3xl); }
 .wear-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--space-sm); margin: var(--space-md) 0 0; padding: 0; list-style: none; }
-.wear-pick { display: grid; justify-items: center; gap: var(--space-2xs); width: 100%; min-height: 46px; padding: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink); border: 2px solid var(--color-paper-3); border-radius: var(--radius-card); font: inherit; cursor: pointer; text-align: center; }
-.wear-pick:hover:not(:disabled) { border-color: var(--color-accent); }
+.wear-pick { display: grid; justify-items: center; gap: var(--space-2xs); width: 100%; height: 100%; min-height: 46px; padding: var(--space-md); color: var(--color-ink); font: inherit; cursor: pointer; text-align: center; }
+.wear-pick b { font-weight: 900; }
+.wear-pick:hover:not(:disabled) { border-color: var(--color-ink); }
+.wear-pick:active:not(:disabled) { transform: translate(2px, 2px); }
 .wear-pick:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.wear-pick[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-paper-3); }
-.wear-pick:disabled { cursor: not-allowed; opacity: 0.55; }
+.wear-pick[aria-pressed="true"] { border-color: var(--color-accent-2); box-shadow: 4px 4px 0 var(--color-accent-2); }
+.wear-pick:disabled { cursor: not-allowed; opacity: 0.6; }
 .wear-pick small { color: var(--color-muted); font-size: var(--text-sm); }
 .wear-crab { position: relative; display: block; width: 48px; height: 48px; color: var(--color-accent); }
 .wear-crab svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1076,7 +1077,7 @@ svg.wear-crown, .brand svg.wear-crown { color: var(--crab-gold); }
 /* Saison 2 et défis de la communauté */
 .season2 { margin-top: var(--section-gap-s); }
 .s2-community { margin-top: var(--space-lg); }
-.comm-card { margin-top: var(--space-xl); }
+.comm-card { margin-top: var(--space-sm); }
 .comm-propose { margin-top: var(--space-xl); padding: var(--space-lg) var(--space-xl); }
 .comm-propose h2 { margin: 0; }
 .comm-mine { display: grid; gap: var(--space-xs); margin: var(--space-sm) 0 0; padding: 0; list-style: none; }

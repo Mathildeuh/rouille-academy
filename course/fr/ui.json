@@ -665,6 +665,7 @@
   "comm.r.no_tests": "Ajoute les tests après le code de départ : #[cfg(test)] mod tests, avec au moins un #[test].",
   "comm.r.tamper": "Ce code utilise quelque chose qui n'est pas permis ici (fichiers, réseau, process, unsafe, redéfinition d'assert…).",
   "comm.r.too_many": "Tu as déjà 3 défis en relecture : attends qu’ils soient relus.",
+  "comm.r.duplicate": "Ce défi est déjà en relecture : pas besoin de l’envoyer deux fois.",
   "comm.r.solution_fails": "Ta solution ne passe pas tes tests.",
   "comm.r.starter_passes": "Le code de départ passe déjà les tests : laisse un todo!() à compléter.",
   "comm.r.error": "L'envoi n'a pas marché. Réessaie dans un instant."

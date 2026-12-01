@@ -665,6 +665,7 @@
   "comm.r.no_tests": "Add the tests after the starter code: #[cfg(test)] mod tests, with at least one #[test].",
   "comm.r.tamper": "This code uses something not allowed here (files, network, process, unsafe, redefining assert…).",
   "comm.r.too_many": "You already have 3 challenges in review: wait until they are reviewed.",
+  "comm.r.duplicate": "This challenge is already in review: no need to send it twice.",
   "comm.r.solution_fails": "Your solution does not pass your tests.",
   "comm.r.starter_passes": "The starter code already passes the tests: leave a todo!() to fill in.",
   "comm.r.error": "Sending failed. Try again in a moment."

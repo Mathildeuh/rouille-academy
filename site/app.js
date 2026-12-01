@@ -2388,14 +2388,14 @@ function pageProfile(focus) {
   const streakBox = '<section class="well streak-box" aria-labelledby="streak-h"><div><h2 id="streak-h">' + esc(t('streak.title')) + '</h2>' +
     '<p class="streak-n"><span class="figure">' + (stats.streak || 0) + '</span> ' + esc(t('streak.days')) + '</p>' +
     (S.mode === 'static' ? '<p class="muted">' + esc(t('streak.freezes', { n: fz.n, max: FREEZE_MAX })) + '</p>' : '') + '</div>' + reminderHtml() + '</section>';
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) + streakBox + wearHtml() +
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) + streakBox +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
       return '<li><span>' + esc(ch ? ch.title : id) + '</span><b>' + q.best + '/' + q.total + '</b></li>';
     }).join('') + '</ul>' : '<p class="muted">' + esc(t('site.no_quiz')) + '</p>') +
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
-      ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
+      ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + wearHtml() + '</div>';
   bindReminder(app);
   bindWear(app);
   // lien « Recevoir aussi un rappel hors du site » de la cloche : droit au réglage
@@ -3757,14 +3757,14 @@ function pageDefis() {
   const golf = g ? '<a class="well golf-card" href="#/golf"><span><b>' + esc(t('golf.heading', { n: g.week, title: g.defi.title })) + '</b><small>' + esc(t('golf.rule.' + g.rule)) + '</small></span>' +
     '<span class="btn small">' + esc(t('golf.cta')) + '</span></a>' : '';
   app.innerHTML = '<div class="container page">' + pageHead(t('defi.title'), esc(t('site.defis_lead'))) + staticBanner() + golf +
+    '<a class="well golf-card comm-card" href="#/communaute"><span><b>' + esc(t('comm.title')) + '</b><small>' + esc(t('comm.card')) + '</small></span>' +
+    '<span class="btn small">' + esc(t('comm.cta')) + '</span></a>' +
     '<ol class="menu defis">' + (S.course.defis || []).map((d) => {
       const best = defiBest(d.id);
       return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +
         '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
         '<span class="meta">' + (best !== undefined ? esc(t('site.best', { time: local.get('defis_ms', {})[d.id] !== undefined ? fmtMs(local.get('defis_ms', {})[d.id]) : fmtTime(best) })) : esc(t('site.difficulty', { n: d.difficulty }))) + '</span></a></li>';
-    }).join('') + '</ol>' +
-    '<a class="well golf-card comm-card" href="#/communaute"><span><b>' + esc(t('comm.title')) + '</b><small>' + esc(t('comm.card')) + '</small></span>' +
-    '<span class="btn small">' + esc(t('comm.cta')) + '</span></a></div>';
+    }).join('') + '</ol></div>';
 }
 
 /** Énoncé d'un défi : les commentaires en tête du fichier (sans la ligne de titre), en Markdown. */
@@ -4127,22 +4127,31 @@ async function pagePropose() {
   $('#ps', form).appendChild(sol);
   const save = () => local.set('propose', { title: form.title.value, description: form.description.value, code: code.value(), solution: sol.value() });
   form.addEventListener('input', save);
+  let busy = false;
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    // un seul envoi à la fois (Ctrl+Entrée dans l'éditeur contourne le bouton désactivé)
+    if (busy) return;
+    busy = true;
     const out = $('#pout', form);
     const btn = $('button[type=submit]', form);
     save();
     btn.disabled = true;
     out.textContent = t('comm.sending');
     const r = await verifyOnServer({ action: 'propose', kind: 'community', id: 'new', title: form.title.value, description: form.description.value, code: code.value(), solution: sol.value() });
-    btn.disabled = false;
     const reason = !r ? 'error' : r.valid ? 'ok' : String(r.reason || 'error');
-    const known = ['ok', 'fields', 'no_tests', 'tamper', 'too_many', 'solution_fails', 'starter_passes'];
-    out.innerHTML = '<div class="result ' + (reason === 'ok' ? 'ok' : 'warn') + '">' + esc(t('comm.r.' + (known.includes(reason) ? reason : 'error'))) + '</div>';
+    const known = ['ok', 'fields', 'no_tests', 'tamper', 'too_many', 'duplicate', 'solution_fails', 'starter_passes'];
+    const msg = '<div class="result ' + (reason === 'ok' ? 'ok' : 'warn') + '">' + esc(t('comm.r.' + (known.includes(reason) ? reason : 'error'))) + '</div>';
     if (reason === 'ok') {
+      // envoyé : le formulaire disparaît, on ne renvoie pas le même défi par erreur
       local.set('propose', {});
       sfx('win');
+      box.innerHTML = msg + '<p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p>';
+      return;
     }
+    out.innerHTML = msg;
+    btn.disabled = false;
+    busy = false;
   });
 }
 
@@ -4586,9 +4595,9 @@ function wearSvg(id) {
 function wearHtml() {
   const got = wearUnlocked();
   const cur = wearOn();
-  const opt = (id, label, locked, hint) => '<li><button type="button" class="wear-pick" data-wear="' + id + '" aria-pressed="' + (cur === id) + '"' + (locked ? ' disabled' : '') + '>' +
+  const opt = (id, label, locked, hint) => '<li><button type="button" class="well wear-pick" data-wear="' + id + '" aria-pressed="' + (cur === id) + '"' + (locked ? ' disabled' : '') + '>' +
     '<span class="wear-crab" aria-hidden="true">' + CRAB + (id ? wearSvg(id) : '') + '</span><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</button></li>';
-  return '<section class="well wear-box" aria-labelledby="wear-h"><h2 id="wear-h">' + esc(t('wear.title')) + '</h2><p class="muted">' + esc(t('wear.lead')) + '</p><ul class="wear-list">' +
+  return '<section class="wear-box" aria-labelledby="wear-h"><div class="head"><h2 id="wear-h">' + esc(t('wear.title')) + '</h2></div><p class="muted">' + esc(t('wear.lead')) + '</p><ul class="wear-list">' +
     opt('', t('wear.none'), false, '') +
     WEAR.map((w) => opt(w.id, t('wear.' + w.id), !got.includes(w.id), got.includes(w.id) ? '' : t('wear.locked', { badge: t('badge.' + w.badge + '.name') }))).join('') + '</ul></section>';
 }
@@ -4625,9 +4634,9 @@ function pageErrors() {
       .filter(([k, e]) => (!q || (k + ' ' + e.title + ' ' + e.explain).toLowerCase().includes(q)) && (!only || c[k]))
       .map(([k, e]) => {
         const got = c[k];
-        const tag = /^E\d{4}$/.test(k) ? '<small class="rarity rarity-' + rarityOf(k) + '">' + esc(t('rarity.' + rarityOf(k))) + '</small><small class="carnet-tag' + (got ? ' got' : '') + '">' +
+        const tag = /^E\d{4}$/.test(k) ? '<small class="tag rarity rarity-' + rarityOf(k) + '">' + esc(t('rarity.' + rarityOf(k))) + '</small><small class="carnet-tag' + (got ? ' got' : '') + '">' +
           esc(got ? t('carnet.got', { date: got.first, n: got.n }) : t('carnet.not_yet')) + '</small>' : '';
-        return '<li' + (got ? ' class="got"' : '') + '><div><code>' + esc(k) + '</code>' + tag + '</div><div><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + esc(e.fix) + '</p>' : '') +
+        return '<li' + (got ? ' class="got"' : '') + '><div><code>' + esc(k) + '</code>' + tag + '</div><div><b>' + esc(e.title) + '</b><p>' + inline(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + inline(e.fix) + '</p>' : '') +
           (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">' + esc(t('site.doc_link', { code: k })) + '</a>' : '') + '</div></li>';
       })
       .join('') || '<li><p class="muted">' + esc(t('carnet.none')) + '</p></li>';

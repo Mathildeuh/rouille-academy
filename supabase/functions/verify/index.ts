@@ -441,6 +441,10 @@ async function handle(req: Request): Promise<Response> {
     } catch (e) {
       return json(502, { error: String(e) });
     }
+    // relu juste avant d'écrire : plusieurs envois en parallèle ne passent pas tous, et le même défi n'entre qu'une fois
+    const { data: mine } = await db.from('community_defis').select('title').eq('user_id', user.id).eq('status', 'pending');
+    if ((mine || []).length >= PROPOSAL_MAX_PENDING) return verdict('community', 'too_many');
+    if ((mine || []).some((m: { title: string }) => m.title.trim().toLowerCase() === p.title.trim().toLowerCase())) return verdict('community', 'duplicate');
     const { error } = await db.from('community_defis').insert({ user_id: user.id, lang, ...p });
     if (error) return json(500, { error: 'enregistrement' });
     return verdict('community', 'ok');
