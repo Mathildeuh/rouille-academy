@@ -545,10 +545,11 @@ function openLogin(then) {
       '<div class="login-actions"><button class="btn primary" value="github">' + esc(t('site.login_github')) + '</button>' +
       '<button class="btn" value="discord">' + esc(t('site.login_discord')) + '</button></div>' +
       '<p class="login-transfer" hidden></p>' +
-      '<p class="note">' + esc(t('site.login_note')) + '</p>' +
+      '<p class="note">' + esc(t('site.login_note')) + ' <a href="#/confidentialite">' + esc(t('site.login_privacy')) + '</a></p>' +
       '<div class="login-guest"><p>' + esc(t('site.guest_line')) + '</p><button class="btn small" value="guest">' + esc(t('site.guest_continue')) + '</button></div>' +
       '<button class="btn small login-close" value="">' + esc(t('site.login_close')) + '</button></form></dialog>');
     document.body.appendChild(dlg);
+    $('.note a', dlg).addEventListener('click', () => { dlg.dataset.then = ''; dlg.close(); });
     dlg.addEventListener('close', async () => {
       const provider = dlg.returnValue;
       const then = dlg.dataset.then || '';
@@ -4208,7 +4209,8 @@ async function pageCommunityDefi(id) {
   app.innerHTML = '<div class="container page" id="comm"><p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p>' +
     '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p>' +
     '<p class="muted">' + esc(d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</p><div class="comm-vote-row" id="cvote"></div></div>' +
-    '<div class="defi-bar"><span class="row" id="cbar"></span></div><div class="split"><div id="ced"></div><div class="out" id="cout" aria-live="polite">' + esc(t('comm.help')) + '</div></div></div>';
+    '<div class="defi-bar"><span class="row" id="cbar"></span></div><div class="split"><div id="ced"></div><div class="out" id="cout" aria-live="polite">' + esc(t('comm.help')) + '</div></div>' +
+    '<div class="comm-report-box" id="creport"></div></div>';
   const out = $('#cout');
   const tests = String(d.tests || '');
   // le vote : après avoir réussi le défi (vérifié par le serveur), jamais sur le sien
@@ -4231,6 +4233,29 @@ async function pageCommunityDefi(id) {
     };
   };
   renderVote();
+  // signaler le défi (contenu illicite, choquant, plagiat…) : lu par la propriétaire du site sur la page d'admin
+  const rep = $('#creport');
+  if (rep && Account.user && !d.mine) {
+    rep.innerHTML = '<details class="comm-report"><summary>' + esc(t('comm.report')) + '</summary><form class="comm-report-form">' +
+      '<label class="field"><span>' + esc(t('comm.report_why')) + '</span><textarea name="why" rows="3" minlength="3" maxlength="500" required></textarea></label>' +
+      '<p><button class="btn small" type="submit">' + esc(t('comm.report_send')) + '</button></p></form></details>';
+    $('form', rep).addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = ev.currentTarget;
+      const why = f.why.value.trim();
+      if (why.length < 3) { f.why.focus(); return; }
+      f.querySelector('button').disabled = true;
+      const { error } = await Account.sb.rpc('community_report', { pid: d.id, why });
+      if (error) {
+        f.querySelector('button').disabled = false;
+        toast(esc(t(/too_many/.test(error.message) ? 'comm.report_many' : 'comm.report_error')));
+        return;
+      }
+      rep.innerHTML = '<p class="muted">' + esc(t('comm.report_done')) + '</p>';
+    });
+  } else if (rep && !Account.user) {
+    rep.innerHTML = '<p class="muted"><a href="#/confidentialite">' + esc(t('comm.report_guest')) + '</a></p>';
+  }
   const check = async () => {
     out.innerHTML = esc(t('checking_defi'));
     try {
@@ -5091,13 +5116,16 @@ function withMain(src) {
 
 async function pageAdmin() {
   app.innerHTML = loadingHtml();
-  if (!(await isAdmin())) {
+  // GitHub Pages ne permet pas d'interdire l'affichage dans un cadre (frame-ancestors) : la page d'admin refuse d'elle-même
+  if (window.top !== window.self || !(await isAdmin())) {
     app.innerHTML = '<div class="container page">' + pageHead(t('adm.no_title'), esc(t('adm.no_lead'))) + '</div>';
     return;
   }
   const ai = aiSettings();
   app.innerHTML = '<div class="container page adm">' + pageHead(t('adm.title'), esc(t('adm.lead'))) +
     '<ul class="adm-figs" id="adm-figs"></ul>' +
+    '<section class="adm-sec" aria-labelledby="adm-r-h"><div class="head"><h2 id="adm-r-h">' + esc(t('adm.reports')) + '</h2></div>' +
+    '<p class="muted">' + esc(t('adm.reports_lead')) + '</p><ol class="adm-reports" id="adm-reports"></ol></section>' +
     '<section class="adm-sec" aria-labelledby="adm-p-h"><div class="head"><h2 id="adm-p-h">' + esc(t('adm.proposals')) + '</h2></div>' +
     '<details class="well adm-ai"><summary>' + esc(t('adm.ai.settings')) + '</summary><form class="adm-ai-form" novalidate>' +
     '<p class="muted">' + esc(t('adm.ai.privacy')) + '</p>' +
@@ -5148,9 +5176,47 @@ async function pageAdmin() {
     const o = Array.isArray(data) ? data[0] : data;
     const box = $('#adm-figs');
     if (!box || !o) return;
-    box.innerHTML = ['accounts', 'active_7d', 'in_ranking', 'validations_7d', 'proposals_pending', 'push_subs', 'banned'].map((k) =>
+    box.innerHTML = ['accounts', 'active_7d', 'in_ranking', 'validations_7d', 'proposals_pending', 'reports_open', 'push_subs', 'banned'].map((k) =>
       '<li class="well"><span class="figure">' + Number(o[k] || 0) + '</span><small>' + esc(t('adm.fig.' + k)) + '</small></li>').join('');
   };
+
+  // signalements : retirer le défi (il repasse en « refusé », l'auteur le voit) ou classer sans suite
+  const reports = async () => {
+    const box = $('#adm-reports');
+    if (!box) return;
+    const { data, error } = await Account.sb.rpc('admin_reports');
+    if (!$('#adm-reports')) return;
+    if (error) { box.innerHTML = '<li class="muted">' + esc(t('adm.failed', { err: error.message })) + '</li>'; return; }
+    const byDefi = new Map();
+    for (const r of data || []) {
+      if (!byDefi.has(r.defi_id)) byDefi.set(r.defi_id, { title: r.title, status: r.status, list: [] });
+      byDefi.get(r.defi_id).list.push(r);
+    }
+    box.innerHTML = !byDefi.size ? '<li class="muted">' + esc(t('adm.reports_none')) + '</li>' : [...byDefi].map(([id, d]) =>
+      '<li class="well adm-report" data-id="' + Number(id) + '"><div class="adm-prop-head"><h3>' + esc(t('comm.num', { n: id })) + ' ' + esc(d.title) + '</h3>' +
+      '<span class="tag comm-status ' + esc(d.status) + '">' + esc(t('comm.status.' + d.status)) + '</span></div>' +
+      '<ul class="adm-report-list">' + d.list.map((r) => '<li><b>' + esc(r.reporter || '—') + '</b> <small class="muted">' + esc(admDate(r.at)) + '</small><p>' + esc(r.reason) + '</p></li>').join('') + '</ul>' +
+      '<p class="row"><a class="btn small" href="#/communaute/' + Number(id) + '" target="_blank" rel="noopener">' + esc(t('adm.r.see')) + '</a>' +
+      (d.status === 'approved' ? '<button type="button" class="btn small" data-ract="remove">' + esc(t('adm.r.remove')) + '</button>' : '') +
+      '<button type="button" class="btn small" data-ract="done">' + esc(t('adm.r.done')) + '</button></p></li>').join('');
+  };
+  $('#adm-reports').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-ract]');
+    if (!b) return;
+    const id = Number(b.closest('[data-id]').dataset.id);
+    b.disabled = true;
+    if (b.dataset.ract === 'remove' && !confirm(t('adm.r.remove_confirm'))) { b.disabled = false; return; }
+    const ok = b.dataset.ract === 'remove'
+      ? (await call('admin_proposal', { pid: id, act: 'rejected', new_title: null, new_description: null, new_starter: null, new_tests: null, new_solution: null })) && (await call('admin_reports_done', { pid: id }))
+      : await call('admin_reports_done', { pid: id });
+    if (ok) {
+      msg(t(b.dataset.ract === 'remove' ? 'adm.r.removed' : 'adm.r.closed'));
+      communityCache = {};
+      reports();
+      props();
+      figs();
+    } else b.disabled = false;
+  });
 
   let st = 'pending';
   let rows = [];
@@ -5349,6 +5415,7 @@ async function pageAdmin() {
   $('#adm-q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(accounts, 300); });
 
   figs();
+  reports();
   props();
   accounts();
 }

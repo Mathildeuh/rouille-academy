@@ -12,19 +12,19 @@ alter table public.progress enable row level security;
 
 drop policy if exists "lire sa progression" on public.progress;
 create policy "lire sa progression" on public.progress
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "créer sa progression" on public.progress;
 create policy "créer sa progression" on public.progress
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "modifier sa progression" on public.progress;
 create policy "modifier sa progression" on public.progress
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "supprimer sa progression" on public.progress;
 create policy "supprimer sa progression" on public.progress
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- Garde-fou : 256 Ko maximum par personne.
 alter table public.progress drop constraint if exists progress_taille;
@@ -74,15 +74,15 @@ revoke all on public.progress, public.profiles from anon;
 
 drop policy if exists "lire son profil" on public.profiles;
 create policy "lire son profil" on public.profiles
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "créer son profil" on public.profiles;
 create policy "créer son profil" on public.profiles
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "modifier son profil" on public.profiles;
 create policy "modifier son profil" on public.profiles
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- Classement : seulement les personnes qui l'ont demandé (case dans le profil, décochée par défaut).
 -- L'XP du classement n'est jamais envoyée par le navigateur : c'est la somme des réussites vérifiées
@@ -119,7 +119,7 @@ revoke all on public.validations from anon, authenticated;
 grant select on public.validations to authenticated;
 drop policy if exists "lire ses réussites" on public.validations;
 create policy "lire ses réussites" on public.validations
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 -- Départ du chrono d'un défi, noté par le serveur (le temps ne vient pas du navigateur).
 create table if not exists public.defi_starts (
@@ -216,6 +216,7 @@ $$;
 drop trigger if exists validations_xp on public.validations;
 create trigger validations_xp after insert or update or delete on public.validations
   for each row execute function public.validations_xp();
+revoke all on function public.validations_xp() from public, anon, authenticated;
 
 -- Un profil créé après coup reprend les réussites déjà vérifiées (et jamais une XP fournie par le navigateur).
 create or replace function public.profiles_xp()
@@ -234,6 +235,7 @@ $$;
 drop trigger if exists profiles_xp on public.profiles;
 create trigger profiles_xp before insert on public.profiles
   for each row execute function public.profiles_xp();
+revoke all on function public.profiles_xp() from public, anon, authenticated;
 
 -- Passage au classement vérifié : l'ancienne XP, envoyée par les navigateurs, est remplacée par celle des réussites vérifiées.
 update public.profiles p set xp = public.validated_xp(p.user_id) where p.xp <> public.validated_xp(p.user_id);
@@ -357,6 +359,7 @@ create table if not exists public.community_defis (
   created_at  timestamptz not null default now()
 );
 create index if not exists community_defis_status on public.community_defis (status, lang);
+create index if not exists community_defis_user on public.community_defis (user_id);
 alter table public.community_defis enable row level security;
 revoke all on public.community_defis from anon, authenticated;
 
@@ -460,6 +463,48 @@ $$;
 revoke all on function public.my_proposals() from public, anon;
 grant execute on function public.my_proposals() to authenticated;
 
+-- Signaler un défi publié (contenu illicite, choquant, plagiat, hors sujet…). Un signalement par joueur et par défi,
+-- dix par jour au plus. La propriétaire du site les lit sur la page d'admin ; ils s'effacent avec le défi, le compte,
+-- ou au bout d'un an.
+create table if not exists public.community_reports (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  defi_id bigint not null references public.community_defis (id) on delete cascade,
+  reason  text not null check (char_length(reason) between 3 and 500),
+  at      timestamptz not null default now(),
+  done    boolean not null default false,
+  primary key (user_id, defi_id)
+);
+create index if not exists community_reports_defi on public.community_reports (defi_id);
+alter table public.community_reports enable row level security;
+revoke all on public.community_reports from anon, authenticated;
+
+drop function if exists public.community_report(bigint, text);
+create function public.community_report(pid bigint, why text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'non connecté';
+  end if;
+  if char_length(trim(coalesce(why, ''))) < 3 or char_length(why) > 500 then
+    raise exception 'reason';
+  end if;
+  if not exists (select 1 from public.community_defis c where c.id = pid and c.status = 'approved') then
+    raise exception 'missing';
+  end if;
+  if (select count(*) from public.community_reports r where r.user_id = auth.uid() and r.at > now() - interval '1 day') >= 10 then
+    raise exception 'too_many';
+  end if;
+  insert into public.community_reports (user_id, defi_id, reason) values (auth.uid(), pid, trim(why))
+  on conflict (user_id, defi_id) do update set reason = excluded.reason, at = now(), done = false;
+end;
+$$;
+revoke all on function public.community_report(bigint, text) from public, anon;
+grant execute on function public.community_report(bigint, text) to authenticated;
+
 -- ------------------------------------------------------------------ duels
 -- Deux joueurs, le même défi officiel, au même moment : le premier dont le code passe les tests (vérifiés par
 -- « verify », tests cachés compris) gagne. Pas d'XP : seulement la victoire. Un duel se rejoint par son code
@@ -476,6 +521,8 @@ create table if not exists public.duels (
   winner_ms  integer check (winner_ms >= 0)
 );
 create index if not exists duels_host on public.duels (host);
+create index if not exists duels_guest on public.duels (guest);
+create index if not exists duels_winner on public.duels (winner);
 alter table public.duels enable row level security;
 revoke all on public.duels from anon, authenticated;
 
@@ -597,7 +644,7 @@ revoke all on function public.admin_check() from public, anon, authenticated;
 -- Les chiffres du site, d'un coup d'œil.
 drop function if exists public.admin_overview();
 create function public.admin_overview()
-returns table (accounts bigint, active_7d bigint, in_ranking bigint, banned bigint, proposals_pending bigint, push_subs bigint, validations_7d bigint)
+returns table (accounts bigint, active_7d bigint, in_ranking bigint, banned bigint, proposals_pending bigint, push_subs bigint, validations_7d bigint, reports_open bigint)
 language plpgsql
 stable
 security definer
@@ -612,7 +659,8 @@ begin
     (select count(*) from auth.users u where u.banned_until > now()),
     (select count(*) from public.community_defis c where c.status = 'pending'),
     (select count(*) from public.push_subs),
-    (select count(*) from public.validations v where v.at > now() - interval '7 days');
+    (select count(*) from public.validations v where v.at > now() - interval '7 days'),
+    (select count(*) from public.community_reports r where not r.done);
 end;
 $$;
 
@@ -650,7 +698,7 @@ $$;
 --   ranking_on / ranking_off : l'inscrire ou le retirer du classement
 --   rename      : changer son pseudo (arg = nouveau pseudo)
 --   reset_xp    : effacer ses réussites vérifiées, parties du Bug du jour et entrées de golf (triche)
---   ban         : le bloquer arg jours (il ne peut plus se connecter) ; unban : lever le blocage
+--   ban         : le bloquer arg jours (il ne peut plus se connecter, il sort du classement) ; unban : lever le blocage
 --   delete      : supprimer le compte et tout ce qui va avec
 drop function if exists public.admin_account(uuid, text, text);
 create function public.admin_account(uid uuid, act text, arg text)
@@ -679,6 +727,7 @@ begin
   elsif act = 'ban' then
     update auth.users set banned_until = now() + make_interval(days => least(greatest(coalesce(arg::integer, 7), 1), 36500)) where id = uid;
     delete from public.push_subs where user_id = uid;
+    update public.profiles set in_ranking = false where user_id = uid;
   elsif act = 'unban' then
     update auth.users set banned_until = null where id = uid;
   elsif act = 'delete' then
@@ -746,6 +795,44 @@ begin
   end if;
 end;
 $$;
+
+-- Les signalements à traiter (les plus récents d'abord), avec le défi visé et qui l'a signalé.
+drop function if exists public.admin_reports();
+create function public.admin_reports()
+returns table (defi_id bigint, title text, status text, reason text, at timestamptz, reporter text, user_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  return query
+  select r.defi_id, c.title, c.status, r.reason, r.at, (select f.pseudo from public.profiles f where f.user_id = r.user_id), r.user_id
+  from public.community_reports r join public.community_defis c on c.id = r.defi_id
+  where not r.done
+  order by r.at desc
+  limit 200;
+end;
+$$;
+
+-- Marquer les signalements d'un défi comme traités.
+drop function if exists public.admin_reports_done(bigint);
+create function public.admin_reports_done(pid bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  update public.community_reports set done = true where defi_id = pid;
+end;
+$$;
+revoke all on function public.admin_reports() from public, anon;
+revoke all on function public.admin_reports_done(bigint) from public, anon;
+grant execute on function public.admin_reports() to authenticated;
+grant execute on function public.admin_reports_done(bigint) to authenticated;
 
 -- Les défis déjà publiés avant cette règle rapportent aussi leurs 50 XP à leur auteur.
 insert into public.validations (user_id, item, xp)
@@ -944,3 +1031,5 @@ select cron.schedule('rouille-comptes-inactifs', '17 3 * * *', 'select public.de
 select cron.schedule('rouille-golf', '7 1 * * 1', 'delete from public.golf_entries where at < now() - interval ''1 year''');
 -- Le 1er de chaque mois à 0 h 05 (UTC) : fin de saison, montées et descentes de ligue.
 select cron.schedule('rouille-saisons', '5 0 1 * *', 'select public.close_season()');
+-- Chaque nuit à 3 h 47 (UTC) : les duels de plus d'un jour et les signalements de plus d'un an sont effacés.
+select cron.schedule('rouille-menage', '47 3 * * *', 'delete from public.duels where created_at < now() - interval ''1 day''; delete from public.community_reports where at < now() - interval ''1 year''');

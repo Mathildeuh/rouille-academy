@@ -9,7 +9,8 @@ self.addEventListener('push', (event) => {
     body: typeof data.body === 'string' ? data.body : '',
     icon: 'icon.svg',
     badge: 'icon.svg',
-    tag: 'rouille-bug',
+    // le rappel du Bug du jour remplace le précédent ; une alerte d'admin ne l'efface pas
+    tag: url.includes('#/admin') ? 'rouille-admin' : 'rouille-bug',
     data: { url },
   }));
 });
