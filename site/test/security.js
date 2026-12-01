@@ -204,9 +204,14 @@ test('aucun script ni police chargé hors du site ; supabase-js figé et vérifi
   // plus de module à la volée (esm.sh) ni de polices Google : tout vient du site
   assert.doesNotMatch(app, /import\(\s*['"]https?:/, 'import() distant dans app.js');
   const html = read('site/index.html');
-  for (const host of ['esm.sh', 'googleapis', 'gstatic']) {
+  // (fonts.googleapis.com : les polices Google ; l'API Gemini de la page d'admin n'est permise qu'en connect-src)
+  for (const host of ['esm.sh', 'fonts.googleapis', 'gstatic']) {
     assert.ok(!html.includes(host), host + ' dans index.html');
     assert.ok(!read('rouille/src/server.rs').includes(host), host + ' dans la CSP du serveur local');
+  }
+  const csp = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  for (const part of csp.split(';').map((x) => x.trim()).filter((x) => !x.startsWith('connect-src'))) {
+    assert.ok(!/anthropic|openai|generativelanguage/.test(part), "API d'IA hors de connect-src : " + part);
   }
   // le fichier copié correspond à l'empreinte que le navigateur exige
   const m = app.match(/const SUPABASE_JS = \{ src: '([^']+)', integrity: '(sha384-[^']+)' \};/);

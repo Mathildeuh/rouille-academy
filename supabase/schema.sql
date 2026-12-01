@@ -397,6 +397,203 @@ $$;
 revoke all on function public.my_proposals() from public;
 grant execute on function public.my_proposals() to authenticated;
 
+-- ------------------------------------------------------------------ administration
+-- Une seule page d'admin sur le site (#/admin). Le navigateur n'y voit rien par lui-même : chaque fonction ci-dessous
+-- vérifie d'abord que la personne connectée est dans « admins », sinon elle refuse. La table n'est lisible par personne.
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated;
+
+-- Premier lancement seulement : le compte « Mathildeuh » devient admin, et seulement si la table est encore vide
+-- (relancer le script plus tard ne donne jamais les droits à quelqu'un qui aurait repris ce pseudo).
+insert into public.admins (user_id)
+select f.user_id from public.profiles f
+where lower(f.pseudo) = 'mathildeuh' and not exists (select 1 from public.admins);
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.admins a where a.user_id = auth.uid());
+$$;
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+create or replace function public.admin_check()
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.admins a where a.user_id = auth.uid()) then
+    raise exception 'réservé à l''admin' using errcode = '42501';
+  end if;
+end;
+$$;
+revoke all on function public.admin_check() from public, anon, authenticated;
+
+-- Les chiffres du site, d'un coup d'œil.
+drop function if exists public.admin_overview();
+create function public.admin_overview()
+returns table (accounts bigint, active_7d bigint, in_ranking bigint, banned bigint, proposals_pending bigint, push_subs bigint, validations_7d bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  return query select
+    (select count(*) from auth.users),
+    (select count(*) from auth.users u where greatest(u.last_sign_in_at, (select p.updated_at from public.progress p where p.user_id = u.id)) > now() - interval '7 days'),
+    (select count(*) from public.profiles f where f.in_ranking),
+    (select count(*) from auth.users u where u.banned_until > now()),
+    (select count(*) from public.community_defis c where c.status = 'pending'),
+    (select count(*) from public.push_subs),
+    (select count(*) from public.validations v where v.at > now() - interval '7 days');
+end;
+$$;
+
+-- Les comptes, les plus récents d'abord ; q filtre sur le pseudo ou l'adresse.
+drop function if exists public.admin_accounts(text, integer);
+create function public.admin_accounts(q text, lim integer)
+returns table (user_id uuid, pseudo text, email text, providers text, created_at timestamptz, last_seen timestamptz,
+  xp integer, in_ranking boolean, validations bigint, proposals bigint, banned_until timestamptz, is_admin boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  return query
+  select u.id, f.pseudo, u.email::text,
+    (select string_agg(distinct i.provider, ', ') from auth.identities i where i.user_id = u.id),
+    u.created_at,
+    greatest(u.last_sign_in_at, (select p.updated_at from public.progress p where p.user_id = u.id)),
+    coalesce(f.xp, 0), coalesce(f.in_ranking, false),
+    (select count(*) from public.validations v where v.user_id = u.id),
+    (select count(*) from public.community_defis c where c.user_id = u.id),
+    u.banned_until,
+    exists (select 1 from public.admins a where a.user_id = u.id)
+  from auth.users u
+  left join public.profiles f on f.user_id = u.id
+  where coalesce(q, '') = '' or f.pseudo ilike '%' || q || '%' or u.email ilike '%' || q || '%'
+  order by u.created_at desc
+  limit least(greatest(coalesce(lim, 100), 1), 500);
+end;
+$$;
+
+-- Agir sur un compte. Jamais sur le sien (on ne se bannit pas, on ne se supprime pas par erreur).
+--   ranking_on / ranking_off : l'inscrire ou le retirer du classement
+--   rename      : changer son pseudo (arg = nouveau pseudo)
+--   reset_xp    : effacer ses réussites vérifiées, parties du Bug du jour et entrées de golf (triche)
+--   ban         : le bloquer arg jours (il ne peut plus se connecter) ; unban : lever le blocage
+--   delete      : supprimer le compte et tout ce qui va avec
+drop function if exists public.admin_account(uuid, text, text);
+create function public.admin_account(uid uuid, act text, arg text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  if uid is null or uid = auth.uid() then
+    raise exception 'pas sur ton propre compte';
+  end if;
+  if act = 'ranking_on' then
+    update public.profiles set in_ranking = true where user_id = uid;
+  elsif act = 'ranking_off' then
+    update public.profiles set in_ranking = false where user_id = uid;
+  elsif act = 'rename' then
+    update public.profiles set pseudo = arg where user_id = uid;
+  elsif act = 'reset_xp' then
+    delete from public.validations where user_id = uid;
+    delete from public.bug_runs where user_id = uid;
+    delete from public.golf_entries where user_id = uid;
+    delete from public.defi_starts where user_id = uid;
+    update public.profiles set xp = 0, xp_at = now() where user_id = uid;
+  elsif act = 'ban' then
+    update auth.users set banned_until = now() + make_interval(days => least(greatest(coalesce(arg::integer, 7), 1), 36500)) where id = uid;
+    delete from public.push_subs where user_id = uid;
+  elsif act = 'unban' then
+    update auth.users set banned_until = null where id = uid;
+  elsif act = 'delete' then
+    delete from auth.users where id = uid;
+  else
+    raise exception 'action inconnue';
+  end if;
+end;
+$$;
+
+-- Les défis proposés, avec tout (solution comprise) : pour les relire.
+drop function if exists public.admin_proposals(text);
+create function public.admin_proposals(st text)
+returns table (id bigint, lang text, title text, description text, starter text, tests text, solution text, status text,
+  created_at timestamptz, user_id uuid, pseudo text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  return query
+  select c.id, c.lang, c.title, c.description, c.starter, c.tests, c.solution, c.status, c.created_at, c.user_id,
+    (select f.pseudo from public.profiles f where f.user_id = c.user_id)
+  from public.community_defis c
+  where coalesce(st, '') = '' or c.status = st
+  order by (c.status = 'pending') desc, c.created_at desc
+  limit 200;
+end;
+$$;
+
+-- Relire un défi : approved, rejected ou pending (remettre en attente), le corriger (edit : chaque champ non nul remplace
+-- l'ancien, par exemple après « Corriger avec l'IA » sur la page d'admin), ou l'effacer.
+drop function if exists public.admin_proposal(bigint, text, text, text);
+drop function if exists public.admin_proposal(bigint, text, text, text, text, text, text);
+create function public.admin_proposal(pid bigint, act text, new_title text, new_description text, new_starter text, new_tests text, new_solution text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_check();
+  if act in ('approved', 'rejected', 'pending') then
+    update public.community_defis set status = act where id = pid;
+  elsif act = 'edit' then
+    update public.community_defis set
+      title = coalesce(new_title, title), description = coalesce(new_description, description),
+      starter = coalesce(new_starter, starter), tests = coalesce(new_tests, tests), solution = coalesce(new_solution, solution)
+    where id = pid;
+  elsif act = 'delete' then
+    delete from public.community_defis where id = pid;
+  else
+    raise exception 'action inconnue';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_overview() from public, anon;
+revoke all on function public.admin_accounts(text, integer) from public, anon;
+revoke all on function public.admin_account(uuid, text, text) from public, anon;
+revoke all on function public.admin_proposals(text) from public, anon;
+revoke all on function public.admin_proposal(bigint, text, text, text, text, text, text) from public, anon;
+grant execute on function public.admin_overview() to authenticated;
+grant execute on function public.admin_accounts(text, integer) to authenticated;
+grant execute on function public.admin_account(uuid, text, text) to authenticated;
+grant execute on function public.admin_proposals(text) to authenticated;
+grant execute on function public.admin_proposal(bigint, text, text, text, text, text, text) to authenticated;
+
 -- Saisons : un classement par mois, en trois ligues (0 Bronze, 1 Rouille, 2 Acier). L'XP de saison est celle des
 -- réussites vérifiées datées du mois (un défi amélioré compte au mois de l'amélioration). L'XP totale ne bouge pas.
 -- Le 1er du mois, close_season() fait monter les 3 premiers de chaque ligue et descendre les 3 derniers.

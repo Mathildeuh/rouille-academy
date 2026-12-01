@@ -1478,6 +1478,7 @@ function route() {
   if (page === 'classement') return pageRanking();
   if (page === 'fin') return pageEnd();
   if (page === 'confidentialite') return pageLegal();
+  if (page === 'admin') return pageAdmin();
   return pageHome();
 }
 
@@ -2398,6 +2399,11 @@ function pageProfile(focus) {
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + wearHtml() + '</div>';
   bindReminder(app);
   bindWear(app);
+  // le lien vers la page d'admin, seulement pour le compte admin (la base le dit)
+  isAdmin().then((ok) => {
+    const head = $('.page-head', app);
+    if (ok && head && !$('#adm-link')) head.insertAdjacentHTML('beforeend', '<p id="adm-link"><a class="btn small" href="#/admin">' + esc(t('adm.title')) + '</a></p>');
+  });
   // lien « Recevoir aussi un rappel hors du site » de la cloche : droit au réglage
   if (focus === 'rappel') {
     const f = $('[data-reminder]', app);
@@ -4644,6 +4650,351 @@ function pageErrors() {
   $('#q').addEventListener('input', render);
   $('#only').addEventListener('change', render);
   render();
+}
+
+// ------------------------------------------------------------------ admin
+
+/**
+ * Page d'admin (#/admin) : les chiffres du site, la relecture des défis proposés et la gestion des comptes.
+ * Le site ne décide rien : chaque appel passe par une fonction admin_* de la base, qui refuse tout compte absent de la
+ * table « admins » (supabase/schema.sql). Pour les autres, la page dit seulement qu'elle n'existe pas.
+ */
+let adminCache = { user: null, ok: false };
+async function isAdmin() {
+  if (!accountEnabled() || !Account.sb) return false;
+  if (Account.ready) await Account.ready;
+  if (!Account.user) return false;
+  if (adminCache.user === Account.user.id) return adminCache.ok;
+  const { data } = await Account.sb.rpc('is_admin');
+  adminCache = { user: Account.user.id, ok: data === true };
+  return adminCache.ok;
+}
+
+function admDate(d) {
+  return d ? new Date(d).toLocaleDateString(S.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+}
+
+/**
+ * « Corriger avec l'IA » : l'appel part du navigateur, directement chez le fournisseur choisi, avec la clé tapée sur la
+ * page. Rien ne passe par Supabase : la clé reste dans cet onglet (sessionStorage) et disparaît quand on le ferme.
+ */
+const AI_PROVIDERS = {
+  claude: { label: 'Claude', model: 'claude-opus-5-5' },
+  openai: { label: 'ChatGPT', model: 'gpt-5' },
+  gemini: { label: 'Gemini', model: 'gemini-2.5-pro' },
+};
+const AI_PROMPT = `Tu relis un défi de programmation Rust proposé par un joueur de Rouille Academy, un site qui apprend Rust aux débutants. Corrige-le et mets-le au propre, sans changer l'idée de l'exercice.
+
+Renvoie UNIQUEMENT un objet JSON (aucun texte autour, pas de bloc \`\`\`), avec ces clés :
+- "title" : 3 à 60 caractères, clair et court.
+- "description" : la consigne, 10 à 600 caractères, en phrases simples, avec un exemple d'entrée et de sortie.
+- "starter" : le code de départ que le joueur complète. Chaque fonction à écrire a un commentaire /// qui dit ce qu'elle fait, garde sa signature, et son corps vaut todo!(). Il compile tel quel. Pas de mod tests ici, pas de fn main (le site l'ajoute).
+- "tests" : un module #[cfg(test)] mod tests { use super::*; ... } avec au moins 3 fonctions #[test], dont des cas limites (vide, zéro, négatif…), et des messages d'échec utiles.
+- "solution" : le code de départ avec les corps remplis, idiomatique et lisible pour un débutant, sans mod tests.
+- "notes" : 1 à 3 phrases sur ce que tu as corrigé.
+
+Règles : uniquement la bibliothèque standard ; jamais unsafe, std::process, std::fs, std::net, std::env, include!, include_str!, extern, ni rien qui lit des fichiers ou le réseau. La solution doit passer tous les tests et le code de départ doit les faire échouer. Écris les noms, les commentaires et les messages dans la langue du défi : {lang}.
+
+Le défi proposé :
+{defi}`;
+
+function aiSettings() {
+  const s = local.get('admin_ai', {});
+  const provider = AI_PROVIDERS[s.provider] ? s.provider : 'claude';
+  return { provider, model: s.models && s.models[provider] ? s.models[provider] : AI_PROVIDERS[provider].model, prompt: typeof s.prompt === 'string' && s.prompt.trim() ? s.prompt : AI_PROMPT, models: s.models || {} };
+}
+function aiKey(provider) {
+  try { return sessionStorage.getItem('rouille.ai_key.' + provider) || ''; } catch (_) { return ''; }
+}
+function aiSetKey(provider, key) {
+  try { key ? sessionStorage.setItem('rouille.ai_key.' + provider, key) : sessionStorage.removeItem('rouille.ai_key.' + provider); } catch (_) { /* onglet privé */ }
+}
+
+async function aiAsk(prompt) {
+  const { provider, model } = aiSettings();
+  const key = aiKey(provider);
+  if (!key) throw new Error(t('adm.ai.no_key'));
+  const send = async (url, headers, body) => {
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && (data.error.message || data.error)) || 'HTTP ' + res.status);
+    return data;
+  };
+  if (provider === 'claude') {
+    // repli côté serveur si le modèle refuse (seulement sur les modèles qui l'acceptent)
+    const fallback = /^claude-(fable-5|opus-5|sonnet-5-5)/.test(model);
+    const data = await send('https://api.anthropic.com/v1/messages', {
+      'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true',
+      ...(fallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
+    }, { model, max_tokens: 16000, messages: [{ role: 'user', content: prompt }], ...(fallback ? { fallbacks: 'default' } : {}) });
+    if (data.stop_reason === 'refusal') throw new Error(t('adm.ai.refused'));
+    return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  }
+  if (provider === 'openai') {
+    const data = await send('https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + key },
+      { model, messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' } });
+    return (((data.choices || [])[0] || {}).message || {}).content || '';
+  }
+  const data = await send('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { 'x-goog-api-key': key },
+    { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } });
+  return ((((data.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
+}
+
+/** La réponse de l'IA : le premier objet JSON trouvé, avec des champs texte. */
+function aiParse(text) {
+  const s = String(text || '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error(t('adm.ai.bad_json'));
+  const o = JSON.parse(s.slice(a, b + 1));
+  const out = {};
+  for (const k of ['title', 'description', 'starter', 'tests', 'solution', 'notes']) out[k] = typeof o[k] === 'string' ? o[k].replace(/\r/g, '') : '';
+  if (!out.starter || !out.tests || !out.solution) throw new Error(t('adm.ai.bad_json'));
+  return out;
+}
+
+/** Comme la fonction verify : un fn main() vide si le code n'en a pas (le Playground compile un binaire). */
+function withMain(src) {
+  return /\bfn\s+main\s*\(/.test(src) ? src : String(src).replace(/\s+$/, '') + '\n\nfn main() {}\n';
+}
+
+async function pageAdmin() {
+  app.innerHTML = loadingHtml();
+  if (!(await isAdmin())) {
+    app.innerHTML = '<div class="container page">' + pageHead(t('adm.no_title'), esc(t('adm.no_lead'))) + '</div>';
+    return;
+  }
+  const ai = aiSettings();
+  app.innerHTML = '<div class="container page adm">' + pageHead(t('adm.title'), esc(t('adm.lead'))) +
+    '<ul class="adm-figs" id="adm-figs"></ul>' +
+    '<section class="adm-sec" aria-labelledby="adm-p-h"><div class="head"><h2 id="adm-p-h">' + esc(t('adm.proposals')) + '</h2></div>' +
+    '<details class="well adm-ai"><summary>' + esc(t('adm.ai.settings')) + '</summary><form class="adm-ai-form" novalidate>' +
+    '<p class="muted">' + esc(t('adm.ai.privacy')) + '</p>' +
+    '<div class="adm-ai-row"><label class="field"><span>' + esc(t('adm.ai.provider')) + '</span><select name="provider">' +
+    Object.entries(AI_PROVIDERS).map(([id, p]) => '<option value="' + id + '"' + (id === ai.provider ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label>' +
+    '<label class="field"><span>' + esc(t('adm.ai.model')) + '</span><input name="model" value="' + esc(ai.model) + '" autocomplete="off" spellcheck="false"></label>' +
+    '<label class="field"><span>' + esc(t('adm.ai.key')) + '</span><input name="key" type="password" value="' + esc(aiKey(ai.provider)) + '" autocomplete="off" spellcheck="false"></label></div>' +
+    '<label class="field"><span>' + esc(t('adm.ai.prompt')) + '</span><textarea name="prompt" class="adm-code" rows="10" spellcheck="false">' + esc(ai.prompt) + '</textarea></label>' +
+    '<p class="row"><button type="button" class="btn small" id="ai-reset">' + esc(t('adm.ai.reset')) + '</button></p></form></details>' +
+    '<div class="row adm-filter" role="group" aria-label="' + esc(t('adm.filter')) + '">' +
+    ['pending', 'approved', 'rejected', ''].map((s) => '<button type="button" class="btn small" data-st="' + s + '" aria-pressed="' + (s === 'pending') + '">' + esc(t('adm.st.' + (s || 'all'))) + '</button>').join('') +
+    '</div><ol class="adm-props" id="adm-props"></ol></section>' +
+    '<section class="adm-sec" aria-labelledby="adm-a-h"><div class="head"><h2 id="adm-a-h">' + esc(t('adm.accounts')) + '</h2></div>' +
+    '<input class="search" id="adm-q" type="search" aria-label="' + esc(t('adm.search')) + '" placeholder="' + esc(t('adm.search')) + '">' +
+    '<div class="adm-scroll"><table class="adm-table"><thead><tr>' +
+    ['pseudo', 'email', 'via', 'created', 'seen', 'xp', 'wins', 'state', 'actions'].map((c) => '<th scope="col">' + esc(t('adm.col.' + c)) + '</th>').join('') +
+    '</tr></thead><tbody id="adm-accounts"></tbody></table></div></section>' +
+    '<p class="adm-msg" id="adm-msg" role="status" aria-live="polite"></p></div>';
+
+  const msg = (text, bad) => { const m = $('#adm-msg'); if (m) { m.textContent = text; m.classList.toggle('bad', !!bad); } if (text) toast(esc(text)); };
+  const call = async (fn, args) => {
+    const { error } = await Account.sb.rpc(fn, args);
+    if (error) { msg(t('adm.failed', { err: error.message }), true); return false; }
+    return true;
+  };
+
+  // réglages de l'IA : fournisseur, modèle et consigne gardés sur cet appareil ; la clé seulement dans l'onglet
+  const aiForm = $('.adm-ai-form');
+  const saveAi = () => {
+    const s = aiSettings();
+    const provider = aiForm.provider.value;
+    s.models[provider] = aiForm.model.value.trim();
+    local.set('admin_ai', { provider, models: s.models, prompt: aiForm.prompt.value === AI_PROMPT ? '' : aiForm.prompt.value });
+    aiSetKey(provider, aiForm.key.value.trim());
+  };
+  aiForm.provider.addEventListener('change', () => {
+    const p = aiForm.provider.value;
+    const s = aiSettings();
+    aiForm.model.value = s.models[p] || AI_PROVIDERS[p].model;
+    aiForm.key.value = aiKey(p);
+    saveAi();
+  });
+  aiForm.addEventListener('input', (ev) => { if (ev.target.name !== 'provider') saveAi(); });
+  $('#ai-reset').addEventListener('click', () => { aiForm.prompt.value = AI_PROMPT; saveAi(); });
+
+  const figs = async () => {
+    const { data } = await Account.sb.rpc('admin_overview');
+    const o = Array.isArray(data) ? data[0] : data;
+    const box = $('#adm-figs');
+    if (!box || !o) return;
+    box.innerHTML = ['accounts', 'active_7d', 'in_ranking', 'validations_7d', 'proposals_pending', 'push_subs', 'banned'].map((k) =>
+      '<li class="well"><span class="figure">' + Number(o[k] || 0) + '</span><small>' + esc(t('adm.fig.' + k)) + '</small></li>').join('');
+  };
+
+  let st = 'pending';
+  let rows = [];
+  const props = async () => {
+    const box = $('#adm-props');
+    if (!box) return;
+    box.innerHTML = '<li class="muted">' + esc(t('site.loading')) + '</li>';
+    const { data, error } = await Account.sb.rpc('admin_proposals', { st });
+    if (!$('#adm-props')) return;
+    if (error) { box.innerHTML = '<li class="muted">' + esc(t('adm.failed', { err: error.message })) + '</li>'; return; }
+    rows = data || [];
+    box.innerHTML = !rows.length ? '<li class="muted">' + esc(t('adm.none')) + '</li>' : rows.map((p) => {
+      const code = (label, src) => '<details><summary>' + esc(label) + '</summary><pre class="code"><code>' + highlight(src) + '</code></pre></details>';
+      const act = (a, cls) => '<button type="button" class="btn small' + (cls ? ' ' + cls : '') + '" data-act="' + a + '">' + esc(t('adm.p.' + a)) + '</button>';
+      const area = (name, rows_, val, mono) => '<label class="field"><span>' + esc(t('adm.f.' + name)) + '</span><textarea name="' + name + '" rows="' + rows_ + '"' + (mono ? ' class="adm-code" spellcheck="false"' : '') + '>' + esc(val) + '</textarea></label>';
+      return '<li class="well adm-prop" data-id="' + p.id + '"><div class="adm-prop-head"><h3>' + esc(t('comm.num', { n: p.id })) + ' ' + esc(p.title) + '</h3>' +
+        '<span class="tag comm-status ' + esc(p.status) + '">' + esc(t('comm.status.' + p.status)) + '</span><span class="tag">' + esc(p.lang) + '</span></div>' +
+        '<p class="muted">' + esc(t('adm.by', { name: p.pseudo || '—', date: admDate(p.created_at) })) + '</p><p>' + esc(p.description) + '</p>' +
+        code(t('comm.f_code'), p.starter) + code(t('adm.tests'), p.tests) + code(t('comm.f_solution'), p.solution) +
+        '<form class="adm-edit propose" hidden novalidate>' +
+        '<label class="field"><span>' + esc(t('adm.f.title')) + '</span><input name="title" minlength="3" maxlength="60" value="' + esc(p.title) + '"></label>' +
+        area('description', 3, p.description) + area('starter', 10, p.starter, true) + area('tests', 10, p.tests, true) + area('solution', 10, p.solution, true) +
+        '<div class="adm-ai-out" aria-live="polite"></div>' +
+        '<p class="row"><button class="btn small primary" type="submit">' + esc(t('adm.save')) + '</button>' +
+        '<button class="btn small" type="button" data-act="check">' + esc(t('adm.p.check')) + '</button></p></form>' +
+        '<div class="row adm-actions">' + (p.status !== 'approved' ? act('approved', 'primary') : '') + (p.status !== 'rejected' ? act('rejected') : '') +
+        (p.status !== 'pending' ? act('pending') : '') + act('edit') + act('ai') + act('delete', 'danger') + '</div></li>';
+    }).join('');
+  };
+
+  const accounts = async () => {
+    const box = $('#adm-accounts');
+    if (!box) return;
+    const q = ($('#adm-q') || {}).value || '';
+    const { data, error } = await Account.sb.rpc('admin_accounts', { q, lim: 200 });
+    if (!$('#adm-accounts')) return;
+    if (error) { box.innerHTML = '<tr><td colspan="9">' + esc(t('adm.failed', { err: error.message })) + '</td></tr>'; return; }
+    const now = Date.now();
+    box.innerHTML = !data.length ? '<tr><td colspan="9" class="muted">' + esc(t('adm.none')) + '</td></tr>' : data.map((u) => {
+      const banned = u.banned_until && new Date(u.banned_until).getTime() > now;
+      const tags = (u.is_admin ? '<span class="tag ok">' + esc(t('adm.tag.admin')) + '</span>' : '') +
+        (u.in_ranking ? '<span class="tag">' + esc(t('adm.tag.ranking')) + '</span>' : '') +
+        (banned ? '<span class="tag bad">' + esc(t('adm.tag.banned', { date: admDate(u.banned_until) })) + '</span>' : '');
+      const b = (a, cls) => '<button type="button" class="btn small' + (cls ? ' ' + cls : '') + '" data-uid="' + esc(u.user_id) + '" data-pseudo="' + esc(u.pseudo || '') + '" data-act="' + a + '">' + esc(t('adm.a.' + a)) + '</button>';
+      const actions = u.is_admin ? '<span class="muted">—</span>' : '<details class="adm-menu"><summary>' + esc(t('adm.manage')) + '</summary><div class="adm-menu-list">' +
+        b(u.in_ranking ? 'ranking_off' : 'ranking_on') + b('rename') + b('reset_xp') + (banned ? b('unban') : b('ban')) + b('delete', 'danger') + '</div></details>';
+      return '<tr><th scope="row">' + esc(u.pseudo || '—') + '</th><td class="adm-email">' + esc(u.email || '—') + '</td><td>' + esc(u.providers || '—') + '</td>' +
+        '<td>' + admDate(u.created_at) + '</td><td>' + admDate(u.last_seen) + '</td><td class="num">' + Number(u.xp || 0) + '</td><td class="num">' + Number(u.validations || 0) + '</td>' +
+        '<td><span class="adm-tags">' + tags + '</span></td><td>' + actions + '</td></tr>';
+    }).join('');
+  };
+
+  app.querySelectorAll('[data-st]').forEach((btn) => btn.addEventListener('click', () => {
+    st = btn.dataset.st;
+    app.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+    props();
+  }));
+
+  // la solution doit passer les tests, le code de départ non (comme la fonction verify), sur le Playground
+  const check = async (f) => {
+    const out = $('.adm-ai-out', f);
+    const starter = withMain(f.starter.value), solution = withMain(f.solution.value), tests = f.tests.value;
+    const bad = tamperReason(starter) || tamperReason(solution) || tamperReason(tests.replace(/\bmod\s+tests\b/, 'mod t'));
+    if (bad) { out.innerHTML = '<div class="result warn">' + esc(bad) + '</div>'; return false; }
+    out.innerHTML = '<p class="muted">' + esc(t('adm.checking')) + '</p>';
+    const ok = (r) => r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output);
+    try {
+      const rs = await execute(solution + '\n' + tests, true);
+      if (!ok(rs)) { out.innerHTML = '<div class="result warn">' + esc(t('comm.r.solution_fails')) + '</div><pre class="code"><code>' + esc(rs.output.slice(0, 4000)) + '</code></pre>'; return false; }
+      const rd = await execute(starter + '\n' + tests, true);
+      if (ok(rd)) { out.innerHTML = '<div class="result warn">' + esc(t('comm.r.starter_passes')) + '</div>'; return false; }
+      out.innerHTML = '<div class="result ok">' + esc(t('adm.check_ok')) + '</div>';
+      return true;
+    } catch (e) {
+      out.innerHTML = '<div class="result warn">' + esc(e.message) + '</div>';
+      return false;
+    }
+  };
+
+  $('#adm-props').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    const li = btn.closest('li');
+    const id = Number(li.dataset.id);
+    const f = $('.adm-edit', li);
+    const a = btn.dataset.act;
+    if (a === 'edit') {
+      f.hidden = !f.hidden;
+      if (!f.hidden) f.title.focus();
+      return;
+    }
+    if (a === 'check') {
+      btn.disabled = true;
+      await check(f);
+      btn.disabled = false;
+      return;
+    }
+    if (a === 'ai') {
+      f.hidden = false;
+      const out = $('.adm-ai-out', f);
+      btn.disabled = true;
+      out.innerHTML = '<p class="muted">' + esc(t('adm.ai.working', { name: AI_PROVIDERS[aiSettings().provider].label })) + '</p>';
+      try {
+        const p = rows.find((r) => r.id === id);
+        const defi = JSON.stringify({ title: f.title.value, description: f.description.value, starter: f.starter.value, tests: f.tests.value, solution: f.solution.value }, null, 2);
+        const prompt = aiSettings().prompt.replace('{lang}', p && p.lang === 'en' ? 'anglais (English)' : 'français').replace('{defi}', defi);
+        const r = aiParse(await aiAsk(prompt));
+        if (r.title) f.title.value = r.title.slice(0, 60);
+        if (r.description) f.description.value = r.description.slice(0, 600);
+        f.starter.value = r.starter;
+        f.tests.value = r.tests;
+        f.solution.value = r.solution;
+        out.innerHTML = '<div class="result ok">' + esc(t('adm.ai.done')) + (r.notes ? '<p>' + esc(r.notes) + '</p>' : '') + '</div>';
+        await check(f);
+      } catch (e) {
+        out.innerHTML = '<div class="result warn">' + esc(t('adm.ai.failed', { err: e.message })) + '</div>';
+      }
+      btn.disabled = false;
+      return;
+    }
+    if (a === 'delete' && !confirm(t('adm.confirm_delete_p'))) return;
+    btn.disabled = true;
+    if (await call('admin_proposal', { pid: id, act: a, new_title: null, new_description: null, new_starter: null, new_tests: null, new_solution: null })) {
+      msg(t('adm.done'));
+      communityCache = {};
+      props();
+      figs();
+    } else btn.disabled = false;
+  });
+  $('#adm-props').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const id = Number(f.closest('li').dataset.id);
+    const title = f.title.value.trim(), description = f.description.value.trim();
+    if (title.length < 3 || title.length > 60 || description.length < 10 || description.length > 600) { msg(t('comm.r.fields'), true); return; }
+    if (!/#\[test\]/.test(f.tests.value) || !/\bmod\s+tests\b/.test(f.tests.value)) { msg(t('comm.r.no_tests'), true); return; }
+    if (await call('admin_proposal', { pid: id, act: 'edit', new_title: title, new_description: description,
+      new_starter: withMain(f.starter.value), new_tests: f.tests.value, new_solution: withMain(f.solution.value) })) {
+      msg(t('adm.done'));
+      communityCache = {};
+      props();
+    }
+  });
+
+  $('#adm-accounts').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    const a = btn.dataset.act;
+    const who = btn.dataset.pseudo || '—';
+    let arg = null;
+    if (a === 'rename') {
+      arg = prompt(t('adm.rename_prompt', { name: who }), btn.dataset.pseudo || '');
+      if (arg === null) return;
+      if (!PSEUDO.test(arg.trim())) { msg(t('adm.bad_pseudo'), true); return; }
+      arg = arg.trim();
+    } else if (a === 'ban') {
+      arg = prompt(t('adm.ban_prompt', { name: who }), '7');
+      if (arg === null) return;
+      if (!/^\d{1,5}$/.test(arg.trim())) { msg(t('adm.bad_days'), true); return; }
+      arg = arg.trim();
+    } else if (a === 'reset_xp' && !confirm(t('adm.confirm_reset', { name: who }))) return;
+    else if (a === 'delete' && prompt(t('adm.confirm_delete_a', { name: who })) !== who) return;
+    btn.disabled = true;
+    if (await call('admin_account', { uid: btn.dataset.uid, act: a, arg })) {
+      msg(t('adm.done'));
+      accounts();
+      figs();
+    } else btn.disabled = false;
+  });
+
+  let qTimer = 0;
+  $('#adm-q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(accounts, 300); });
+
+  figs();
+  props();
+  accounts();
 }
 
 boot().catch((e) => {
