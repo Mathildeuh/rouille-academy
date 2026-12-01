@@ -601,5 +601,6 @@
   "install.done": "C'est déjà installé : tu utilises l'app. Tu peux activer les notifications depuis ton profil.",
   "install.why1": "Plein écran, sans la barre d'adresse.",
   "install.why2": "Une icône sur l'écran d'accueil, pour le Bug du jour en un geste.",
-  "install.why3": "Les notifications du Bug du jour (sur iPhone, seulement une fois l'app installée)."
+  "install.why3": "Les notifications du Bug du jour (sur iPhone, seulement une fois l'app installée).",
+  "site.server_hidden": "Ton code passe les tests visibles, mais pas les tests cachés du serveur (des entrées tirées au hasard) : la réussite ne compte pas au classement. Vérifie les cas limites de l'énoncé."
 }

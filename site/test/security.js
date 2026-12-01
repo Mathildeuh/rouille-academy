@@ -31,7 +31,7 @@ const sandbox = {
   localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
 };
 vm.createContext(sandbox);
-const names = ['esc', 'KW', 'TY', 'highlight', 'inline', 'markdown', 'dayKey', 'allExercises', 'cleanProgress', 'mergeProgress', 'IMPORT_EXTRA', 'TEST_MARK', 'splitTests', 'tamperReason'];
+const names = ['esc', 'KW', 'TY', 'highlight', 'inline', 'markdown', 'dayKey', 'allExercises', 'cleanProgress', 'mergeProgress', 'IMPORT_EXTRA', 'EXTRA_KEYS', 'cleanExtra', 'mergeExtra', 'TEST_MARK', 'splitTests', 'tamperReason'];
 vm.runInContext(names.map(grab).join('\n\n') + '\nthis.api = { ' + names.join(', ') + ' };', sandbox);
 const A = sandbox.api;
 let n = 0;
@@ -98,6 +98,19 @@ test('la fusion garde le meilleur, et seulement du propre', () => {
   assert.equal(m.done[b.id], undefined);
   assert.equal(m.defis[d.id], 30);
   same(m.days, ['2026-01-01', '2026-01-02']);
+});
+
+test("compte : gels et parties du Bug du jour suivent d'un appareil à l'autre sans se rejouer", () => {
+  const m = A.mergeExtra(
+    { bug: { '2026-12-01': { tries: ['ko'], done: false } }, freeze: { n: 2, used: [] }, golf: { 1: { chars: 90 } }, carnet: { E0382: { first: '2026-12-02', n: 1 } }, lang: 'x' },
+    { bug: { '2026-12-01': { tries: ['ko', 'ko', 'ko', 'ko', 'ko'], done: true, won: false } }, freeze: { n: 1, used: ['2026-11-30'] }, golf: { 1: { chars: 120 } }, carnet: { E0382: { first: '2026-12-01', n: 3 } } },
+  );
+  assert.equal(m.bug['2026-12-01'].done, true, 'perdue sur un appareil : perdue partout');
+  assert.equal(m.freeze.n, 1, 'un gel utilisé ailleurs ne revient pas');
+  assert.equal(m.golf[1].chars, 90);
+  same(m.carnet.E0382, { first: '2026-12-01', n: 3 });
+  assert.equal(m.lang, undefined, 'seules les clés prévues passent');
+  same(A.cleanExtra({ bug: 'x', review: [], golf: { a: 'b'.repeat(40000) } }), {});
 });
 
 test("un fichier importé ne peut pas toucher aux réglages", () => {

@@ -85,7 +85,7 @@ const local = {
   },
   set(k, v) {
     localStorage.setItem('rouille.' + k, JSON.stringify(v));
-    if (SYNC_KEYS.includes(k)) scheduleSync();
+    if (SYNC_KEYS.includes(k) || EXTRA_KEYS.includes(k)) scheduleSync();
   },
 };
 
@@ -95,6 +95,9 @@ const local = {
 // synchronisée à chaque changement.
 
 const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
+// Suivent aussi le compte d'un appareil à l'autre : gels de série, parties du Bug du jour (les 5 essais),
+// carnet d'erreurs, révisions de Ferris, golf et boss.
+const EXTRA_KEYS = ['freeze', 'bug', 'carnet', 'review', 'golf', 'boss'];
 const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true, ranking: null, ready: null };
 const PSEUDO = /^[A-Za-z0-9_-]{3,20}$/;
 
@@ -150,7 +153,42 @@ async function accountInit() {
 }
 
 function localProgress() {
-  return { done: local.get('done', {}), quiz: local.get('quiz', {}), defis: local.get('defis', {}), days: local.get('days', []) };
+  return { done: local.get('done', {}), quiz: local.get('quiz', {}), defis: local.get('defis', {}), days: local.get('days', []),
+    extra: Object.fromEntries(EXTRA_KEYS.map((k) => [k, local.get(k, {})])) };
+}
+/** Les données en plus : des objets, de taille raisonnable ; le reste est ignoré. */
+function cleanExtra(x) {
+  const out = {};
+  const o = x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+  for (const k of EXTRA_KEYS) {
+    const v = o[k];
+    if (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 30000) out[k] = v;
+  }
+  return out;
+}
+/** Fusion des données en plus : rien ne se perd, et une partie finie ne se rejoue pas ailleurs. */
+function mergeExtra(a, b) {
+  a = cleanExtra(a);
+  b = cleanExtra(b);
+  const byKey = (x, y, pick) => {
+    const out = Object.assign({}, y || {});
+    for (const [k, v] of Object.entries(x || {})) out[k] = out[k] === undefined ? v : pick(v, out[k]);
+    return out;
+  };
+  const out = {};
+  // Bug du jour : une partie finie l'emporte, sinon celle qui a le plus d'essais
+  out.bug = byKey(a.bug, b.bug, (x, y) => (!!x.done !== !!y.done ? (x.done ? x : y) : ((y.tries || []).length > (x.tries || []).length ? y : x)));
+  // gels : l'état qui a servi le plus de jours est le plus récent ; à égalité, le stock le plus grand
+  const fa = a.freeze || {}, fb = b.freeze || {};
+  const ua = Array.isArray(fa.used) ? fa.used.length : 0, ub = Array.isArray(fb.used) ? fb.used.length : 0;
+  const f = ua !== ub ? (ua > ub ? fa : fb) : ((Number(fa.n) || 0) >= (Number(fb.n) || 0) ? fa : fb);
+  const earned = [fa.earned, fb.earned].filter((d) => typeof d === 'string').sort().pop() || '';
+  if (Object.keys(fa).length || Object.keys(fb).length) out.freeze = { ...f, earned };
+  out.carnet = byKey(a.carnet, b.carnet, (x, y) => ({ first: [x.first, y.first].filter(Boolean).sort()[0], n: Math.max(Number(x.n) || 0, Number(y.n) || 0) }));
+  out.review = byKey(a.review, b.review, (x, y) => ((Number(y.step) || 0) > (Number(x.step) || 0) ? y : x));
+  out.golf = byKey(a.golf, b.golf, (x, y) => ((Number(y.chars) || Infinity) < (Number(x.chars) || Infinity) ? y : x));
+  out.boss = byKey(a.boss, b.boss, (x, y) => (y && y.won && !(x && x.won) ? y : x));
+  return cleanExtra(out);
 }
 
 /**
@@ -218,6 +256,8 @@ async function syncDown() {
   const moved = guestCount(mine, remote);
   const merged = mergeProgress(mine, remote);
   for (const k of SYNC_KEYS) localStorage.setItem('rouille.' + k, JSON.stringify(merged[k]));
+  const extra = mergeExtra(mine.extra, remote.extra);
+  for (const k of EXTRA_KEYS) if (extra[k]) localStorage.setItem('rouille.' + k, JSON.stringify(extra[k]));
   S.stats = staticStats();
   await syncUp();
   const after = local.get('after_login', '');
@@ -239,7 +279,8 @@ function guestCount(mine, remote) {
 
 async function syncUp() {
   if (!Account.sb || !Account.user) return;
-  const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: cleanProgress(localProgress()), updated_at: new Date().toISOString() });
+  const mine = localProgress();
+  const { error } = await Account.sb.from('progress').upsert({ user_id: Account.user.id, data: { ...cleanProgress(mine), extra: cleanExtra(mine.extra) }, updated_at: new Date().toISOString() });
   if (!error) return;
   // Compte supprimé entre-temps (23503 : la ligne pointe vers un compte qui n'existe plus) → déconnexion.
   const alive = await accountAlive();
@@ -292,7 +333,7 @@ async function verifyOnServer(body) {
 
 /** Le serveur n'a pas compté la réussite : on le dit, pour ne pas laisser croire qu'elle compte au classement. */
 function serverRefusedHtml(reason) {
-  return '<div class="result warn server-no">' + esc(t(reason === 'tamper' || reason === 'macro' || reason === 'escape' ? 'site.server_tamper' : 'site.server_refused')) + '</div>';
+  return '<div class="result warn server-no">' + esc(t(reason === 'tamper' || reason === 'macro' || reason === 'escape' ? 'site.server_tamper' : reason === 'hidden' ? 'site.server_hidden' : 'site.server_refused')) + '</div>';
 }
 
 /** Les réussites faites avant le classement vérifié : on renvoie au serveur le code gardé dans ce navigateur. */
@@ -2778,7 +2819,7 @@ function tamperReason(code) {
   if (/\b(assert\w*|debug_assert\w*)\b(?!\s*!)/.test(code)) return t('site.tests_tamper_macro');
   if (/\b(exit|abort|process|stdout|stderr|Stdout|Stderr|unsafe|extern|backtrace|Backtrace)\b|\bstd\s*::\s*(fs|env|os|net)\b|\b(include_str|include_bytes|include|env|option_env|file|asm|global_asm)\s*!|#\s*\[\s*(no_mangle|export_name|link_section|used)\b/.test(code)) return t('site.tests_tamper_escape');
   if (/#!\s*\[/.test(code)) return t('site.tests_tamper_attr');
-  if (/\bmod\s+(tests|etape\d+)\b/.test(code)) return t('site.tests_tamper_mod');
+  if (/\bmod\s+(tests|etape\d+)\b/.test(code) || /\b(reference_cachee|tests_caches)\b/.test(code)) return t('site.tests_tamper_mod');
   return '';
 }
 

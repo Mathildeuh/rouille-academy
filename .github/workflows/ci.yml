@@ -52,7 +52,7 @@ jobs:
         run: node site/test/security.js
       - name: Classement vérifié (règles de la fonction verify)
         if: matrix.os == 'ubuntu-latest'
-        run: node site/test/verify.js && node site/test/push.js
+        run: node site/test/verify.js && node site/test/push.js && node site/test/hidden.js
       - name: Extension VS Code (faux vscode + vraie CLI)
         if: matrix.os == 'ubuntu-latest'
         run: node vscode-extension/test/harness.js

@@ -43,8 +43,119 @@ export function tamperReason(code: string): string {
   if (/\b(assert\w*|debug_assert\w*)\b(?!\s*!)/.test(code)) return 'macro';
   if (/\b(exit|abort|process|stdout|stderr|Stdout|Stderr|unsafe|extern|backtrace|Backtrace)\b|\bstd\s*::\s*(fs|env|os|net)\b|\b(include_str|include_bytes|include|env|option_env|file|asm|global_asm)\s*!|#\s*\[\s*(no_mangle|export_name|link_section|used)\b/.test(code)) return 'escape';
   if (/#!\s*\[/.test(code)) return 'attr';
-  if (/\bmod\s+(tests|etape\d+)\b/.test(code)) return 'mod';
+  if (/\bmod\s+(tests|etape\d+)\b/.test(code) || /\b(reference_cachee|tests_caches)\b/.test(code)) return 'mod';
   return '';
+}
+
+// ------------------------------------------------------------------ tests cachés des défis
+
+/**
+ * À chaque vérification d'un défi, ~15 entrées tirées au hasard (dans les règles de l'énoncé) : la fonction du
+ * joueur doit donner la même réponse que la solution officielle, compilée à côté dans `reference_cachee`.
+ * Un code qui recopie les réponses des tests visibles ne passe donc pas. Le joueur ne peut pas appeler ce
+ * module (tamperReason refuse son nom).
+ */
+type Rand = () => number;
+const HIDDEN_NAMES: Record<string, { fr: string; en: string }> = {
+  fizzbuzz: { fr: 'fizzbuzz', en: 'fizzbuzz' },
+  palindrome: { fr: 'est_palindrome', en: 'is_palindrome' },
+  anagrammes: { fr: 'sont_anagrammes', en: 'are_anagrams' },
+  cesar: { fr: 'cesar', en: 'caesar' },
+  transposee: { fr: 'transposer', en: 'transpose_matrix' },
+  rle: { fr: 'compresser', en: 'compress' },
+  parentheses: { fr: 'equilibre', en: 'balanced' },
+  dichotomie: { fr: 'chercher', en: 'look_up' },
+  romains: { fr: 'romain_vers_entier', en: 'roman_to_int' },
+  top_mots: { fr: 'top_mots', en: 'top_words' },
+};
+const int = (r: Rand, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+const pick = <T>(r: Rand, xs: T[]): T => xs[int(r, 0, xs.length - 1)];
+const str = (s: string) => JSON.stringify(s);
+const word = (r: Rand, n: number, abc = 'abcdefghijklmnopqrstuvwxyz') => Array.from({ length: n }, () => pick(r, [...abc])).join('');
+const shuffle = <T>(r: Rand, xs: T[]): T[] => {
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = int(r, 0, i); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const caseMix = (r: Rand, s: string) => [...s].map((c) => (r() < 0.3 ? c.toUpperCase() : c)).join('');
+export function toRoman(n: number): string {
+  const t: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  for (const [v, s] of t) while (n >= v) { out += s; n -= v; }
+  return out;
+}
+
+/** Les arguments (en Rust) d'un appel, pour chaque défi. */
+export function hiddenArgs(id: string, r: Rand): string[] {
+  switch (id) {
+    case 'fizzbuzz': return [String(int(r, 1, 5000))];
+    case 'romains': return [str(toRoman(int(r, 1, 3999)))];
+    case 'palindrome': {
+      const half = word(r, int(r, 0, 6), 'abcdefgh0123');
+      const core = r() < 0.6 ? half + (r() < 0.5 ? word(r, 1, 'xyz') : '') + [...half].reverse().join('') : word(r, int(r, 1, 10), 'abcdefgh0123');
+      return [str([...caseMix(r, core)].map((c) => c + (r() < 0.2 ? pick(r, [' ', ',', '!', ' ']) : '')).join(''))];
+    }
+    case 'anagrammes': {
+      const a = word(r, int(r, 3, 9));
+      const kind = int(r, 0, 3);
+      const b = kind === 0 ? shuffle(r, [...a]).join('') : kind === 1 ? caseMix(r, a) : kind === 2 ? shuffle(r, [...a]).join('').slice(1) + 'q' : word(r, a.length);
+      // un mot n'est pas l'anagramme de lui-même : on ne crée cette égalité que par le changement de casse (cas de l'énoncé)
+      const bb = kind !== 1 && b.toLowerCase() === a ? b + 'z' : b;
+      return [str(caseMix(r, a)), str(r() < 0.3 ? bb.slice(0, 2) + ' ' + bb.slice(2) : bb)];
+    }
+    case 'cesar': {
+      const t = Array.from({ length: int(r, 0, 20) }, () => pick(r, [word(r, 1), word(r, 1).toUpperCase(), ' ', ',', '!', String(int(r, 0, 9)), 'é'])).join('');
+      return [str(t), String(int(r, 0, 25))];
+    }
+    case 'rle': {
+      const t = Array.from({ length: int(r, 0, 5) }, (_, i, all) => pick(r, ['a', 'b', 'Z', ' ', '1', '🦀']).repeat(int(r, 1, 13))).join('');
+      return [str(t)];
+    }
+    case 'parentheses': {
+      const open = '([{', close = ')]}';
+      let s = '';
+      if (r() < 0.5) {
+        const stack: number[] = [];
+        for (let i = 0; i < int(r, 0, 12); i++) {
+          if (stack.length && r() < 0.5) s += close[stack.pop()!];
+          else { const k = int(r, 0, 2); stack.push(k); s += open[k]; }
+          if (r() < 0.2) s += word(r, 1);
+        }
+        while (stack.length) s += close[stack.pop()!];
+      } else s = Array.from({ length: int(r, 0, 12) }, () => pick(r, [...'()[]{}ab '])).join('');
+      return [str(s)];
+    }
+    case 'dichotomie': {
+      const set = new Set<number>();
+      const n = int(r, 0, 20);
+      while (set.size < n) set.add(int(r, -100, 100));
+      const v = [...set].sort((a, b) => a - b);
+      const target = v.length && r() < 0.6 ? pick(r, v) : int(r, -110, 110);
+      return ['&[' + v.join(', ') + ']', String(target)];
+    }
+    case 'transposee': {
+      if (r() < 0.1) return ['&Vec::<Vec<i32>>::new()'];
+      const rows = int(r, 1, 4), cols = int(r, 1, 4);
+      return ['&[' + Array.from({ length: rows }, () => 'vec![' + Array.from({ length: cols }, () => int(r, -50, 50)).join(', ') + ']').join(', ') + ']'];
+    }
+    case 'top_mots': {
+      const vocab = ['le', 'chat', 'rust', 'crabe', 'et', 'un', 'code'];
+      const t = Array.from({ length: int(r, 0, 14) }, () => caseMix(r, pick(r, vocab)) + (r() < 0.2 ? pick(r, ['.', ',', '!', '?']) : '')).join(' ');
+      return [str(t), String(int(r, 0, 5))];
+    }
+  }
+  return [];
+}
+
+/** Le module de tests cachés et la solution officielle, à coller après le code du joueur et ses tests visibles. */
+export function hiddenModules(id: string, lang: string, reference: string, r: Rand = Math.random, count = 15): string {
+  const names = HIDDEN_NAMES[id];
+  if (!names) return '';
+  const f = lang === 'en' ? names.en : names.fr;
+  const calls = Array.from({ length: count }, () => hiddenArgs(id, r).join(', '));
+  const pub = reference.replace(new RegExp('^(\\s*)fn ' + f + '\\b', 'm'), '$1pub fn ' + f);
+  return '\n#[allow(dead_code, unused)]\nmod reference_cachee {\n' + pub + '\n}\n\n#[cfg(test)]\nmod tests_caches {\n    use super::*;\n\n    #[test]\n    fn entrees_au_hasard() {\n' +
+    calls.map((a) => '        assert_eq!(' + f + '(' + a + '), reference_cachee::' + f + '(' + a + '), "entrée cachée : ' + f + '(' + a.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[{}]/g, (c) => c + c) + ')");').join('\n') + '\n    }\n}\n';
 }
 
 /** Les exercices du chapitre « tests » laissent écrire ses propres tests : tout le fichier est au joueur. */
@@ -380,16 +491,20 @@ async function handle(req: Request): Promise<Response> {
     const { data: st } = await db.from('defi_starts').select('started_at').eq('user_id', user.id).eq('defi', id).maybeSingle();
     const ms = st ? Math.max(0, now - Date.parse(st.started_at)) : null;
     let program: string;
+    let hidden = '';
     try {
       const tests = splitTests(await defiSource(d.file, lang))[1];
       const mine = splitTests(code)[0];
       if (!tests) return verdict('defi:' + id, 'no_tests');
       if (tamperReason(mine)) return verdict('defi:' + id, 'tamper');
       program = mine + '\n' + tests;
+      const ref = splitTests(await source('solutions/' + d.file, lang))[0];
+      hidden = hiddenModules(id, lang, ref);
     } catch (e) {
       return json(502, { error: String(e) });
     }
     if (!(await passes(program))) return verdict('defi:' + id, 'tests', { ms });
+    if (hidden && !(await passes(program + hidden))) return verdict('defi:' + id, 'hidden', { ms });
     if (st) await db.from('defi_starts').delete().eq('user_id', user.id).eq('defi', id);
     const xp = defiXp(d, ms);
     const item = 'defi:' + id;
