@@ -46,6 +46,14 @@ export function message(lang: string, day: string): { title: string; body: strin
     : { title: 'Bug du jour n°' + n, body: 'Le code cassé du jour t\'attend. Cinq minutes pour le réparer, et ta série continue.', url: SITE + '#/bug' };
 }
 
+/** La notification envoyée à l'activation, pour vérifier que tout marche. */
+export function testMessage(lang: string, hour: number): { title: string; body: string; url: string } {
+  const h = String(hour).padStart(2, '0') + ':00';
+  return lang === 'en'
+    ? { title: 'Notifications are on', body: 'You will get the daily bug around ' + h + ', unless you have already played.', url: SITE + '#/bug' }
+    : { title: 'Notifications activées', body: 'Tu recevras le Bug du jour vers ' + h + ', sauf si tu as déjà joué.', url: SITE + '#/bug' };
+}
+
 /** Un abonnement envoyé par le navigateur, vérifié champ par champ ; null s'il est invalide. */
 export function cleanSub(b: Record<string, unknown>): { endpoint: string; p256dh: string; auth: string; hour: number; tz: string; lang: string } | null {
   const s = (b.sub || {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
@@ -132,7 +140,16 @@ async function handle(req: Request): Promise<Response> {
     if ((count || 0) >= MAX_SUBS) return json(400, { error: 'trop' });
     const { error } = await db.from('push_subs').upsert({ ...sub, user_id: user.id });
     if (error) return json(500, { error: 'base' });
-    return json(200, { ok: true });
+    // une notification tout de suite, sur ce navigateur seulement : le joueur voit que ça marche
+    let test = false;
+    try {
+      webpush.setVapidDetails(SITE, pub, priv);
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(testMessage(sub.lang, sub.hour)), { TTL: 600, urgency: 'normal' });
+      test = true;
+    } catch (e) {
+      console.log(JSON.stringify({ push: 'test', code: (e as { statusCode?: number }).statusCode }));
+    }
+    return json(200, { ok: true, test });
   }
   return json(400, { error: 'action' });
 }

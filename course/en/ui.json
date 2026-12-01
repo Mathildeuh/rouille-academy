@@ -584,5 +584,6 @@
   "notif.season": "New season: this month's leaderboard starts from zero.",
   "notif.rank_passed": "{pseudo} passed you: you are now #{n} on the leaderboard.",
   "notif.rank_down": "You lost a place: you are now #{n} on the leaderboard.",
-  "notif.push_link": "Also get a reminder outside the site"
+  "notif.push_link": "Also get a reminder outside the site",
+  "push.done_on_test": "Done: a notification every day around {hour} if the daily bug is still waiting. A test notification was just sent."
 }

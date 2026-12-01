@@ -584,5 +584,6 @@
   "notif.season": "Nouvelle saison : le classement du mois repart de zéro.",
   "notif.rank_passed": "{pseudo} t’a dépassé : tu es maintenant {n}e au classement.",
   "notif.rank_down": "Tu as perdu une place : tu es maintenant {n}e au classement.",
-  "notif.push_link": "Recevoir aussi un rappel hors du site"
+  "notif.push_link": "Recevoir aussi un rappel hors du site",
+  "push.done_on_test": "C'est noté : une notification chaque jour vers {hour} si le Bug du jour t'attend encore. Une notification de test vient de partir."
 }

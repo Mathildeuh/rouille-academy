@@ -3981,11 +3981,11 @@ async function togglePush(btn, form, update = false) {
     local.set('reminder_at', at);
     const hour = Number(at.split(':')[0]) || 0;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const { error } = await Account.sb.functions.invoke('push', { body: { action: 'subscribe', sub: sub.toJSON(), hour, tz, lang: S.lang } });
+    const { data: done, error } = await Account.sb.functions.invoke('push', { body: { action: 'subscribe', sub: sub.toJSON(), hour, tz, lang: S.lang } });
     if (error) return say('push.unavailable');
     local.set('push_on', true);
     btn.textContent = t('push.off');
-    say('push.done_on', { hour: String(hour).padStart(2, '0') + ':00' });
+    say(done && done.test ? 'push.done_on_test' : 'push.done_on', { hour: String(hour).padStart(2, '0') + ':00' });
   } catch (e) {
     say('push.unavailable');
   } finally {
