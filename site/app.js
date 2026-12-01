@@ -4857,14 +4857,16 @@ async function pageAdmin() {
     if (!$('#adm-accounts')) return;
     if (error) { box.innerHTML = '<tr><td colspan="9">' + esc(t('adm.failed', { err: error.message })) + '</td></tr>'; return; }
     const now = Date.now();
-    box.innerHTML = !data.length ? '<tr><td colspan="9" class="muted">' + esc(t('adm.none')) + '</td></tr>' : data.map((u) => {
+    box.innerHTML = !data.length ? '<tr><td colspan="9" class="muted">' + esc(t('adm.none')) + '</td></tr>' : data.map((u, i) => {
       const banned = u.banned_until && new Date(u.banned_until).getTime() > now;
       const tags = (u.is_admin ? '<span class="tag ok">' + esc(t('adm.tag.admin')) + '</span>' : '') +
         (u.in_ranking ? '<span class="tag">' + esc(t('adm.tag.ranking')) + '</span>' : '') +
         (banned ? '<span class="tag bad">' + esc(t('adm.tag.banned', { date: admDate(u.banned_until) })) + '</span>' : '');
       const b = (a, cls) => '<button type="button" class="btn small' + (cls ? ' ' + cls : '') + '" data-uid="' + esc(u.user_id) + '" data-pseudo="' + esc(u.pseudo || '') + '" data-act="' + a + '">' + esc(t('adm.a.' + a)) + '</button>';
-      const actions = u.is_admin ? '<span class="muted">—</span>' : '<details class="adm-menu"><summary>' + esc(t('adm.manage')) + '</summary><div class="adm-menu-list">' +
-        b(u.in_ranking ? 'ranking_off' : 'ranking_on') + b('rename') + b('reset_xp') + (banned ? b('unban') : b('ban')) + b('delete', 'danger') + '</div></details>';
+      // menu flottant (popover) : il s'affiche par-dessus le tableau sans pousser les lignes ni élargir la colonne
+      const actions = u.is_admin ? '<span class="muted">—</span>' : '<button type="button" class="btn small adm-menu-btn" popovertarget="adm-m' + i + '" aria-haspopup="menu">' + esc(t('adm.manage')) + '</button>' +
+        '<div class="adm-menu-list" id="adm-m' + i + '" popover>' +
+        b(u.in_ranking ? 'ranking_off' : 'ranking_on') + b('rename') + b('reset_xp') + (banned ? b('unban') : b('ban')) + b('delete', 'danger') + '</div>';
       return '<tr><th scope="row">' + esc(u.pseudo || '—') + '</th><td class="adm-email">' + esc(u.email || '—') + '</td><td>' + esc(u.providers || '—') + '</td>' +
         '<td>' + admDate(u.created_at) + '</td><td>' + admDate(u.last_seen) + '</td><td class="num">' + Number(u.xp || 0) + '</td><td class="num">' + Number(u.validations || 0) + '</td>' +
         '<td><span class="adm-tags">' + tags + '</span></td><td>' + actions + '</td></tr>';
@@ -4988,6 +4990,28 @@ async function pageAdmin() {
       figs();
     } else btn.disabled = false;
   });
+
+  // le menu s'ouvre sous son bouton, aligné à droite (et au-dessus s'il manque de place en bas)
+  // caché le temps de le mesurer, pour qu'il n'apparaisse pas un instant au mauvais endroit
+  $('#adm-accounts').addEventListener('beforetoggle', (ev) => {
+    if (ev.target.classList && ev.target.classList.contains('adm-menu-list') && ev.newState === 'open') ev.target.classList.add('placing');
+  }, true);
+  $('#adm-accounts').addEventListener('toggle', (ev) => {
+    const list = ev.target;
+    if (!list.classList || !list.classList.contains('adm-menu-list') || ev.newState !== 'open') return;
+    const btn = $('[popovertarget="' + list.id + '"]', app);
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const gap = 6;
+    const below = r.bottom + gap + list.offsetHeight <= window.innerHeight;
+    list.style.top = (below ? r.bottom + gap : Math.max(gap, r.top - gap - list.offsetHeight)) + 'px';
+    list.style.left = Math.max(gap, r.right - list.offsetWidth) + 'px';
+    list.classList.remove('placing');
+  }, true);
+  // fixé à l'écran : on le ferme quand la page défile plutôt que de le laisser flotter ailleurs
+  const closeMenus = () => document.querySelectorAll('.adm-menu-list').forEach((m) => { try { if (m.matches(':popover-open')) m.hidePopover(); } catch (_) { /* navigateur sans popover */ } });
+  window.addEventListener('scroll', closeMenus, { passive: true });
+  window.addEventListener('hashchange', () => window.removeEventListener('scroll', closeMenus), { once: true });
 
   let qTimer = 0;
   $('#adm-q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(accounts, 300); });

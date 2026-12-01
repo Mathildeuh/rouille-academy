@@ -1102,8 +1102,8 @@ svg.wear-crown, .brand svg.wear-crown { color: var(--crab-gold); }
 .adm-prop-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-sm); }
 .adm-prop-head h3 { margin: 0; font-weight: 900; overflow-wrap: break-word; min-width: 0; }
 .adm-prop p { margin: 0; }
-.adm-prop details summary, .adm-ai summary, .adm-menu summary { cursor: pointer; font-weight: 700; }
-.adm-prop details summary:focus-visible, .adm-ai summary:focus-visible, .adm-menu summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.adm-prop details summary, .adm-ai summary { cursor: pointer; font-weight: 700; }
+.adm-prop details summary:focus-visible, .adm-ai summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .adm-actions, .adm-edit .row { flex-wrap: wrap; gap: var(--space-xs); }
 .adm-code { font-family: var(--font-code); font-size: var(--text-sm); width: 100%; }
 .adm-ai { margin-top: var(--space-md); padding: var(--space-md) var(--space-lg); }
@@ -1121,7 +1121,11 @@ svg.wear-crown, .brand svg.wear-crown { color: var(--crab-gold); }
 .adm-email { overflow-wrap: anywhere; }
 .adm-tags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .tag.bad { border-color: var(--color-error); color: var(--color-error); }
-.adm-menu-list { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); min-width: 12rem; }
+.adm-table td:last-child { white-space: nowrap; width: 1%; }
+.adm-menu-list { position: fixed; inset: auto; margin: 0; display: none; gap: var(--space-2xs); min-width: 14rem; padding: var(--space-xs); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 4px 4px 0 var(--color-accent-2); z-index: var(--z-dropdown); }
+.adm-menu-list:popover-open { display: grid; }
+.adm-menu-list.placing { visibility: hidden; }
+.adm-menu-list .btn { width: 100%; }
 .adm-msg { min-height: 1lh; margin-top: var(--space-lg); color: var(--color-muted); }
 .adm-msg.bad { color: var(--color-error); }
 #adm-link { margin-top: var(--space-sm); }
