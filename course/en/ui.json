@@ -602,5 +602,22 @@
   "install.why1": "Full screen, without the address bar.",
   "install.why2": "An icon on your home screen, for the daily bug in one tap.",
   "install.why3": "Daily bug notifications (on iPhone, only once the app is installed).",
-  "site.server_hidden": "Your code passes the visible tests, but not the server's hidden tests (random inputs): this success does not count on the leaderboard. Check the edge cases in the brief."
+  "site.server_hidden": "Your code passes the visible tests, but not the server's hidden tests (random inputs): this success does not count on the leaderboard. Check the edge cases in the brief.",
+  "rarity.common": "Common",
+  "rarity.uncommon": "Uncommon",
+  "rarity.rare": "Rare",
+  "rarity.legendary": "Legendary",
+  "rarity.common.many": "Common",
+  "rarity.uncommon.many": "Uncommon",
+  "rarity.rare.many": "Rare",
+  "rarity.legendary.many": "Legendary",
+  "wear.title": "Ferris’s accessories",
+  "wear.lead": "Each badge unlocks one. Ferris wears it in the header.",
+  "wear.none": "Nothing",
+  "wear.cap": "Cap",
+  "wear.glasses": "Glasses",
+  "wear.bow": "Bow tie",
+  "wear.hardhat": "Hard hat",
+  "wear.crown": "Crown",
+  "wear.locked": "With the “{badge}” badge"
 }

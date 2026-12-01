@@ -602,5 +602,22 @@
   "install.why1": "Plein écran, sans la barre d'adresse.",
   "install.why2": "Une icône sur l'écran d'accueil, pour le Bug du jour en un geste.",
   "install.why3": "Les notifications du Bug du jour (sur iPhone, seulement une fois l'app installée).",
-  "site.server_hidden": "Ton code passe les tests visibles, mais pas les tests cachés du serveur (des entrées tirées au hasard) : la réussite ne compte pas au classement. Vérifie les cas limites de l'énoncé."
+  "site.server_hidden": "Ton code passe les tests visibles, mais pas les tests cachés du serveur (des entrées tirées au hasard) : la réussite ne compte pas au classement. Vérifie les cas limites de l'énoncé.",
+  "rarity.common": "Commune",
+  "rarity.uncommon": "Peu commune",
+  "rarity.rare": "Rare",
+  "rarity.legendary": "Légendaire",
+  "rarity.common.many": "Communes",
+  "rarity.uncommon.many": "Peu communes",
+  "rarity.rare.many": "Rares",
+  "rarity.legendary.many": "Légendaires",
+  "wear.title": "Les accessoires de Ferris",
+  "wear.lead": "Chaque badge en débloque un. Ferris le porte dans l’en-tête.",
+  "wear.none": "Rien",
+  "wear.cap": "Casquette",
+  "wear.glasses": "Lunettes",
+  "wear.bow": "Nœud papillon",
+  "wear.hardhat": "Casque de chantier",
+  "wear.crown": "Couronne",
+  "wear.locked": "Avec le badge « {badge} »"
 }

@@ -1044,3 +1044,31 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .install-how { margin-top: 0; font-weight: 700; }
 .install-steps { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-xs); }
 .install-why { margin-top: var(--space-xl); padding-left: var(--space-lg); color: var(--color-muted); display: grid; gap: var(--space-2xs); }
+
+/* raretés du carnet d'erreurs */
+.rarity { display: inline-block; margin: var(--space-2xs) var(--space-xs) 0 0; padding: 0 var(--space-xs); border: 1px solid currentColor; border-radius: var(--radius-card); font-size: var(--text-sm); }
+.rarity-common { color: var(--color-muted); }
+.rarity-uncommon { color: var(--color-success); }
+.rarity-rare { color: var(--crab-copper); }
+.rarity-legendary { color: var(--crab-gold); }
+.rarity-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.rarity-row b { font-weight: 600; }
+
+/* accessoires de Ferris */
+.brand { position: relative; }
+.brand svg.wear { position: absolute; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
+svg.wear-cap, .brand svg.wear-cap, svg.wear-bow, .brand svg.wear-bow { color: var(--crab-rust); }
+svg.wear-glasses, .brand svg.wear-glasses { color: var(--color-ink); }
+svg.wear-hardhat, .brand svg.wear-hardhat { color: var(--color-accent-2); }
+svg.wear-crown, .brand svg.wear-crown { color: var(--crab-gold); }
+.wear-box { margin-top: var(--space-xl); padding: var(--space-lg) var(--space-xl); }
+.wear-box h2 { margin: 0; }
+.wear-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--space-sm); margin: var(--space-md) 0 0; padding: 0; list-style: none; }
+.wear-pick { display: grid; justify-items: center; gap: var(--space-2xs); width: 100%; min-height: 46px; padding: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink); border: 2px solid var(--color-paper-3); border-radius: var(--radius-card); font: inherit; cursor: pointer; text-align: center; }
+.wear-pick:hover:not(:disabled) { border-color: var(--color-accent); }
+.wear-pick:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.wear-pick[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-paper-3); }
+.wear-pick:disabled { cursor: not-allowed; opacity: 0.55; }
+.wear-pick small { color: var(--color-muted); font-size: var(--text-sm); }
+.wear-crab { position: relative; display: block; width: 48px; height: 48px; color: var(--color-accent); }
+.wear-crab svg { position: absolute; inset: 0; width: 100%; height: 100%; }

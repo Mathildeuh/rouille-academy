@@ -97,7 +97,7 @@ const local = {
 const SYNC_KEYS = ['done', 'quiz', 'defis', 'days'];
 // Suivent aussi le compte d'un appareil à l'autre : gels de série, parties du Bug du jour (les 5 essais),
 // carnet d'erreurs, révisions de Ferris, golf et boss.
-const EXTRA_KEYS = ['freeze', 'bug', 'carnet', 'review', 'golf', 'boss'];
+const EXTRA_KEYS = ['freeze', 'bug', 'carnet', 'review', 'golf', 'boss', 'wear'];
 const Account = { sb: null, user: null, timer: null, pseudo: '', profiles: true, ranking: null, ready: null };
 const PSEUDO = /^[A-Za-z0-9_-]{3,20}$/;
 
@@ -188,6 +188,9 @@ function mergeExtra(a, b) {
   out.review = byKey(a.review, b.review, (x, y) => ((Number(y.step) || 0) > (Number(x.step) || 0) ? y : x));
   out.golf = byKey(a.golf, b.golf, (x, y) => ((Number(y.chars) || Infinity) < (Number(x.chars) || Infinity) ? y : x));
   out.boss = byKey(a.boss, b.boss, (x, y) => (y && y.won && !(x && x.won) ? y : x));
+  // l'accessoire de Ferris : un simple choix, le plus récent l'emporte
+  const wa = a.wear || {}, wb = b.wear || {};
+  if (wa.id !== undefined || wb.id !== undefined) out.wear = String(wb.at || '') >= String(wa.at || '') ? wb : wa;
   return cleanExtra(out);
 }
 
@@ -226,7 +229,7 @@ const IMPORT_EXTRA = [
   [/^end_seen$/, (v) => typeof v === 'boolean'],
   [/^missed\.[\w-]{1,80}$/, (v) => v === true],
   // carnet d'erreurs, révisions de Ferris, gels de série, parties du Bug du jour
-  [/^(carnet|review|freeze|bug|boss|golf)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
+  [/^(carnet|review|freeze|bug|boss|golf|wear)$/, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 50000],
   [/^reminder_at$/, (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)],
 ];
 
@@ -1120,6 +1123,10 @@ function renderHeader() {
     brand.dataset.shell = streak >= 7 ? 'gold' : streak >= 3 ? 'copper' : streak >= 1 ? 'rust' : '';
     brand.classList.toggle('asleep', streak > 0 && !playedToday);
     brand.title = streak > 0 ? t(playedToday ? 'crab.awake' : 'crab.asleep') : '';
+    const w = wearOn();
+    const old = $('.wear', brand);
+    if (old) old.remove();
+    if (w) brand.querySelector('svg').insertAdjacentHTML('afterend', wearSvg(w));
   }
   if (S.frozen) {
     toast('<b>' + esc(t('streak.saved', { n: S.frozen })) + '</b>', 6000);
@@ -2354,7 +2361,7 @@ function pageProfile(focus) {
   const streakBox = '<section class="well streak-box" aria-labelledby="streak-h"><div><h2 id="streak-h">' + esc(t('streak.title')) + '</h2>' +
     '<p class="streak-n"><span class="figure">' + (stats.streak || 0) + '</span> ' + esc(t('streak.days')) + '</p>' +
     (S.mode === 'static' ? '<p class="muted">' + esc(t('streak.freezes', { n: fz.n, max: FREEZE_MAX })) + '</p>' : '') + '</div>' + reminderHtml() + '</section>';
-  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) + streakBox +
+  app.innerHTML = '<div class="container page">' + pageHead(t('site.profile')) + end + accountSection() + scoreHtml(stats) + streakBox + wearHtml() +
     '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('site.quiz')) + '</h2></div>' +
     (Object.keys(quiz).length ? '<ul class="quizlist">' + Object.entries(quiz).map(([id, q]) => {
       const ch = S.course.chapters.find((c) => c.id === id);
@@ -2363,6 +2370,7 @@ function pageProfile(focus) {
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
   bindReminder(app);
+  bindWear(app);
   // lien « Recevoir aussi un rappel hors du site » de la cloche : droit au réglage
   if (focus === 'rappel') {
     const f = $('[data-reminder]', app);
@@ -3178,7 +3186,7 @@ function capture(codes) {
   fresh.forEach((code, i) => {
     const e = S.errors[code];
     setTimeout(() => {
-      toast('<b>' + esc(t('carnet.caught', { code })) + '</b>' + (e ? '<br><small>' + esc(e.title) + '</small>' : '') +
+      toast('<b>' + esc(t('carnet.caught', { code })) + '</b> <span class="rarity rarity-' + rarityOf(code) + '">' + esc(t('rarity.' + rarityOf(code))) + '</span>' + (e ? '<br><small>' + esc(e.title) + '</small>' : '') +
         '<br><a href="#/erreurs">' + esc(t('carnet.see')) + '</a>', 6000);
       sfx('badge');
     }, 600 + i * 400);
@@ -4322,6 +4330,64 @@ async function pageLegal() {
   if (box) box.innerHTML = markdown(md || '# ' + t('site.foot_privacy'));
 }
 
+/**
+ * Raretés du carnet : les erreurs qu'on croise dès les premiers exercices sont communes ; celles qui ne
+ * tombent qu'avec les durées de vie, l'unsafe ou l'async sont rares, voire légendaires.
+ */
+const RARITY = {
+  common: ['E0308', 'E0382', 'E0425', 'E0599', 'E0277', 'E0384', 'E0502', 'E0061', 'E0433', 'E0412', 'E0369'],
+  uncommon: ['E0106', 'E0499', 'E0596', 'E0507', 'E0282', 'E0063', 'E0423', 'E0432', 'E0505', 'E0614', 'E0618', 'E0004'],
+  rare: ['E0597', 'E0515', 'E0373', 'E0023', 'E0283', 'E0434', 'E0689', 'E0601', 'E0765'],
+  legendary: ['E0716', 'E0072', 'E0133', 'E0728'],
+};
+const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
+function rarityOf(code) {
+  for (const r of RARITIES) if (RARITY[r].includes(code)) return r;
+  return 'rare';
+}
+
+/**
+ * Les accessoires de Ferris : chacun se gagne avec un badge, se choisit dans le profil et se porte sur le
+ * crabe de l'en-tête. Le choix suit le compte.
+ */
+const WEAR = [
+  { id: 'cap', badge: 'first_step', svg: '<path d="M8 7.2c0-2.4 1.8-3.9 4-3.9s4 1.5 4 3.9z"/><path d="M15.6 6.2h3.2v1.1h-3.2z"/>' },
+  { id: 'glasses', badge: 'quiz1', svg: '<g fill="none" stroke="currentColor" stroke-width="1"><circle cx="9.5" cy="12" r="2"/><circle cx="14.5" cy="12" r="2"/><path d="M11.5 12h1"/></g>' },
+  { id: 'bow', badge: 'owner', svg: '<path d="M12 15.8l-2.6-1.4v2.8zm0 0l2.6-1.4v2.8z"/><circle cx="12" cy="15.8" r=".7"/>' },
+  { id: 'hardhat', badge: 'builder', svg: '<path d="M7.6 7c0-2.6 2-4.3 4.4-4.3s4.4 1.7 4.4 4.3z"/><path d="M6.6 6.6h10.8v1.1H6.6z"/>' },
+  { id: 'crown', badge: 'complete', svg: '<path d="M8.4 7.2L7.8 2.8l2.2 2L12 2.2l2 2.6 2.2-2-.6 4.4z"/>' },
+];
+function wearUnlocked() {
+  const on = new Set(((S.stats && S.stats.badges) || []).filter((b) => b.unlocked).map((b) => b.id));
+  return WEAR.filter((w) => on.has(w.badge)).map((w) => w.id);
+}
+/** L'accessoire porté, s'il est toujours gagné. */
+function wearOn() {
+  const w = local.get('wear', {});
+  const id = w && typeof w.id === 'string' ? w.id : '';
+  return id && wearUnlocked().includes(id) ? id : '';
+}
+function wearSvg(id) {
+  const w = WEAR.find((x) => x.id === id);
+  return w ? '<svg class="wear wear-' + id + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + w.svg + '</svg>' : '';
+}
+function wearHtml() {
+  const got = wearUnlocked();
+  const cur = wearOn();
+  const opt = (id, label, locked, hint) => '<li><button type="button" class="wear-pick" data-wear="' + id + '" aria-pressed="' + (cur === id) + '"' + (locked ? ' disabled' : '') + '>' +
+    '<span class="wear-crab" aria-hidden="true">' + CRAB + (id ? wearSvg(id) : '') + '</span><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</button></li>';
+  return '<section class="well wear-box" aria-labelledby="wear-h"><h2 id="wear-h">' + esc(t('wear.title')) + '</h2><p class="muted">' + esc(t('wear.lead')) + '</p><ul class="wear-list">' +
+    opt('', t('wear.none'), false, '') +
+    WEAR.map((w) => opt(w.id, t('wear.' + w.id), !got.includes(w.id), got.includes(w.id) ? '' : t('wear.locked', { badge: t('badge.' + w.badge + '.name') }))).join('') + '</ul></section>';
+}
+function bindWear(box) {
+  box.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => {
+    local.set('wear', { id: b.dataset.wear, at: new Date().toISOString() });
+    box.querySelectorAll('[data-wear]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderHeader();
+  }));
+}
+
 function pageErrors() {
   const entries = Object.entries(S.errors);
   const c = notebook();
@@ -4334,6 +4400,10 @@ function pageErrors() {
     '<p class="carnet-n"><span class="figure">' + caught + '</span> ' + esc(t('carnet.count', { total: codes.length })) + '</p>' +
     '<p class="muted">' + esc(t(caught ? 'carnet.lead' : 'carnet.empty')) + (extra.length ? ' ' + esc(t('carnet.extra', { list: extra.join(', ') })) : '') + '</p></div>' +
     '<div class="carnet-bar" aria-hidden="true"><i style="transform:scaleX(' + (codes.length ? caught / codes.length : 0).toFixed(3) + ')"></i></div>' +
+    '<ul class="rarity-row">' + RARITIES.map((r) => {
+      const all = codes.filter((k) => rarityOf(k) === r);
+      return '<li class="rarity-' + r + '"><b>' + esc(t('rarity.' + r + '.many')) + '</b> ' + all.filter((k) => c[k]).length + '/' + all.length + '</li>';
+    }).join('') + '</ul>' +
     '<label class="carnet-only"><input type="checkbox" id="only"> ' + esc(t('carnet.only')) + '</label></section>' +
     '<input class="search" id="q" type="search" aria-label="' + esc(t('site.search_label')) + '" placeholder="' + esc(t('site.search')) + '"><ul class="errs" id="errs"></ul></div>';
   const render = () => {
@@ -4343,7 +4413,7 @@ function pageErrors() {
       .filter(([k, e]) => (!q || (k + ' ' + e.title + ' ' + e.explain).toLowerCase().includes(q)) && (!only || c[k]))
       .map(([k, e]) => {
         const got = c[k];
-        const tag = /^E\d{4}$/.test(k) ? '<small class="carnet-tag' + (got ? ' got' : '') + '">' +
+        const tag = /^E\d{4}$/.test(k) ? '<small class="rarity rarity-' + rarityOf(k) + '">' + esc(t('rarity.' + rarityOf(k))) + '</small><small class="carnet-tag' + (got ? ' got' : '') + '">' +
           esc(got ? t('carnet.got', { date: got.first, n: got.n }) : t('carnet.not_yet')) + '</small>' : '';
         return '<li' + (got ? ' class="got"' : '') + '><div><code>' + esc(k) + '</code>' + tag + '</div><div><b>' + esc(e.title) + '</b><p>' + esc(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + esc(e.fix) + '</p>' : '') +
           (/^E\d{4}$/.test(k) ? '<a href="https://doc.rust-lang.org/error_codes/' + k + '.html" target="_blank" rel="noopener">' + esc(t('site.doc_link', { code: k })) + '</a>' : '') + '</div></li>';
