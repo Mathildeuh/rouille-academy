@@ -47,6 +47,32 @@ export function tamperReason(code: string): string {
   return '';
 }
 
+// ------------------------------------------------------------------ défis proposés par les joueurs
+
+export const PROPOSAL_MAX_PENDING = 3;
+export type Proposal = { title: string; description: string; starter: string; tests: string; solution: string };
+
+/**
+ * Un défi proposé : un titre, un énoncé, le code de départ suivi de ses tests (`#[cfg(test)] mod tests`), et une
+ * solution. Renvoie la raison du refus, ou le défi prêt à compiler (avec un `fn main() {}` s'il en manque un).
+ * Le serveur vérifie ensuite que la solution passe les tests et que le code de départ ne les passe pas.
+ */
+export function proposalCheck(b: Record<string, unknown>): string | Proposal {
+  const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\r/g, '') : '');
+  const title = str(b.title).trim(), description = str(b.description).trim();
+  if (title.length < 3 || title.length > 60 || description.length < 10 || description.length > 600) return 'fields';
+  const code = str(b.code), sol = str(b.solution);
+  if (!code || !sol || code.length > 20_000 || sol.length > 20_000) return 'fields';
+  let [starter, tests] = splitTests(code);
+  let solution = splitTests(sol)[0];
+  if (!tests || !/#\[test\]/.test(tests) || !/\bmod\s+tests\b/.test(tests)) return 'no_tests';
+  if (tamperReason(starter) || tamperReason(solution) || tamperReason(tests.replace(/\bmod\s+tests\b/, 'mod t'))) return 'tamper';
+  const main = (s: string) => (/\bfn\s+main\s*\(/.test(s) ? s : s.replace(/\s+$/, '') + '\n\nfn main() {}\n');
+  starter = main(starter);
+  solution = main(solution);
+  return { title, description, starter, tests, solution };
+}
+
 // ------------------------------------------------------------------ tests cachés des défis
 
 /**
@@ -388,7 +414,8 @@ async function handle(req: Request): Promise<Response> {
   const kind = body.kind;
   const id = String(body.id || '');
   const lang = String(body.lang || 'fr');
-  if (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug', 'golf'].includes(String(kind)) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
+  const propose = action === 'propose' && kind === 'community';
+  if ((!propose && (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug', 'golf'].includes(String(kind)))) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
     return json(400, { error: 'requête' });
   }
 
@@ -400,6 +427,23 @@ async function handle(req: Request): Promise<Response> {
   if (Math.random() < 0.02) {
     await db.from('verify_calls').delete().lt('at', new Date(Date.now() - 86_400_000).toISOString());
     await db.from('bug_runs').delete().lt('day', new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10));
+  }
+
+  if (propose) {
+    // un défi proposé : sa solution passe ses tests, son code de départ non ; il attend ensuite la relecture
+    const p = proposalCheck(body);
+    if (typeof p === 'string') return verdict('community', p);
+    const { count: pending } = await db.from('community_defis').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending');
+    if ((pending || 0) >= PROPOSAL_MAX_PENDING) return verdict('community', 'too_many');
+    try {
+      if (!(await passes(p.solution + '\n' + p.tests))) return verdict('community', 'solution_fails');
+      if (await passes(p.starter + '\n' + p.tests)) return verdict('community', 'starter_passes');
+    } catch (e) {
+      return json(502, { error: String(e) });
+    }
+    const { error } = await db.from('community_defis').insert({ user_id: user.id, lang, ...p });
+    if (error) return json(500, { error: 'enregistrement' });
+    return verdict('community', 'ok');
   }
 
   const raw = await siteText('course/' + lang + '/course.json');

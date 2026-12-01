@@ -340,6 +340,63 @@ $$;
 revoke all on function public.defi_records() from public;
 grant execute on function public.defi_records() to anon, authenticated;
 
+-- Défis proposés par les joueurs. La fonction « verify » les ajoute (statut « pending ») après avoir vérifié que
+-- la solution passe les tests et que le code de départ ne les passe pas. La propriétaire du site les relit dans le
+-- tableau de bord et passe le statut à « approved » (ou « rejected »). Le navigateur ne lit la table que par les
+-- fonctions ci-dessous : jamais la solution d'un défi.
+create table if not exists public.community_defis (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  lang        text not null check (lang in ('fr', 'en')),
+  title       text not null check (char_length(title) between 3 and 60),
+  description text not null check (char_length(description) between 10 and 600),
+  starter     text not null check (char_length(starter) <= 21000),
+  tests       text not null check (char_length(tests) <= 21000),
+  solution    text not null check (char_length(solution) <= 21000),
+  status      text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists community_defis_status on public.community_defis (status, lang);
+alter table public.community_defis enable row level security;
+revoke all on public.community_defis from anon, authenticated;
+
+-- Les défis approuvés d'une langue, du plus récent au plus ancien (sans la solution). L'auteur n'est nommé
+-- que s'il est inscrit au classement.
+drop function if exists public.community_list(text);
+create function public.community_list(lng text)
+returns table (id bigint, title text, description text, starter text, tests text, auteur text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.title, c.description, c.starter, c.tests,
+    (select f.pseudo from public.profiles f where f.user_id = c.user_id and f.in_ranking), c.created_at
+  from public.community_defis c
+  where c.status = 'approved' and c.lang = lng
+  order by c.created_at desc
+  limit 100;
+$$;
+revoke all on function public.community_list(text) from public;
+grant execute on function public.community_list(text) to anon, authenticated;
+
+-- Mes propositions et leur statut.
+drop function if exists public.my_proposals();
+create function public.my_proposals()
+returns table (id bigint, title text, status text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.title, c.status, c.created_at from public.community_defis c
+  where c.user_id = auth.uid()
+  order by c.created_at desc
+  limit 20;
+$$;
+revoke all on function public.my_proposals() from public;
+grant execute on function public.my_proposals() to authenticated;
+
 -- Saisons : un classement par mois, en trois ligues (0 Bronze, 1 Rouille, 2 Acier). L'XP de saison est celle des
 -- réussites vérifiées datées du mois (un défi amélioré compte au mois de l'amélioration). L'XP totale ne bouge pas.
 -- Le 1er du mois, close_season() fait monter les 3 premiers de chaque ligue et descendre les 3 derniers.

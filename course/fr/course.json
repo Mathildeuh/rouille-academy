@@ -318,6 +318,24 @@
         { "id": "donjon2", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2"], "title": "Étape 2 : le combat", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 1, "hint": "Un `loop` : incrémente les tours, `b.subir(a.attaque)`, si b est mort a gagne ; sinon `a.subir(b.attaque)`, si a est mort b gagne." },
         { "id": "donjon3", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2", "etape3"], "title": "Étape 3 : l'inventaire", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Vérifie `index < self.inventaire.len()`, puis `match self.inventaire.remove(index) { Objet::Potion(n) => { self.soigner(n); } ... }`." }
       ]
+    },
+    {
+      "id": "s2_minigrep", "kind": "project", "season": 2, "emoji": "🔎", "title": "Saison 2 : mini-grep", "lesson": "lessons/s2_minigrep.md",
+      "summary": "Un petit grep : chercher un motif, lire des options, afficher le résultat.",
+      "exercises": [
+        { "id": "minigrep1", "kind": "step", "package": "minigrep", "tests": ["etape1"], "title": "Étape 1 : chercher", "file": "projets/minigrep/src/lib.rs", "difficulty": 2, "after": 0, "hint": "Avec `texte.lines().enumerate()`, garde les lignes où `l.contains(motif)` et renvoie `(i + 1, l)`. Sans casse : compare `l.to_lowercase()` à `motif.to_lowercase()`." },
+        { "id": "minigrep2", "kind": "step", "package": "minigrep", "tests": ["etape1", "etape2"], "title": "Étape 2 : les options", "file": "projets/minigrep/src/lib.rs", "difficulty": 3, "after": 1, "hint": "Parcours les arguments : s'il commence par `-`, chaque lettre est une option (`match c { 'i' => …, autre => return Err(…) }`) ; sinon c'est le motif s'il n'y en a pas encore, sinon `TropDArguments`." },
+        { "id": "minigrep3", "kind": "step", "package": "minigrep", "tests": ["etape1", "etape2", "etape3"], "title": "Étape 3 : le résultat", "file": "projets/minigrep/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Garde une ligne si `trouve != config.inverse`. Avec `compter`, renvoie `lignes.len().to_string()` ; sinon `format!(\"{n}:{l}\")` ou la ligne, puis `.join(\"\\n\")`." }
+      ]
+    },
+    {
+      "id": "s2_chat", "kind": "project", "season": 2, "emoji": "💬", "title": "Saison 2 : le serveur de chat", "lesson": "lessons/s2_chat.md",
+      "summary": "Le cœur d'un serveur de discussion : commandes, pseudos, salons et routage des messages.",
+      "exercises": [
+        { "id": "chat1", "kind": "step", "package": "chat", "tests": ["etape1"], "title": "Étape 1 : les commandes", "file": "projets/chat/src/lib.rs", "difficulty": 2, "after": 0, "hint": "`ligne.trim()`, puis `strip_prefix('/')` : sans `/`, c'est un message. Sinon `split_once(' ')` sépare le nom de la commande de son argument, et un `match nom { \"nick\" => …, autre => Err(Inconnue(…)) }`." },
+        { "id": "chat2", "kind": "step", "package": "chat", "tests": ["etape1", "etape2"], "title": "Étape 2 : les clients", "file": "projets/chat/src/lib.rs", "difficulty": 3, "after": 1, "hint": "Un `struct Client { pseudo, salon }` dans une `BTreeMap<ClientId, Client>`, et un compteur pour le prochain numéro. Pour un pseudo pris : `self.clients.iter().any(|(id, c)| *id != client && c.pseudo == p)`." },
+        { "id": "chat3", "kind": "step", "package": "chat", "tests": ["etape1", "etape2", "etape3"], "title": "Étape 3 : le routage", "file": "projets/chat/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Fabrique d'abord la ligne `[salon] pseudo: texte`, puis filtre les clients du même salon dont l'id n'est pas le tien. Pour `/quit`, `self.clients.remove(&client)` rend le client parti : préviens ensuite son salon." }
+      ]
     }
   ],
   "defis": [

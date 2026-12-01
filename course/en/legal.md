@@ -22,6 +22,7 @@ An account is optional and lets you find your progress on several devices. We ke
 - your successes re-checked by the server and your challenge times, for the leaderboard. The code sent for that check is not kept;
 - your Daily bug games (day, start time, time taken), for today's leaderboard. They are deleted after 60 days;
 - if you turn on notifications: the subscription address your browser gives for notifications, the time you chose, your time zone and your language. Deleted when you turn them off, when the browser drops the subscription, or with your account;
+- the challenges you propose to the community (title, brief, code and solution). Once published, the title, brief and starter code are shown to everyone, with your nickname if you joined the leaderboard; your solution never is. Deleted with your account.
 - your best Rust golf code each week and its character count. If you joined the leaderboard, this code is shown to other players once the week is over. Deleted after a year.
 
 Nothing is posted on your GitHub or Discord account. This data is only used to run the service you asked for by signing in.

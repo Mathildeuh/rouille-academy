@@ -7,11 +7,19 @@ name = "calculatrice"
 version = "0.1.0"
 
 [[package]]
+name = "chat"
+version = "0.1.0"
+
+[[package]]
 name = "donjon"
 version = "0.1.0"
 
 [[package]]
 name = "exercises"
+version = "0.1.0"
+
+[[package]]
+name = "minigrep"
 version = "0.1.0"
 
 [[package]]

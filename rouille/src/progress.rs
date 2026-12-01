@@ -179,7 +179,9 @@ fn chapter_done(c: &Course, p: &Progress, id: &str) -> bool {
 
 /// Liste des badges : (id, débloqué).
 pub fn badges(c: &Course, p: &Progress) -> Vec<(&'static str, bool)> {
-    let done = c.exercises.iter().filter(|e| p.is_done(&e.id)).count();
+    // la Saison 2 ne compte pas dans les badges du parcours
+    let course: Vec<_> = c.exercises.iter().filter(|e| e.season < 2).collect();
+    let done = course.iter().filter(|e| p.is_done(&e.id)).count();
     let clean = c
         .exercises
         .iter()
@@ -194,7 +196,7 @@ pub fn badges(c: &Course, p: &Progress) -> Vec<(&'static str, bool)> {
     let projects: Vec<_> = c
         .chapters
         .iter()
-        .filter(|ch| ch.kind == "project")
+        .filter(|ch| ch.kind == "project" && ch.season < 2)
         .collect();
     let defis = &p.data["defis"];
     let defi_fast = c.defis.iter().any(|d| {
@@ -234,14 +236,16 @@ pub fn badges(c: &Course, p: &Progress) -> Vec<(&'static str, bool)> {
         ("speed", defi_fast),
         ("streak3", streak >= 3),
         ("streak7", streak >= 7),
-        ("complete", done == c.exercises.len() && done > 0),
+        ("complete", done == course.len() && done > 0),
     ]
 }
 
 pub fn stats(c: &Course, p: &Progress) -> Json {
     let xp = p.total_xp();
     let lvl = level_of(xp);
-    let done = c.exercises.iter().filter(|e| p.is_done(&e.id)).count();
+    let course = c.exercises.iter().filter(|e| e.season < 2);
+    let total = course.clone().count();
+    let done = course.filter(|e| p.is_done(&e.id)).count();
     let mut chapters = Json::obj();
     for ch in &c.chapters {
         let d = ch.exercises.iter().filter(|e| p.is_done(e)).count();
@@ -269,7 +273,7 @@ pub fn stats(c: &Course, p: &Progress) -> Json {
         .with("level_xp", LEVELS[lvl])
         .with("next_xp", LEVELS.get(lvl + 1).copied())
         .with("done", done)
-        .with("total", c.exercises.len())
+        .with("total", total)
         .with("streak", p.streak())
         .with("next", next_exercise(c, p))
         .with("chapters", chapters)

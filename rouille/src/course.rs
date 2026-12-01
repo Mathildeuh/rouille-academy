@@ -22,6 +22,8 @@ pub struct Exercise {
     pub hint: String,
     pub package: String,
     pub tests: Vec<String>,
+    /// 2 pour la Saison 2 (projets ouverts après la fin) : hors de la fin du parcours et des badges.
+    pub season: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -32,6 +34,7 @@ pub struct Chapter {
     pub emoji: String,
     pub exercises: Vec<String>,
     pub quiz_len: usize,
+    pub season: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -109,6 +112,7 @@ impl Course {
         let mut exercises = vec![];
         for ch in raw["chapters"].arr() {
             let cid = ch["id"].str_or("").to_string();
+            let season = ch["season"].u64_or(1) as u32;
             let mut ids = vec![];
             for e in ch["exercises"].arr() {
                 let kind = if e["kind"].str() == Some("step") {
@@ -130,6 +134,7 @@ impl Course {
                         .iter()
                         .filter_map(|t| t.str().map(String::from))
                         .collect(),
+                    season,
                 };
                 ids.push(ex.id.clone());
                 exercises.push(ex);
@@ -141,6 +146,7 @@ impl Course {
                 emoji: ch["emoji"].str_or("🦀").to_string(),
                 exercises: ids,
                 quiz_len: ch["quiz"].arr().len(),
+                season,
             });
         }
         let defis = raw["defis"]

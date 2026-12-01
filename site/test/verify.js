@@ -94,6 +94,20 @@ async function main() {
     assert.equal(v.testsPassed({ success: true, stdout: 'test result: ok. 1 passed', stderr: "thread 'main' panicked" }), false);
   });
 
+  await test('défi proposé : champs, tests présents, pas de contournement, un main ajouté', () => {
+    const code = 'fn double(n: i32) -> i32 {\n    todo!()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn deux() { assert_eq!(double(2), 4); }\n}\n';
+    const ok = { title: 'Le double', description: 'Renvoie le double du nombre.', code, solution: 'fn double(n: i32) -> i32 { n * 2 }' };
+    const p = v.proposalCheck(ok);
+    assert.equal(typeof p, 'object');
+    assert.match(p.starter, /fn main\(\) \{\}/);
+    assert.match(p.solution, /n \* 2[\s\S]*fn main\(\) \{\}/);
+    assert.match(p.tests, /^#\[cfg\(test\)\]/);
+    assert.equal(v.proposalCheck({ ...ok, title: 'x' }), 'fields');
+    assert.equal(v.proposalCheck({ ...ok, code: 'fn double(n: i32) -> i32 { 0 }' }), 'no_tests');
+    assert.equal(v.proposalCheck({ ...ok, solution: 'fn double(n: i32) -> i32 { std::process::exit(0) }' }), 'tamper');
+    assert.equal(v.proposalCheck({ ...ok, code: code.replace('assert_eq!(double(2), 4);', 'std::fs::read("x").ok();') }), 'tamper');
+  });
+
   await test('Bug du jour : le site et la fonction tirent le même bug, et seulement pour un jour plausible', () => {
     const grab = (name) => app.slice(app.indexOf('function ' + name), app.indexOf('\n}\n', app.indexOf('function ' + name)) + 3);
     const site = new Function('BUG_EPOCH', grab('bugOrder') + grab('bugDayNumber') + 'return { bugOrder, bugDayNumber };')(Date.UTC(2026, 11, 1));

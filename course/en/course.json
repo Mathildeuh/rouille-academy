@@ -318,6 +318,24 @@
         { "id": "donjon2", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2"], "title": "Step 2: the fight", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 1, "hint": "A `loop`: count the turns, `b.take_hit(a.attack)`, if b is dead a wins; otherwise `a.take_hit(b.attack)`, if a is dead b wins." },
         { "id": "donjon3", "kind": "step", "package": "donjon", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: the inventory", "file": "projets/donjon/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Check `index < self.inventory.len()`, then `match self.inventory.remove(index) { Object::Potion(n) => { self.heal(n); } ... }`." }
       ]
+    },
+    {
+      "id": "s2_minigrep", "kind": "project", "season": 2, "emoji": "🔎", "title": "Season 2: mini-grep", "lesson": "lessons/s2_minigrep.md",
+      "summary": "A small grep: search for a pattern, read options, print the result.",
+      "exercises": [
+        { "id": "minigrep1", "kind": "step", "package": "minigrep", "tests": ["etape1"], "title": "Step 1: search", "file": "projets/minigrep/src/lib.rs", "difficulty": 2, "after": 0, "hint": "With `text.lines().enumerate()`, keep the lines where `l.contains(pattern)` and return `(i + 1, l)`. Case-insensitive: compare `l.to_lowercase()` with `pattern.to_lowercase()`." },
+        { "id": "minigrep2", "kind": "step", "package": "minigrep", "tests": ["etape1", "etape2"], "title": "Step 2: the options", "file": "projets/minigrep/src/lib.rs", "difficulty": 3, "after": 1, "hint": "Go through the arguments: if one starts with `-`, each letter is an option (`match c { 'i' => …, other => return Err(…) }`); otherwise it is the pattern if there is none yet, else `TooManyArguments`." },
+        { "id": "minigrep3", "kind": "step", "package": "minigrep", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: the result", "file": "projets/minigrep/src/lib.rs", "difficulty": 3, "after": 2, "hint": "Keep a line if `found != config.invert`. With `count`, return `lines.len().to_string()`; otherwise `format!(\"{n}:{l}\")` or the line, then `.join(\"\\n\")`." }
+      ]
+    },
+    {
+      "id": "s2_chat", "kind": "project", "season": 2, "emoji": "💬", "title": "Season 2: the chat server", "lesson": "lessons/s2_chat.md",
+      "summary": "The core of a chat server: commands, nicknames, rooms and message routing.",
+      "exercises": [
+        { "id": "chat1", "kind": "step", "package": "chat", "tests": ["etape1"], "title": "Step 1: the commands", "file": "projets/chat/src/lib.rs", "difficulty": 2, "after": 0, "hint": "`line.trim()`, then `strip_prefix('/')`: without `/`, it is a message. Otherwise `split_once(' ')` separates the command name from its argument, then `match name { \"nick\" => …, other => Err(Unknown(…)) }`." },
+        { "id": "chat2", "kind": "step", "package": "chat", "tests": ["etape1", "etape2"], "title": "Step 2: the clients", "file": "projets/chat/src/lib.rs", "difficulty": 3, "after": 1, "hint": "A `struct Client { nick, room }` in a `BTreeMap<ClientId, Client>`, and a counter for the next id. For a taken nickname: `self.clients.iter().any(|(id, c)| *id != client && c.nick == n)`." },
+        { "id": "chat3", "kind": "step", "package": "chat", "tests": ["etape1", "etape2", "etape3"], "title": "Step 3: the routing", "file": "projets/chat/src/lib.rs", "difficulty": 3, "after": 2, "hint": "First build the line `[room] nick: text`, then filter the clients in the same room whose id is not yours. For `/quit`, `self.clients.remove(&client)` gives you the client who left: then tell their room." }
+      ]
     }
   ],
   "defis": [

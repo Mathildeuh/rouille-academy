@@ -692,6 +692,17 @@ function allExercises() {
   for (const ch of S.course.chapters) for (const e of ch.exercises || []) out.push(Object.assign({ chapter: ch.id }, e));
   return out;
 }
+/**
+ * Les niveaux du cours, sans la Saison 2 : la fin du parcours, le diplôme et les badges se comptent sur eux.
+ * La Saison 2 (projets ouverts, après la fin) rapporte de l'XP sans « défaire » un cours fini.
+ */
+function isSeason2(chapterId) {
+  const ch = S.course.chapters.find((c) => c.id === chapterId);
+  return !!ch && ch.season === 2;
+}
+function courseExercises() {
+  return allExercises().filter((e) => !isSeason2(e.chapter));
+}
 function isDone(id) {
   if (S.mode === 'static') return !!local.get('done', {})[id];
   return !!(S.stats && S.stats.progress && S.stats.progress.done && S.stats.progress.done[id]);
@@ -706,7 +717,7 @@ function dayKey(d) {
  * Les badges en ligne : les mêmes règles que la CLI (rouille/src/progress.rs).
  */
 function staticBadges(done, quiz, defis, streak) {
-  const playable = allExercises();
+  const playable = courseExercises();
   const isOk = (e) => done[e.id] !== undefined;
   const n = playable.filter(isOk).length;
   // Sans indice ni solution : l'XP complète a été gagnée.
@@ -715,7 +726,7 @@ function staticBadges(done, quiz, defis, streak) {
     const ch = S.course.chapters.find((c) => c.id === id);
     return !!ch && (ch.exercises || []).length > 0 && ch.exercises.every(isOk);
   };
-  const projectIds = S.course.chapters.filter((c) => c.kind === 'project').map((c) => c.id);
+  const projectIds = projects().map((c) => c.id);
   const quizChapters = S.course.chapters.filter((c) => (c.quiz || []).length);
   const perfect = (c) => quiz[c.id] !== undefined && quiz[c.id] >= c.quiz.length;
   const defs = S.course.defis || [];
@@ -771,7 +782,7 @@ function staticStats(always) {
   if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
   let streak = 0;
   while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
-  const all = allExercises();
+  const all = courseExercises();
   const playable = all;
   const next = all.find((e) => e.kind !== 'step' && !done[e.id]);
   const total = {};
@@ -1458,6 +1469,7 @@ function route() {
   if (page === 'golf') return pageGolf();
   if (page === 'boss' && arg) return pageBoss(arg);
   if (page === 'defis') return pageDefis();
+  if (page === 'communaute') return pageCommunity(arg);
   if (page === 'defi' && arg) return pageDefi(arg, parts[2], parts[3]);
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
@@ -1515,10 +1527,13 @@ function lessons() {
   return S.course.chapters.filter((c) => c.kind !== 'project');
 }
 function projects() {
-  return S.course.chapters.filter((c) => c.kind === 'project');
+  return S.course.chapters.filter((c) => c.kind === 'project' && c.season !== 2);
+}
+function season2() {
+  return S.course.chapters.filter((c) => c.season === 2);
 }
 function nextExercise() {
-  const all = allExercises();
+  const all = courseExercises();
   if (S.stats && S.stats.next) return all.find((e) => e.id === S.stats.next);
   return all.find((e) => e.kind !== 'step' && !isDone(e.id));
 }
@@ -1754,7 +1769,9 @@ function victory(e, r) {
   if (!r || !r.xp_gained) return;
   const s = r.stats || S.stats;
   const stars = starsFor(e);
-  const all = allExercises();
+  // la suite reste dans la même saison : la fin du cours mène à la page de fin, pas à la Saison 2
+  const s2 = season2().some((c) => (c.exercises || []).some((x) => x.id === e.id));
+  const all = s2 ? allExercises().filter((x) => isSeason2(x.chapter)) : courseExercises();
   const at = all.findIndex((x) => x.id === e.id);
   const next = all.slice(at + 1).find((x) => !isDone(x.id)) || all.find((x) => !isDone(x.id));
   const home = S.course.chapters.find((c) => (c.exercises || []).some((x) => x.id === e.id));
@@ -1802,13 +1819,13 @@ const RBE_URL = 'https://doc.rust-lang.org/rust-by-example/';
 
 /** Tous les niveaux du parcours (exercices et étapes de projet) sont réussis. */
 function pathComplete() {
-  const all = allExercises();
+  const all = courseExercises();
   return all.length > 0 && all.every((e) => isDone(e.id));
 }
 
 /** Les chiffres de fin de parcours, tous tirés de la progression du joueur. */
 function endFigures(s) {
-  const all = allExercises();
+  const all = courseExercises();
   const stars = all.reduce((n, e) => n + starsFor(e), 0);
   const badges = (s.badges || []);
   const days = S.mode === 'static' ? local.get('days', []) : ((s.progress && s.progress.days) || []);
@@ -1825,8 +1842,8 @@ function pageEnd() {
   const s = S.stats || (S.mode === 'static' ? staticStats(true) : null);
   if (!s) return pageHome();
   if (!pathComplete()) {
-    const left = allExercises().filter((e) => !isDone(e.id)).length;
-    const nx = nextExercise() || allExercises().find((e) => !isDone(e.id));
+    const left = courseExercises().filter((e) => !isDone(e.id)).length;
+    const nx = nextExercise() || courseExercises().find((e) => !isDone(e.id));
     app.innerHTML = '<div class="container page">' + pageHead(t('site.fin_todo_title'), esc(t('site.fin_todo', { n: left }))) +
       (nx ? '<a class="btn primary" href="#/c/' + esc(nx.chapter) + '/' + esc(nx.id) + '">' + esc(t('site.fin_continue')) + '</a>' : '') + '</div>';
     return;
@@ -1848,7 +1865,9 @@ function pageEnd() {
     '<div class="end-actions"><button class="btn primary" type="button" data-diploma>' + esc(t('site.diploma_btn')) + '</button>' +
     '<button class="btn" type="button" data-share>' + esc(t('site.fin_share')) + '</button></div></div></section>' +
     '<section class="end-next" aria-labelledby="end-next-h"><h2 id="end-next-h">' + esc(t('site.fin_next_title')) + '</h2><ul>' +
+    (season2().length ? '<li><a href="#/parcours">' + esc(t('s2.fin_next')) + '</a></li>' : '') +
     '<li><a href="#/defis">' + esc(t('site.fin_next_defis')) + '</a></li>' +
+    '<li><a href="#/communaute">' + esc(t('comm.fin_next')) + '</a></li>' +
     '<li><a href="' + BOOK_URL + '" rel="noopener">' + esc(t('site.fin_next_book')) + '</a></li>' +
     '<li><a href="' + RBE_URL + '" rel="noopener">' + esc(t('site.fin_next_rbe')) + '</a></li></ul></section></div>';
   $('[data-share]', app).addEventListener('click', () => shareEnd(s, f));
@@ -2336,9 +2355,17 @@ function pageHead(title, lead) {
   return '<div class="page-head"><h1 class="h-page">' + esc(title) + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + '</div>';
 }
 
+/** Après la ligne d'arrivée : la Saison 2, des projets ouverts et les défis de la communauté. */
+function season2Html() {
+  const chs = season2();
+  if (!chs.length) return '';
+  return '<section class="season2" aria-labelledby="s2-h"><div class="head"><h2 id="s2-h">' + esc(t('s2.title')) + '</h2><p class="lead">' + esc(t('s2.lead')) + '</p></div>' +
+    pathMap(chs) + '<p class="s2-community"><a class="btn" href="#/communaute">' + esc(t('comm.title')) + '</a></p></section>';
+}
+
 /** Le dernier repère de la carte : la ligne d'arrivée, ouverte quand tout est fini. */
 function finishLine() {
-  const left = allExercises().filter((e) => !isDone(e.id)).length;
+  const left = courseExercises().filter((e) => !isDone(e.id)).length;
   return '<div class="finish' + (left ? '' : ' won') + '"><h2>' + esc(t('site.fin_todo_title')) + '</h2>' +
     (left ? '<p class="muted">' + esc(t('site.fin_todo', { n: left })) + '</p>'
       : '<a class="btn primary" href="#/fin">' + esc(t('site.fin_go')) + '</a>') + '</div>';
@@ -2347,7 +2374,7 @@ function finishLine() {
 function pagePath() {
   app.innerHTML = '<div class="container page">' + pageHead(t('site.nav.path'), esc(t('site.path_lead'))) + pathMap(lessons()) +
     '<div class="head" style="margin-top:var(--section-gap-s)"><h2>' + esc(t('site.projects')) + '</h2><p class="lead">' + esc(t('site.projects_lead')) + '</p></div>' +
-    pathMap(projects()) + finishLine() + '</div>';
+    pathMap(projects()) + finishLine() + season2Html() + '</div>';
   scrollToHere();
 }
 
@@ -3735,7 +3762,9 @@ function pageDefis() {
       return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +
         '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
         '<span class="meta">' + (best !== undefined ? esc(t('site.best', { time: local.get('defis_ms', {})[d.id] !== undefined ? fmtMs(local.get('defis_ms', {})[d.id]) : fmtTime(best) })) : esc(t('site.difficulty', { n: d.difficulty }))) + '</span></a></li>';
-    }).join('') + '</ol></div>';
+    }).join('') + '</ol>' +
+    '<a class="well golf-card comm-card" href="#/communaute"><span><b>' + esc(t('comm.title')) + '</b><small>' + esc(t('comm.card')) + '</small></span>' +
+    '<span class="btn small">' + esc(t('comm.cta')) + '</span></a></div>';
 }
 
 /** Énoncé d'un défi : les commentaires en tête du fichier (sans la ligne de titre), en Markdown. */
@@ -3958,6 +3987,163 @@ async function pageDefi(id, ghostMs, ghostName) {
     };
     $('#dbar').append(bCheck, bQuit);
   };
+}
+
+// ------------------------------------------------------------------ défis de la communauté
+
+/**
+ * Des défis proposés par les joueurs : la fonction « verify » vérifie qu'ils tiennent debout (la solution passe
+ * les tests, le code de départ non), puis ils attendent une relecture avant d'apparaître ici. Pas de chrono ni
+ * d'XP : pour le plaisir et pour s'entraîner. Les réussites restent dans ce navigateur.
+ */
+let communityCache = { lang: '', at: 0, list: null };
+async function communityList() {
+  if (!accountEnabled() || !Account.sb) return null;
+  if (communityCache.list && communityCache.lang === S.lang && Date.now() - communityCache.at < 300000) return communityCache.list;
+  const { data, error } = await Account.sb.rpc('community_list', { lng: S.lang });
+  if (error || !Array.isArray(data)) return null;
+  communityCache = { lang: S.lang, at: Date.now(), list: data };
+  return data;
+}
+function communityDone() {
+  const c = local.get('community', {});
+  return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+}
+
+async function pageCommunity(arg) {
+  if (arg === 'proposer') return pagePropose();
+  if (arg) return pageCommunityDefi(arg);
+  app.innerHTML = '<div class="container page">' + pageHead(t('comm.title'), esc(t('comm.lead'))) +
+    '<ol class="menu defis" id="comm-list"><li><p class="muted">' + esc(t('site.loading')) + '</p></li></ol>' +
+    '<section class="well comm-propose" aria-labelledby="cp-h"><h2 id="cp-h">' + esc(t('comm.propose_title')) + '</h2>' +
+    '<p class="muted">' + esc(t('comm.propose_lead')) + '</p><div id="comm-mine"></div></section></div>';
+  const box = $('#comm-list');
+  const mine = $('#comm-mine');
+  if (!accountEnabled()) {
+    box.innerHTML = '<li><p class="muted">' + esc(t('comm.offline')) + '</p></li>';
+    mine.innerHTML = '';
+    return;
+  }
+  if (Account.ready) await Account.ready;
+  if (Account.user) {
+    mine.innerHTML = '<p><a class="btn primary" href="#/communaute/proposer">' + esc(t('comm.propose_cta')) + '</a></p>';
+    Account.sb.rpc('my_proposals').then(({ data }) => {
+      if (!Array.isArray(data) || !data.length || !$('#comm-mine')) return;
+      mine.insertAdjacentHTML('beforeend', '<h3>' + esc(t('comm.mine')) + '</h3><ul class="comm-mine">' + data.map((p) =>
+        '<li><span>' + esc(p.title) + '</span><small class="comm-status ' + esc(p.status) + '">' + esc(t('comm.status.' + (['pending', 'approved', 'rejected'].includes(p.status) ? p.status : 'pending'))) + '</small></li>').join('') + '</ul>');
+    });
+  } else {
+    mine.innerHTML = '<p class="muted">' + esc(t('comm.login')) + '</p>';
+  }
+  const list = await communityList();
+  if (!$('#comm-list')) return;
+  const done = communityDone();
+  box.innerHTML = !list ? '<li><p class="muted">' + esc(t('comm.error')) + '</p></li>'
+    : !list.length ? '<li><p class="muted">' + esc(t('comm.empty')) + '</p></li>'
+    : list.map((d) => '<li><a class="item" href="#/communaute/' + encodeURIComponent(d.id) + '"><span class="num">' + esc(t('comm.num', { n: d.id })) + '</span>' +
+      '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
+      '<span class="meta">' + esc(done[d.id] ? t('comm.solved') : d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</span></a></li>').join('');
+}
+
+async function pageCommunityDefi(id) {
+  app.innerHTML = loadingHtml();
+  const list = await communityList();
+  const d = (list || []).find((x) => String(x.id) === String(id));
+  if (!d) {
+    app.innerHTML = '<div class="container page"><p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p><p class="muted">' + esc(t('comm.missing')) + '</p></div>';
+    return;
+  }
+  app.innerHTML = '<div class="container page" id="comm"><p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p>' +
+    '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p>' +
+    '<p class="muted">' + esc(d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</p></div>' +
+    '<div class="defi-bar"><span class="row" id="cbar"></span></div><div class="split"><div id="ced"></div><div class="out" id="cout" aria-live="polite">' + esc(t('comm.help')) + '</div></div></div>';
+  const out = $('#cout');
+  const tests = String(d.tests || '');
+  const check = async () => {
+    out.innerHTML = esc(t('checking_defi'));
+    try {
+      const mine = splitTests(ed.value())[0];
+      const why = tamperReason(mine);
+      if (why) throw new Error(why);
+      const r = await execute(mine + '\n' + tests, true);
+      if (r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output)) {
+        const done = communityDone();
+        const first = !done[d.id];
+        done[d.id] = dayKey(new Date());
+        local.set('community', done);
+        out.classList.add('won');
+        out.innerHTML = '<div class="defi-end"><h2>' + esc(t('comm.won')) + '</h2><p class="muted">' + esc(t('comm.won_line')) + '</p>' +
+          '<div class="defi-end-actions"><a class="btn primary" href="#/communaute">' + esc(t('comm.all')) + '</a></div></div>';
+        if (first) confetti();
+        sfx('win');
+      } else {
+        out.classList.remove('won');
+        out.innerHTML = runOutputHtml(r);
+        sfx('ko');
+      }
+    } catch (e) {
+      out.textContent = e.message;
+    }
+  };
+  const ed = editor(String(d.starter || ''), check);
+  $('textarea', ed).setAttribute('aria-label', t('comm.code_label'));
+  $('#ced').appendChild(ed);
+  if (tests) {
+    $('#ced').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary><pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+  }
+  const b = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
+  b.onclick = check;
+  $('#cbar').append(b);
+}
+
+const PROPOSE_TEMPLATE = {
+  fr: '/// Renvoie le double de n.\nfn double(n: i32) -> i32 {\n    todo!()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn exemples() {\n        assert_eq!(double(2), 4);\n        assert_eq!(double(-3), -6);\n    }\n}\n',
+  en: '/// Returns twice n.\nfn double(n: i32) -> i32 {\n    todo!()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn examples() {\n        assert_eq!(double(2), 4);\n        assert_eq!(double(-3), -6);\n    }\n}\n',
+};
+
+async function pagePropose() {
+  app.innerHTML = '<div class="container page"><p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p>' +
+    pageHead(t('comm.propose_title'), esc(t('comm.propose_rules'))) + '<div id="prop"></div></div>';
+  if (Account.ready) await Account.ready;
+  const box = $('#prop');
+  if (!box) return;
+  if (!accountEnabled() || !Account.user) {
+    box.innerHTML = '<p class="muted">' + esc(t('comm.login')) + '</p>';
+    return;
+  }
+  const draft = local.get('propose', {});
+  box.innerHTML = '<form class="propose" novalidate>' +
+    '<label class="field"><span>' + esc(t('comm.f_title')) + '</span><input name="title" minlength="3" maxlength="60" required value="' + esc(draft.title || '') + '"></label>' +
+    '<label class="field"><span>' + esc(t('comm.f_desc')) + '</span><textarea name="description" minlength="10" maxlength="600" rows="3" required>' + esc(draft.description || '') + '</textarea></label>' +
+    '<div class="field"><span id="pc-l">' + esc(t('comm.f_code')) + '</span><div id="pc"></div></div>' +
+    '<div class="field"><span id="ps-l">' + esc(t('comm.f_solution')) + '</span><div id="ps"></div></div>' +
+    '<p><button class="btn primary" type="submit">' + esc(t('comm.send')) + '</button></p><div class="out" id="pout" aria-live="polite"></div></form>';
+  const form = $('form', box);
+  const code = editor(draft.code || PROPOSE_TEMPLATE[S.lang] || PROPOSE_TEMPLATE.fr, () => form.requestSubmit());
+  const sol = editor(draft.solution || '', () => form.requestSubmit());
+  $('textarea', code).setAttribute('aria-labelledby', 'pc-l');
+  $('textarea', sol).setAttribute('aria-labelledby', 'ps-l');
+  $('#pc', form).appendChild(code);
+  $('#ps', form).appendChild(sol);
+  const save = () => local.set('propose', { title: form.title.value, description: form.description.value, code: code.value(), solution: sol.value() });
+  form.addEventListener('input', save);
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const out = $('#pout', form);
+    const btn = $('button[type=submit]', form);
+    save();
+    btn.disabled = true;
+    out.textContent = t('comm.sending');
+    const r = await verifyOnServer({ action: 'propose', kind: 'community', id: 'new', title: form.title.value, description: form.description.value, code: code.value(), solution: sol.value() });
+    btn.disabled = false;
+    const reason = !r ? 'error' : r.valid ? 'ok' : String(r.reason || 'error');
+    const known = ['ok', 'fields', 'no_tests', 'tamper', 'too_many', 'solution_fails', 'starter_passes'];
+    out.innerHTML = '<div class="result ' + (reason === 'ok' ? 'ok' : 'warn') + '">' + esc(t('comm.r.' + (known.includes(reason) ? reason : 'error'))) + '</div>';
+    if (reason === 'ok') {
+      local.set('propose', {});
+      sfx('win');
+    }
+  });
 }
 
 // ------------------------------------------------------------------ bug du jour
