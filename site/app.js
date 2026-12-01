@@ -1155,7 +1155,7 @@ function renderNotif() {
     '<div class="notif-panel" id="notif-panel"><p class="notif-head">' + esc(t('notif.title')) + '</p>' +
     (list.length ? '<ul class="notif-list">' + list.map((n) => '<li' + (read.has(n.id) ? '' : ' class="new"') + '><a href="' + n.href + '">' + esc(n.text) + '</a></li>').join('') + '</ul>'
       : '<p class="notif-empty">' + esc(t('notif.empty')) + '</p>') +
-    (accountEnabled() && 'PushManager' in window ? '<p class="notif-foot"><a href="#/profil">' + esc(t('notif.push_link')) + '</a></p>' : '') + '</div>';
+    (accountEnabled() && 'PushManager' in window ? '<p class="notif-foot"><a href="#/profil/rappel">' + esc(t('notif.push_link')) + '</a></p>' : '') + '</div>';
   const btn = $('.notif-btn', box);
   btn.addEventListener('click', () => {
     const now = !box.classList.contains('open');
@@ -1354,7 +1354,7 @@ function route() {
   if (page === 'defi' && arg) return pageDefi(arg, parts[2], parts[3]);
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
-  if (page === 'profil') return pageProfile();
+  if (page === 'profil') return pageProfile(arg);
   if (page === 'classement') return pageRanking();
   if (page === 'fin') return pageEnd();
   if (page === 'confidentialite') return pageLegal();
@@ -2243,7 +2243,7 @@ function pagePath() {
   scrollToHere();
 }
 
-function pageProfile() {
+function pageProfile(focus) {
   if (!S.stats && S.mode !== 'static') return pageHome();
   // Le profil montre toujours TA progression, même à zéro (jamais les chiffres du cours).
   const stats = S.stats || staticStats(true);
@@ -2262,6 +2262,15 @@ function pageProfile() {
     ((stats.badges || []).length ? '<div class="head" style="margin-top:var(--space-3xl)"><h2>' + esc(t('badges')) +
       ' <small class="muted">' + stats.badges.filter((b) => b.unlocked).length + '/' + stats.badges.length + '</small></h2></div>' + badgesHtml(stats) : '') + '</div>';
   bindReminder(app);
+  // lien « Recevoir aussi un rappel hors du site » de la cloche : droit au réglage
+  if (focus === 'rappel') {
+    const f = $('[data-reminder]', app);
+    if (f) {
+      f.scrollIntoView({ block: 'center' });
+      const b = $('[data-push]', f) || $('input', f);
+      if (b) b.focus({ preventScroll: true });
+    }
+  }
   const row = h('<p class="postcard-row"></p>');
   row.appendChild(postcardButton(t('postcard.level'), t('level') + ' ' + stats.level + ' : ' + stats.level_title, t('postcard.level_line', { xp: stats.xp, done: stats.done, streak: stats.streak || 0 })));
   const sb = $('.streak-box', app);
