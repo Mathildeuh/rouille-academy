@@ -1038,3 +1038,9 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
   /* petit téléphone, invité : le bouton Connexion prend la place de la pastille d'XP (visible dans le profil) */
   .top-in:has(.acct-btn) .chip.xp { display: none; }
 }
+
+/* Installer l'app */
+.install-box, .install-done { padding: var(--space-lg); }
+.install-how { margin-top: 0; font-weight: 700; }
+.install-steps { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-xs); }
+.install-why { margin-top: var(--space-xl); padding-left: var(--space-lg); color: var(--color-muted); display: grid; gap: var(--space-2xs); }

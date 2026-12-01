@@ -1044,6 +1044,7 @@ function trackHeader() {
   new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px')).observe(top);
 }
 
+let lastHash = '';
 function renderHeader() {
   const cur = location.hash || '#/';
   const active = (href) => cur === href || cur.startsWith(href + '/') || (href === '#/defis' && (cur.startsWith('#/defi/') || cur === '#/golf')) || (href === '#/parcours' && cur.startsWith('#/c/'));
@@ -1083,6 +1084,9 @@ function renderHeader() {
     toast('<b>' + esc(t('streak.saved', { n: S.frozen })) + '</b>', 6000);
     S.frozen = 0;
   }
+  // une autre page : le panneau des notifications se referme
+  if ($('#notif') && lastHash !== cur) $('#notif').classList.remove('open');
+  lastHash = cur;
   renderNotif();
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="lang-btn acct-btn" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
@@ -1116,6 +1120,60 @@ const BELL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
  * classement. Une notification lue ne revient pas ; le lendemain, celles du jour reviennent.
  */
 let rankNotice = null; // { rang, devant } : demandé une fois par visite
+
+// ------------------------------------------------------------------ installer l'app
+
+/**
+ * Le site s'installe comme une app (manifest.webmanifest) : plein écran, une icône, et sur iPhone c'est la
+ * seule façon de recevoir les notifications. Android propose l'installation (beforeinstallprompt) ; sur
+ * iPhone il faut passer par le bouton Partager de Safari.
+ */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  installPrompt = ev;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  local.set('installed', true);
+});
+function isInstalled() {
+  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || local.get('installed', false) === true;
+}
+function isIos() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+/** Un téléphone ou une tablette, pas encore installé : c'est à eux qu'on le propose. */
+function canInstall() {
+  return S.mode === 'static' && !isInstalled() && matchMedia('(pointer: coarse)').matches;
+}
+function weekKey(d = new Date()) {
+  return String(Math.floor((d.getTime() - Date.UTC(2026, 10, 30)) / (7 * 864e5)));
+}
+function pageInstall() {
+  const ios = isIos();
+  const done = isInstalled();
+  const steps = ios ? ['install.ios1', 'install.ios2', 'install.ios3'] : ['install.android1', 'install.android2'];
+  app.innerHTML = '<div class="container page install">' + pageHead(t('install.title'), esc(t('install.lead'))) +
+    (done ? '<p class="well install-done">' + esc(t('install.done')) + '</p>'
+      : '<section class="well install-box">' +
+        (!ios ? '<p><button class="btn primary" type="button" data-install' + (installPrompt ? '' : ' hidden') + '>' + esc(t('install.button')) + '</button></p>' : '') +
+        '<p class="install-how">' + esc(t(ios ? 'install.ios_how' : 'install.android_how')) + '</p>' +
+        '<ol class="install-steps">' + steps.map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ol></section>') +
+    '<ul class="install-why"><li>' + esc(t('install.why1')) + '</li><li>' + esc(t('install.why2')) + '</li><li>' + esc(t('install.why3')) + '</li></ul></div>';
+  const b = $('[data-install]', app);
+  if (b) {
+    b.addEventListener('click', async () => {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      installPrompt = null;
+      if (outcome === 'accepted') { local.set('installed', true); pageInstall(); renderNotif(); }
+    });
+    // l'invitation d'Android peut arriver après l'affichage de la page
+    if (!installPrompt) window.addEventListener('beforeinstallprompt', () => { if ($('[data-install]')) $('[data-install]').hidden = false; }, { once: true });
+  }
+}
 function notifications() {
   const out = [];
   const today = dayKey(new Date());
@@ -1131,6 +1189,7 @@ function notifications() {
   if (g && !golfBest(g.week)) out.push({ id: 'golf:' + g.week, href: '#/golf', text: t('notif.golf', { n: g.week, title: g.defi.title }) });
   if (g && g.week > 1 && golfBest(g.week - 1)) out.push({ id: 'golfres:' + (g.week - 1), href: '#/golf', text: t('notif.golf_open', { n: g.week - 1 }) });
   if (accountEnabled() && new Date().getDate() <= 3) out.push({ id: 'season:' + today.slice(0, 7), href: '#/classement', text: t('notif.season') });
+  if (canInstall()) out.push({ id: 'install:' + weekKey(), href: '#/installer', text: t(isIos() ? 'notif.install_ios' : 'notif.install') });
   const seen = local.get('rank_seen', 0);
   if (rankNotice && seen && rankNotice.rang > seen) {
     out.push({ id: 'rank:' + rankNotice.rang + ':' + (rankNotice.devant || ''), href: '#/classement',
@@ -1355,6 +1414,7 @@ function route() {
   if (page === 'playground') return pagePlayground();
   if (page === 'erreurs') return pageErrors();
   if (page === 'profil') return pageProfile(arg);
+  if (page === 'installer') return pageInstall();
   if (page === 'classement') return pageRanking();
   if (page === 'fin') return pageEnd();
   if (page === 'confidentialite') return pageLegal();

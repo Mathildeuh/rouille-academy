@@ -585,5 +585,21 @@
   "notif.rank_passed": "{pseudo} t’a dépassé : tu es maintenant {n}e au classement.",
   "notif.rank_down": "Tu as perdu une place : tu es maintenant {n}e au classement.",
   "notif.push_link": "Recevoir aussi un rappel hors du site",
-  "push.done_on_test": "C'est noté : une notification chaque jour vers {hour} si le Bug du jour t'attend encore. Une notification de test vient de partir."
+  "push.done_on_test": "C'est noté : une notification chaque jour vers {hour} si le Bug du jour t'attend encore. Une notification de test vient de partir.",
+  "notif.install": "Installe Rouille Academy sur ton téléphone : plein écran, et le Bug du jour à portée de pouce.",
+  "notif.install_ios": "Installe Rouille Academy sur ton iPhone : c'est ce qui permet de recevoir les notifications.",
+  "install.title": "Installer l'app",
+  "install.lead": "Rouille Academy s'installe comme une app, sans passer par un magasin d'applications. Ta progression reste la même.",
+  "install.button": "Installer Rouille Academy",
+  "install.android_how": "Si le bouton n'apparaît pas, passe par le menu du navigateur :",
+  "install.android1": "Ouvre le menu (les trois points en haut à droite).",
+  "install.android2": "Choisis « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+  "install.ios_how": "Sur iPhone et iPad, dans Safari :",
+  "install.ios1": "Touche le bouton Partager (le carré avec une flèche vers le haut).",
+  "install.ios2": "Choisis « Sur l'écran d'accueil ».",
+  "install.ios3": "Touche « Ajouter », puis ouvre Rouille Academy depuis son icône.",
+  "install.done": "C'est déjà installé : tu utilises l'app. Tu peux activer les notifications depuis ton profil.",
+  "install.why1": "Plein écran, sans la barre d'adresse.",
+  "install.why2": "Une icône sur l'écran d'accueil, pour le Bug du jour en un geste.",
+  "install.why3": "Les notifications du Bug du jour (sur iPhone, seulement une fois l'app installée)."
 }
