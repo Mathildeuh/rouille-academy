@@ -102,6 +102,20 @@ La fonction utilise la clé de service que Supabase lui fournit sur ses propres 
 
 Une fois la fonction en place, chacun peut faire compter ses réussites passées depuis la page du classement (bouton « Faire compter mes réussites passées ») : le site renvoie le code gardé dans ce navigateur, exercice par exercice. Les réussites faites dans VS Code ou en ligne de commande ne comptent qu'une fois refaites sur le site.
 
+### Notifications push
+
+Un joueur connecté peut demander une notification chaque jour (profil, ou fin du Bug du jour), à l'heure choisie. Le rappel ne part que si le Bug du jour n'est pas encore joué ce jour-là, au plus une fois par jour. Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil.
+
+1. Génère une paire de clés : `npx web-push generate-vapid-keys`.
+2. Mets-les en secrets : `supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=…`.
+3. Déploie la fonction, sans vérification de jeton (la tâche horaire l'appelle sans compte ; un appel en trop n'envoie rien de plus) : `supabase functions deploy push --no-verify-jwt`.
+4. Ré-exécute `supabase/schema.sql` (table `push_subs`), puis programme l'appel horaire dans le **SQL Editor**, en remplaçant `<ref>` par l'identifiant du projet :
+
+```sql
+create extension if not exists pg_net;
+select cron.schedule('rouille-push', '0 * * * *', $$select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/push', body := '{"action":"tick"}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb)$$);
+```
+
 ## Sécurité
 
 - **Aucun secret dans le dépôt.** Seules l'URL du projet et la clé « anon » sont publiques. Les secrets OAuth de GitHub et Discord restent dans Supabase. La clé `service_role` n'est jamais dans le dépôt ni dans le navigateur : seule la fonction `verify` s'en sert, sur les serveurs de Supabase.

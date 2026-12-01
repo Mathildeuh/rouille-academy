@@ -3833,8 +3833,11 @@ function downloadReminder(hhmm) {
   toast(esc(t('reminder.done', { time: hh + ':' + mm })));
 }
 function reminderHtml() {
-  return '<form class="reminder" data-reminder><label>' + esc(t('reminder.label')) + ' <input type="time" name="at" value="' + esc(local.get('reminder_at', '18:00')) + '" required></label>' +
-    '<button class="btn" type="submit">' + esc(t('reminder.button')) + '</button><small class="muted">' + esc(t('reminder.note')) + '</small></form>';
+  const push = pushSupported() && accountEnabled();
+  return '<form class="reminder" data-reminder><label>' + esc(t('reminder.label')) + ' <input type="time" name="at" value="' + esc(local.get('reminder_at', '18:00')) + '" step="3600" required></label>' +
+    (push ? '<button class="btn primary" type="button" data-push>' + esc(t(local.get('push_on', false) ? 'push.off' : 'push.on')) + '</button>' : '') +
+    '<button class="btn" type="submit">' + esc(t('reminder.button')) + '</button>' +
+    '<small class="muted" data-push-msg aria-live="polite">' + esc(push ? t(local.get('push_on', false) ? 'push.note_on' : 'push.note') : t('reminder.note')) + '</small></form>';
 }
 function bindReminder(root) {
   const f = $('[data-reminder]', root);
@@ -3845,6 +3848,65 @@ function bindReminder(root) {
     local.set('reminder_at', at);
     downloadReminder(at);
   });
+  const b = $('[data-push]', f);
+  if (b) {
+    b.addEventListener('click', () => togglePush(b, f));
+    // notifications déjà actives : la nouvelle heure part tout de suite au serveur
+    f.elements.at.addEventListener('change', () => { if (local.get('push_on', false)) togglePush(b, f, true); });
+  }
+}
+
+// ------------------------------------------------------------------ notifications push
+
+/**
+ * Un rappel chaque jour, à l'heure choisie, si le Bug du jour n'est pas encore joué. Il faut un compte : la
+ * fonction Supabase « push » garde l'abonnement de ce navigateur et l'heure (voir supabase/functions/push).
+ * Sur iPhone, le site doit d'abord être ajouté à l'écran d'accueil.
+ */
+function pushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && S.mode === 'static';
+}
+function b64ToBytes(s) {
+  const b = atob((s + '='.repeat((4 - (s.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+async function togglePush(btn, form, update = false) {
+  const msg = $('[data-push-msg]', form);
+  const say = (key, args) => { if (msg) msg.textContent = t(key, args); };
+  await Account.ready;
+  if (!Account.sb || !Account.user) return say('push.need_account');
+  btn.disabled = true;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription();
+    if (local.get('push_on', false) && !update) {
+      if (old) {
+        await Account.sb.functions.invoke('push', { body: { action: 'unsubscribe', endpoint: old.endpoint } });
+        await old.unsubscribe();
+      }
+      local.set('push_on', false);
+      btn.textContent = t('push.on');
+      return say('push.done_off');
+    }
+    if ((await Notification.requestPermission()) !== 'granted') return say('push.denied');
+    const { data: k, error: ke } = await Account.sb.functions.invoke('push', { body: { action: 'key' } });
+    if (ke || !k || typeof k.key !== 'string') return say('push.unavailable');
+    const sub = old || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(k.key) });
+    const at = form.elements.at.value || '18:00';
+    local.set('reminder_at', at);
+    const hour = Number(at.split(':')[0]) || 0;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const { error } = await Account.sb.functions.invoke('push', { body: { action: 'subscribe', sub: sub.toJSON(), hour, tz, lang: S.lang } });
+    if (error) return say('push.unavailable');
+    local.set('push_on', true);
+    btn.textContent = t('push.off');
+    say('push.done_on', { hour: String(hour).padStart(2, '0') + ':00' });
+  } catch (e) {
+    say('push.unavailable');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function bugSolution(id) {

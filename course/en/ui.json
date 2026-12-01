@@ -562,5 +562,14 @@
   "golf.board_empty": "Nobody has played this week yet.",
   "golf.last_week": "Last week",
   "golf.last_week_lead": "The week is over: solutions are open. Read how the others did it.",
-  "golf.see_code": "See the code"
+  "golf.see_code": "See the code",
+  "push.on": "Notify me every day",
+  "push.off": "Stop notifications",
+  "push.note": "A notification at that time if you haven't played the daily bug yet. Otherwise, the calendar file gives a reminder without an account.",
+  "push.note_on": "Notifications are on for this browser. If you change the time, it updates by itself.",
+  "push.need_account": "Sign in to get notifications: the server needs to know when to remind you.",
+  "push.denied": "Notifications are blocked for this site: allow them in your browser settings.",
+  "push.unavailable": "Notifications are not available right now. The calendar file still works.",
+  "push.done_on": "Done: a notification every day around {hour} if the daily bug is still waiting.",
+  "push.done_off": "Notifications stopped for this browser."
 }

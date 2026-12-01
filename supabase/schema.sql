@@ -158,6 +158,24 @@ create table if not exists public.golf_entries (
 alter table public.golf_entries enable row level security;
 revoke all on public.golf_entries from anon, authenticated;
 
+-- Notifications push : un abonnement par navigateur, écrit et lu seulement par la fonction « push ».
+-- L'adresse ne peut être que celle d'un service de push de navigateur. Effacé avec le compte, ou quand le
+-- service répond que l'abonnement n'existe plus.
+create table if not exists public.push_subs (
+  endpoint   text primary key check (length(endpoint) <= 1000 and endpoint ~ '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com|web\.push\.apple\.com)/'),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  p256dh     text not null check (length(p256dh) <= 200),
+  auth       text not null check (length(auth) <= 100),
+  hour       smallint not null check (hour between 0 and 23),
+  tz         text not null check (length(tz) <= 64),
+  lang       text not null check (lang in ('fr', 'en')),
+  last_sent  date,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_user on public.push_subs (user_id);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+
 -- Garde-fou contre les abus : la fonction compte les vérifications de chaque compte.
 create table if not exists public.verify_calls (
   user_id uuid not null references auth.users (id) on delete cascade,

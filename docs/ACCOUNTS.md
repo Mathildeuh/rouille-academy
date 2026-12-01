@@ -102,6 +102,20 @@ The function uses the service key that Supabase provides on its own servers: it 
 
 Once the function is live, anyone can count their past successes from the leaderboard page ("Count my past successes" button): the site resends the code kept in that browser, exercise by exercise. Successes made in VS Code or on the command line only count once redone on the site.
 
+### Push notifications
+
+A signed-in player can ask for a notification every day (profile, or the end of the daily bug), at the time they choose. It is only sent if the daily bug has not been played yet that day, at most once a day. On iPhone, the site must first be added to the home screen.
+
+1. Generate a key pair: `npx web-push generate-vapid-keys`.
+2. Store them as secrets: `supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=…`.
+3. Deploy the function without token checks (the hourly job calls it without an account; an extra call sends nothing more): `supabase functions deploy push --no-verify-jwt`.
+4. Re-run `supabase/schema.sql` (table `push_subs`), then schedule the hourly call in the **SQL Editor**, replacing `<ref>` with the project id:
+
+```sql
+create extension if not exists pg_net;
+select cron.schedule('rouille-push', '0 * * * *', $$select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/push', body := '{"action":"tick"}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb)$$);
+```
+
 ## Security
 
 - **No secret in the repository.** Only the project URL and the "anon" key are public. The GitHub and Discord OAuth secrets stay in Supabase. The `service_role` key is never in the repository or the browser: only the `verify` function uses it, on Supabase's servers.

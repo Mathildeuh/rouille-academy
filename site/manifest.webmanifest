@@ -1,0 +1,19 @@
+{
+  "name": "Rouille Academy",
+  "short_name": "Rouille",
+  "description": "Apprends Rust en jouant : leçons, exercices, défis et le Bug du jour.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#16131b",
+  "theme_color": "#16131b",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

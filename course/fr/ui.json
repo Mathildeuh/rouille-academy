@@ -562,5 +562,14 @@
   "golf.board_empty": "Personne n'a encore joué cette semaine.",
   "golf.last_week": "Semaine dernière",
   "golf.last_week_lead": "La semaine est finie : les solutions sont ouvertes. Lis comment les autres ont fait.",
-  "golf.see_code": "Voir le code"
+  "golf.see_code": "Voir le code",
+  "push.on": "Me prévenir chaque jour",
+  "push.off": "Arrêter les notifications",
+  "push.note": "Une notification à cette heure-là si tu n'as pas encore joué au Bug du jour. Sinon, le fichier d'agenda fait un rappel sans compte.",
+  "push.note_on": "Notifications activées sur ce navigateur. Si tu changes l'heure, elle est mise à jour toute seule.",
+  "push.need_account": "Connecte-toi pour recevoir les notifications : le serveur doit savoir quand te prévenir.",
+  "push.denied": "Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.",
+  "push.unavailable": "Les notifications ne sont pas disponibles pour l'instant. Le fichier d'agenda marche toujours.",
+  "push.done_on": "C'est noté : une notification chaque jour vers {hour} si le Bug du jour t'attend encore.",
+  "push.done_off": "Notifications arrêtées sur ce navigateur."
 }
