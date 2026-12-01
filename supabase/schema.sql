@@ -457,7 +457,7 @@ as $$
   order by c.created_at desc
   limit 20;
 $$;
-revoke all on function public.my_proposals() from public;
+revoke all on function public.my_proposals() from public, anon;
 grant execute on function public.my_proposals() to authenticated;
 
 -- ------------------------------------------------------------------ duels
