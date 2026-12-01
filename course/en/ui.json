@@ -571,5 +571,18 @@
   "push.denied": "Notifications are blocked for this site: allow them in your browser settings.",
   "push.unavailable": "Notifications are not available right now. The calendar file still works.",
   "push.done_on": "Done: a notification every day around {hour} if the daily bug is still waiting.",
-  "push.done_off": "Notifications stopped for this browser."
+  "push.done_off": "Notifications stopped for this browser.",
+  "notif.label": "Notifications",
+  "notif.label_new": "Notifications: {n} new",
+  "notif.title": "What's new",
+  "notif.empty": "Nothing new for now. Come back tomorrow for the next daily bug.",
+  "notif.bug": "Daily bug #{n} is here: five minutes to fix it.",
+  "notif.streak": "Your {n}-day streak is waiting: play today to keep it.",
+  "notif.review": "Ferris remembers: {n} exercise(s) to review today.",
+  "notif.golf": "Rust golf, week {n}: {title}. Shortest wins.",
+  "notif.golf_open": "Week {n}'s golf is over: everyone's solutions are open.",
+  "notif.season": "New season: this month's leaderboard starts from zero.",
+  "notif.rank_passed": "{pseudo} passed you: you are now #{n} on the leaderboard.",
+  "notif.rank_down": "You lost a place: you are now #{n} on the leaderboard.",
+  "notif.push_link": "Also get a reminder outside the site"
 }

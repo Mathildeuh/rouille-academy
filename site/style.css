@@ -102,8 +102,8 @@ nav#nav a[aria-current="page"] { background: var(--color-accent); color: var(--c
 .top .acct-btn { padding: 0 var(--space-md); background-color: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
 .top .acct-btn:hover { background: var(--color-accent-2); color: var(--color-accent-ink); border-color: var(--color-accent-2); }
 .lang-btn .short { display: none; }
-@media (max-width: 40rem) {
-  /* téléphone : un seul bouton « Réglages » ouvre son, thème et langue */
+@media (max-width: 66rem) {
+  /* téléphone et tablette : un seul bouton « Réglages » ouvre son, thème et langue (place pour la cloche) */
   .lang .lang-more { display: inline-flex; }
   .lang-menu { display: none; position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); gap: var(--space-xs); padding: var(--space-xs); background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 4px 4px 0 var(--color-accent-2); }
   .lang.open .lang-menu { display: flex; }
@@ -494,7 +494,7 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
 @keyframes fall { to { transform: translateY(110dvh) rotate(540deg); } }
 
 /* ---------- responsive ---------- */
-@media (max-width: 60rem) {
+@media (max-width: 66rem) {
   :root { --nav-h: 104px; --editor-h: 360px; }
   .hero { padding-block: var(--space-2xl) var(--space-xl); }
   .hero-grid, .live-in, .side-rows, .home-local, .split { grid-template-columns: minmax(0, 1fr); }
@@ -548,7 +548,7 @@ dialog.vs-help { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height
 .chip-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-ic { flex: none; }
 @media (max-width: 84rem) { .me .chip.who { justify-content: center; min-width: 40px; padding: 0 var(--space-2xs); } }
-@media (max-width: 60rem) { .me .chip.guest { justify-content: center; min-width: 40px; padding: 0 var(--space-2xs); } }
+@media (max-width: 66rem) { .me .chip.guest { justify-content: center; min-width: 40px; padding: 0 var(--space-2xs); } }
 dialog.login { width: min(30rem, calc(100% - 2 * var(--space-md))); padding: var(--space-xl); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 8px 8px 0 var(--color-accent); }
 dialog.login::backdrop { background: color-mix(in oklab, var(--color-shade) 80%, transparent); }
 dialog.login h2 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
@@ -589,7 +589,7 @@ dialog.login .note { font-size: var(--text-sm); margin-bottom: var(--space-lg); 
 .file-btn:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .login-guest { display: grid; gap: var(--space-sm); justify-items: start; padding-top: var(--space-md); margin-bottom: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 .login-guest p { color: var(--color-ink-2); font-size: var(--text-sm); }
-@media (max-width: 60rem) {
+@media (max-width: 66rem) {
   .me .chip.guest .chip-txt { display: none; }
 }
 
@@ -1014,3 +1014,27 @@ dialog.victory .note { margin-inline: auto; margin-bottom: var(--space-md); }
 .golf-code { grid-column: 1 / -1; }
 .golf-code summary { cursor: pointer; font-weight: 700; }
 .golf-code summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Notifications dans le site : la cloche et son panneau */
+.notif { position: relative; }
+.notif-btn .notif-count { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 var(--space-2xs); display: grid; place-items: center; border-radius: 10px; background: var(--color-accent-2); color: var(--color-accent-ink); font-size: var(--text-xs); font-weight: 700; line-height: 1; }
+.notif.open .notif-btn { background: var(--color-accent-2); color: var(--color-accent-ink); border-color: var(--color-accent-2); }
+.notif-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.notif-panel { display: none; position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); width: 22rem; max-width: calc(100dvi - 2 * var(--space-md)); padding: var(--space-sm); background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: 4px 4px 0 var(--color-accent-2); }
+.notif.open .notif-panel { display: block; }
+.notif-head { margin: 0 0 var(--space-xs); font-weight: 700; }
+.notif-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+.notif-list a { display: block; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); color: var(--color-ink); text-decoration: none; font-size: var(--text-sm); border-left: 3px solid transparent; }
+.notif-list .new a { border-left-color: var(--color-accent-2); background: var(--color-paper-3); }
+.notif-list a:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.notif-list a:focus-visible, .notif-foot a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.notif-empty { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.notif-foot { margin: var(--space-sm) 0 0; font-size: var(--text-sm); }
+@media (max-width: 40rem) {
+  /* téléphone : le panneau prend la largeur de l'écran, sous la première ligne de l'en-tête */
+  .notif-panel { position: fixed; top: 3.5rem; left: var(--space-sm); right: var(--space-sm); width: auto; max-width: none; }
+}
+@media (max-width: 26rem) {
+  /* petit téléphone, invité : le bouton Connexion prend la place de la pastille d'XP (visible dans le profil) */
+  .top-in:has(.acct-btn) .chip.xp { display: none; }
+}

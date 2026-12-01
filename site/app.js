@@ -1083,6 +1083,7 @@ function renderHeader() {
     toast('<b>' + esc(t('streak.saved', { n: S.frozen })) + '</b>', 6000);
     S.frozen = 0;
   }
+  renderNotif();
   $('#acct').innerHTML = canLogin && !local.get('guest', false) ? '<button class="lang-btn acct-btn" type="button" data-login>' + esc(t('site.login')) + '</button>' : '';
   const lang = $('#lang');
   requestAnimationFrame(fitHeader);
@@ -1102,6 +1103,89 @@ function renderHeader() {
     lang.querySelector('[data-lang]').addEventListener('click', (ev) => setLang(ev.currentTarget.dataset.lang));
     lang.querySelector('[data-sound-toggle]').addEventListener('click', toggleSound);
     lang.querySelector('[data-theme-toggle]').addEventListener('click', toggleTheme);
+  }
+}
+
+const BELL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>';
+
+// ------------------------------------------------------------------ notifications dans le site
+
+/**
+ * La cloche de l'en-tête : ce qui est nouveau pour le joueur, calculé à chaque page à partir de ce que le
+ * navigateur sait déjà (Bug du jour, série, révisions, golf, saison) et, avec un compte, de sa place au
+ * classement. Une notification lue ne revient pas ; le lendemain, celles du jour reviennent.
+ */
+let rankNotice = null; // { rang, devant } : demandé une fois par visite
+function notifications() {
+  const out = [];
+  const today = dayKey(new Date());
+  const bt = bugToday();
+  const rec = bt ? bugRecord(bt.day) : null;
+  if (bt && !(rec && rec.done)) out.push({ id: 'bug:' + today, href: '#/bug', text: t('notif.bug', { n: bt.n }) });
+  const streak = S.stats ? S.stats.streak || 0 : 0;
+  const played = S.mode !== 'static' || local.get('days', []).includes(today);
+  if (streak > 0 && !played) out.push({ id: 'streak:' + today, href: '#/bug', text: t('notif.streak', { n: streak }) });
+  const due = dueReviews().length;
+  if (due) out.push({ id: 'review:' + today + ':' + due, href: '#/revision', text: t('notif.review', { n: due }) });
+  const g = golfToday();
+  if (g && !golfBest(g.week)) out.push({ id: 'golf:' + g.week, href: '#/golf', text: t('notif.golf', { n: g.week, title: g.defi.title }) });
+  if (g && g.week > 1 && golfBest(g.week - 1)) out.push({ id: 'golfres:' + (g.week - 1), href: '#/golf', text: t('notif.golf_open', { n: g.week - 1 }) });
+  if (accountEnabled() && new Date().getDate() <= 3) out.push({ id: 'season:' + today.slice(0, 7), href: '#/classement', text: t('notif.season') });
+  const seen = local.get('rank_seen', 0);
+  if (rankNotice && seen && rankNotice.rang > seen) {
+    out.push({ id: 'rank:' + rankNotice.rang + ':' + (rankNotice.devant || ''), href: '#/classement',
+      text: rankNotice.devant ? t('notif.rank_passed', { pseudo: rankNotice.devant, n: rankNotice.rang }) : t('notif.rank_down', { n: rankNotice.rang }) });
+  }
+  return out;
+}
+function notifRead() {
+  const r = local.get('notif_read', []);
+  return Array.isArray(r) ? r : [];
+}
+function renderNotif() {
+  const box = $('#notif');
+  if (!box) return;
+  const list = notifications();
+  const read = new Set(notifRead());
+  const fresh = list.filter((n) => !read.has(n.id)).length;
+  const open = box.classList.contains('open');
+  box.innerHTML = '<button type="button" class="lang-btn notif-btn" aria-expanded="' + open + '" aria-controls="notif-panel" aria-label="' +
+    esc(fresh ? t('notif.label_new', { n: fresh }) : t('notif.label')) + '" title="' + esc(t('notif.label')) + '">' + BELL +
+    (fresh ? '<span class="notif-count" aria-hidden="true">' + fresh + '</span>' : '') + '</button>' +
+    '<div class="notif-panel" id="notif-panel"><p class="notif-head">' + esc(t('notif.title')) + '</p>' +
+    (list.length ? '<ul class="notif-list">' + list.map((n) => '<li' + (read.has(n.id) ? '' : ' class="new"') + '><a href="' + n.href + '">' + esc(n.text) + '</a></li>').join('') + '</ul>'
+      : '<p class="notif-empty">' + esc(t('notif.empty')) + '</p>') +
+    (accountEnabled() && 'PushManager' in window ? '<p class="notif-foot"><a href="#/profil">' + esc(t('notif.push_link')) + '</a></p>' : '') + '</div>';
+  const btn = $('.notif-btn', box);
+  btn.addEventListener('click', () => {
+    const now = !box.classList.contains('open');
+    box.classList.toggle('open', now);
+    btn.setAttribute('aria-expanded', String(now));
+    if (now) {
+      // ouvert = lu : le compteur s'efface, les nouvelles restent marquées jusqu'à la fermeture
+      local.set('notif_read', [...new Set([...notifRead(), ...list.map((n) => n.id)])].slice(-200));
+      const c = $('.notif-count', btn);
+      if (c) c.remove();
+      btn.setAttribute('aria-label', t('notif.label'));
+    } else renderNotif();
+  });
+  box.querySelectorAll('.notif-panel a').forEach((a) => a.addEventListener('click', () => box.classList.remove('open')));
+  if (!box.dataset.bound) {
+    box.dataset.bound = '1';
+    document.addEventListener('click', (ev) => { if (box.classList.contains('open') && !box.contains(ev.target)) { box.classList.remove('open'); renderNotif(); } });
+    box.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && box.classList.contains('open')) { box.classList.remove('open'); renderNotif(); $('.notif-btn', box).focus(); } });
+  }
+  if (rankNotice === null && accountEnabled()) {
+    rankNotice = false;
+    Account.ready.then(async () => {
+      if (!Account.sb || !Account.user || !Account.ranking) return;
+      const { data } = await Account.sb.rpc('my_rank');
+      const me = Array.isArray(data) && data[0];
+      if (me && Number.isFinite(Number(me.rang))) {
+        rankNotice = { rang: Number(me.rang), devant: typeof me.devant === 'string' ? me.devant : '' };
+        if (!box.classList.contains('open')) renderNotif();
+      }
+    }).catch(() => {});
   }
 }
 

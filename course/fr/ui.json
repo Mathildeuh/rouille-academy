@@ -571,5 +571,18 @@
   "push.denied": "Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.",
   "push.unavailable": "Les notifications ne sont pas disponibles pour l'instant. Le fichier d'agenda marche toujours.",
   "push.done_on": "C'est noté : une notification chaque jour vers {hour} si le Bug du jour t'attend encore.",
-  "push.done_off": "Notifications arrêtées sur ce navigateur."
+  "push.done_off": "Notifications arrêtées sur ce navigateur.",
+  "notif.label": "Notifications",
+  "notif.label_new": "Notifications : {n} nouvelle(s)",
+  "notif.title": "Quoi de neuf",
+  "notif.empty": "Rien de neuf pour l'instant. Reviens demain pour le prochain Bug du jour.",
+  "notif.bug": "Le Bug du jour n°{n} est là : cinq minutes pour le réparer.",
+  "notif.streak": "Ta série de {n} jour(s) t'attend : joue aujourd'hui pour la garder.",
+  "notif.review": "Ferris se souvient : {n} exercice(s) à revoir aujourd’hui.",
+  "notif.golf": "Golf Rust, semaine {n} : {title}. Le plus court gagne.",
+  "notif.golf_open": "Golf de la semaine {n} terminé : les solutions des autres sont ouvertes.",
+  "notif.season": "Nouvelle saison : le classement du mois repart de zéro.",
+  "notif.rank_passed": "{pseudo} t’a dépassé : tu es maintenant {n}e au classement.",
+  "notif.rank_down": "Tu as perdu une place : tu es maintenant {n}e au classement.",
+  "notif.push_link": "Recevoir aussi un rappel hors du site"
 }
