@@ -321,6 +321,25 @@ $$;
 revoke all on function public.bug_leaderboard(date, integer) from public;
 grant execute on function public.bug_leaderboard(date, integer) to anon, authenticated;
 
+-- Records des défis : le meilleur temps vérifié de chaque défi, parmi les personnes inscrites au classement.
+-- Sert au « fantôme du n°1 » : sa barre court avec la personne qui joue. Pseudo et temps seulement.
+drop function if exists public.defi_records();
+create function public.defi_records()
+returns table (defi text, pseudo text, ms integer, moi boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select distinct on (v.item) substr(v.item, 6), f.pseudo, v.ms, f.user_id = auth.uid()
+  from public.validations v
+  join public.profiles f on f.user_id = v.user_id
+  where v.item like 'defi:%' and v.ms between 1000 and 3600000 and f.in_ranking
+  order by v.item, v.ms asc, v.at asc;
+$$;
+revoke all on function public.defi_records() from public;
+grant execute on function public.defi_records() to anon, authenticated;
+
 -- Saisons : un classement par mois, en trois ligues (0 Bronze, 1 Rouille, 2 Acier). L'XP de saison est celle des
 -- réussites vérifiées datées du mois (un défi amélioré compte au mois de l'amélioration). L'XP totale ne bouge pas.
 -- Le 1er du mois, close_season() fait monter les 3 premiers de chaque ligue et descendre les 3 derniers.

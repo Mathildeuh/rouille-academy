@@ -3750,17 +3750,38 @@ function defiBrief(src) {
 }
 
 /**
- * Le fantôme d'un défi : le temps d'un ami (lien #/defi/<id>/<ms>/<pseudo>) ou, à défaut, ton meilleur temps
- * sur ce navigateur. Pendant la partie, sa barre avance à son rythme : il « arrive » à son temps.
+ * Le fantôme d'un défi : le temps d'un ami (lien #/defi/<id>/<ms>/<pseudo>), sinon celui du n°1 du classement
+ * (temps vérifié par le serveur), sinon ton meilleur temps sur ce navigateur (ou exprès : #/defi/<id>/moi).
+ * Pendant la partie, sa barre avance à son rythme : il « arrive » à son temps.
  */
-function defiGhost(id, ms, name) {
+function defiGhost(id, ms, name, rec) {
   const n = Number(ms);
   if (Number.isInteger(n) && n >= 1000 && n <= 3600000) {
     const who = PSEUDO.test(decodeURIComponent(name || '')) ? decodeURIComponent(name) : '';
     return { ms: n, name: who || t('ghost.friend'), friend: true };
   }
+  if (rec && ms !== 'moi' && !rec.moi && rec.ms >= 1000 && rec.ms <= 3600000 && PSEUDO.test(rec.pseudo || '')) {
+    return { ms: rec.ms, name: rec.pseudo, record: true };
+  }
   const mine = local.get('defis_ms', {})[id];
   return Number.isFinite(mine) ? { ms: mine, name: t('ghost.you'), friend: false } : null;
+}
+
+/** Les records des défis (le n°1 de chacun, parmi les inscrits au classement), gardés cinq minutes. */
+let defiRecords = { at: 0, map: null };
+async function defiRecord(id) {
+  if (!accountEnabled() || !Account.sb) return null;
+  if (!defiRecords.map || Date.now() - defiRecords.at > 300000) {
+    try {
+      const call = Account.sb.rpc('defi_records');
+      const { data, error } = await Promise.race([call, new Promise((r) => setTimeout(() => r({ data: null, error: 'lent' }), 2500))]);
+      if (error || !Array.isArray(data)) return null;
+      defiRecords = { at: Date.now(), map: Object.fromEntries(data.map((r) => [r.defi, r])) };
+    } catch (_) {
+      return null;
+    }
+  }
+  return defiRecords.map[id] || null;
 }
 
 /** Lien « je t'ai battu » : le même défi, avec ton temps comme fantôme. */
@@ -3774,13 +3795,18 @@ async function challengeFriend(d, ms) {
 async function pageDefi(id, ghostMs, ghostName) {
   const d = (S.course.defis || []).find((x) => x.id === id);
   if (!d) return pageDefis();
-  const ghost = defiGhost(id, ghostMs, ghostName);
+  const rec = ghostMs && ghostMs !== 'moi' ? null : await defiRecord(id);
+  const ghost = defiGhost(id, ghostMs, ghostName, rec);
+  const mine = local.get('defis_ms', {})[id];
+  const intro = !ghost ? '' : ghost.record ? t('ghost.record', { name: ghost.name, time: fmtMs(ghost.ms) })
+    : ghost.friend ? t('ghost.challenged', { name: ghost.name, time: fmtMs(ghost.ms) })
+    : rec && rec.moi ? t('ghost.yours_first', { time: fmtMs(ghost.ms) }) : t('ghost.yours', { time: fmtMs(ghost.ms) });
   app.innerHTML = '<div class="container page" id="defi"><p><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
     '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p></div>' +
     '<div class="well brief lesson" id="brief"></div>' +
     '<div class="well intro" id="intro"><div><span class="figure">' + fmtTime(d.time) + '</span><br><small class="muted">' + esc(t('site.time')) + ', ' + esc(t('site.difficulty', { n: d.difficulty })) + '</small></div>' +
     '<p>' + esc(t('site.defi_ready')) + '</p>' +
-    (ghost ? '<p class="ghost-intro">' + esc(ghost.friend ? t('ghost.challenged', { name: ghost.name, time: fmtMs(ghost.ms) }) : t('ghost.yours', { time: fmtMs(ghost.ms) })) + '</p>' : '') +
+    (ghost ? '<p class="ghost-intro">' + esc(intro) + (ghost.record && Number.isFinite(mine) ? ' <a href="#/defi/' + encodeURIComponent(id) + '/moi">' + esc(t('ghost.mine_instead')) + '</a>' : '') + '</p>' : '') +
     '</div></div>';
   fetch(asset('course/' + S.lang + '/' + d.file), FRESH).then((r) => (r.ok ? r.text() : '')).then((src) => {
     const box = $('#brief');

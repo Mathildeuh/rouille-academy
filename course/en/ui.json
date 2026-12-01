@@ -619,5 +619,8 @@
   "wear.bow": "Bow tie",
   "wear.hardhat": "Hard hat",
   "wear.crown": "Crown",
-  "wear.locked": "With the “{badge}” badge"
+  "wear.locked": "With the “{badge}” badge",
+  "ghost.record": "The #1 on the leaderboard, {name}, solved it in {time}. Their ghost runs with you.",
+  "ghost.yours_first": "You're #1 on this challenge ({time}). Your ghost runs with you.",
+  "ghost.mine_instead": "Race your own record instead"
 }

@@ -619,5 +619,8 @@
   "wear.bow": "Nœud papillon",
   "wear.hardhat": "Casque de chantier",
   "wear.crown": "Couronne",
-  "wear.locked": "Avec le badge « {badge} »"
+  "wear.locked": "Avec le badge « {badge} »",
+  "ghost.record": "Le n°1 du classement, {name}, l'a réussi en {time}. Son fantôme court avec toi.",
+  "ghost.yours_first": "Tu es le n°1 sur ce défi ({time}). Ton fantôme court avec toi.",
+  "ghost.mine_instead": "Courir plutôt contre ton record"
 }
