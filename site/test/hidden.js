@@ -10,7 +10,8 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/verify/index.ts'), 'utf8')
-  .replace(/^import \{ createClient \} from 'npm:@supabase\/supabase-js@2';$/m, 'const createClient = () => { throw new Error("hors test"); };');
+  .replace(/^import \{ createClient \} from 'npm:@supabase\/supabase-js@2';$/m, 'const createClient = () => { throw new Error("hors test"); };')
+  .replace(/^import webpush from 'npm:web-push@[\d.]+';$/m, 'const webpush = {};');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hidden-'));
 fs.writeFileSync(path.join(dir, 'index.ts'), src);
 

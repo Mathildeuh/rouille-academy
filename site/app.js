@@ -1242,7 +1242,7 @@ function notifications() {
   const streak = S.stats ? S.stats.streak || 0 : 0;
   const played = S.mode !== 'static' || local.get('days', []).includes(today);
   if (streak > 0 && !played) out.push({ id: 'streak:' + today, href: '#/bug', text: t('notif.streak', { n: streak }) });
-  const due = dueReviews().length;
+  const due = S.mode === 'static' ? dueReviews().length + errDue().length : 0;
   if (due) out.push({ id: 'review:' + today + ':' + due, href: '#/revision', text: t('notif.review', { n: due }) });
   const g = golfToday();
   if (g && !golfBest(g.week)) out.push({ id: 'golf:' + g.week, href: '#/golf', text: t('notif.golf', { n: g.week, title: g.defi.title }) });
@@ -1479,6 +1479,7 @@ function route() {
   if (page === 'fin') return pageEnd();
   if (page === 'confidentialite') return pageLegal();
   if (page === 'admin') return pageAdmin();
+  if (page === 'duel') return pageDuel(arg);
   return pageHome();
 }
 
@@ -2940,15 +2941,141 @@ function reviewPassed(id) {
   return true;
 }
 
+/**
+ * Révision des erreurs : chaque erreur du compilateur capturée dans le carnet revient 1, 3, 7, 14 puis 30 jours plus
+ * tard, trois au plus par jour. Quand un Bug du jour déclenche cette erreur, on le répare ; sinon, on choisit la bonne
+ * correction parmi trois. Une erreur ratée revient le lendemain. Dans ce navigateur (rouille.err_review).
+ */
+const ERR_GAPS = [1, 3, 7, 14, 30];
+// l'erreur que déclenche chaque Bug du jour (relevée avec rustc --test, la même en français et en anglais)
+const BUG_ERRORS = {
+  au_milieu: ['E0277'], boucle_qui_pousse: ['E0502'], collecte: ['E0308'], comparable: ['E0369'], compte_bancaire: ['E0594'],
+  compte_mots: ['E0369'], deplace: ['E0382'], emprunt_pousse: ['E0502'], feu_tricolore: ['E0004'], fil: ['E0373'],
+  initiale: ['E0277'], moyenne: ['E0277', 'E0308'], plus_long: ['E0106'], point_interrogation: ['E0277', 'E0308', 'E0599'],
+  points_egaux: ['E0369'], premiere_lettre: ['E0308'], reference_locale: ['E0515'], salut: ['E0369'], somme_paire: ['E0596'],
+  trois_cartes: ['E0382'],
+};
+function errReviews() {
+  const r = local.get('err_review', {});
+  return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+}
+/** Le Bug du jour qui déclenche cette erreur (celui qui n'en déclenche qu'une de préférence), ou null. */
+function bugForError(code) {
+  const bugs = (S.course && S.course.bugs) || [];
+  const ids = Object.keys(BUG_ERRORS).filter((id) => BUG_ERRORS[id].includes(code) && bugs.some((b) => b.id === id));
+  const one = ids.filter((id) => BUG_ERRORS[id].length === 1);
+  const pool = one.length ? one : ids;
+  return pool.length ? bugs.find((b) => b.id === pool[Math.floor(Math.random() * pool.length)]) : null;
+}
+/** Les erreurs à revoir aujourd'hui. Celles capturées avant la révision entrent dans le cycle dès aujourd'hui. */
+function errDue() {
+  const c = notebook();
+  const r = errReviews();
+  const today = dayKey(new Date());
+  let changed = false;
+  for (const k of Object.keys(c)) {
+    if (!r[k] && S.errors[k] && /^E\d{4}$/.test(k)) { r[k] = { step: 0, due: today }; changed = true; }
+  }
+  if (changed) local.set('err_review', r);
+  return Object.keys(r).filter((k) => r[k].due && r[k].due <= today && S.errors[k] && (S.errors[k].fix || bugForError(k)))
+    .sort((a, b) => r[a].due.localeCompare(r[b].due)).slice(0, 3);
+}
+/** Note le résultat ; renvoie l'écart suivant en jours, 0 si l'erreur est acquise, -1 si elle revient demain. */
+function errReviewDone(code, ok) {
+  const r = errReviews();
+  const step = ok ? ((r[code] && r[code].step) || 0) + 1 : 0;
+  if (ok && step >= ERR_GAPS.length) r[code] = { learned: dayKey(new Date()) };
+  else r[code] = { step, due: inDays(ok ? ERR_GAPS[step] : 1) };
+  local.set('err_review', r);
+  if (ok) {
+    const days = new Set(local.get('days', []));
+    days.add(dayKey(new Date()));
+    local.set('days', [...days]);
+  }
+  return ok ? (step >= ERR_GAPS.length ? 0 : ERR_GAPS[step]) : -1;
+}
+function testsPassed(r) {
+  return r && r.status === 'success' && !/FAILED|panicked/.test(r.output) && /test result: ok\. [1-9]\d* passed/.test(r.output);
+}
+/** Une carte de révision : réparer le bug qui déclenche l'erreur, ou choisir la bonne correction. */
+function errCard(code) {
+  const e = S.errors[code];
+  const card = h('<article class="well err-card"><div class="err-card-head"><code>' + esc(code) + '</code><small class="tag rarity rarity-' + rarityOf(code) + '">' +
+    esc(t('rarity.' + rarityOf(code))) + '</small></div><h3>' + esc(e.title) + '</h3><div class="err-card-body"></div></article>');
+  const body = $('.err-card-body', card);
+  let over = false;
+  const finish = (ok) => {
+    if (over) return;
+    over = true;
+    const n = errReviewDone(code, ok);
+    body.insertAdjacentHTML('beforeend', '<div class="result ' + (ok ? 'ok' : 'warn') + '">' + esc(n === 0 ? t('errrev.learned') : n > 0 ? t('errrev.next', { n }) : t('errrev.again')) + '</div>' +
+      '<p>' + inline(e.explain) + '</p>' + (e.fix ? '<p class="fix">' + inline(e.fix) + '</p>' : ''));
+    sfx(ok ? 'win' : 'ko');
+    S.stats = staticStats();
+    renderHeader();
+  };
+  const quiz = () => {
+    const others = shuffled(Object.keys(S.errors).filter((k) => k !== code && /^E\d{4}$/.test(k) && S.errors[k].fix)).slice(0, 2);
+    const opts = shuffled([code, ...others]);
+    body.innerHTML = '<p>' + esc(t('errrev.quiz')) + '</p><div class="err-opts">' +
+      opts.map((k) => '<button type="button" class="btn err-opt" data-k="' + esc(k) + '">' + inline(S.errors[k].fix) + '</button>').join('') + '</div>';
+    body.querySelectorAll('.err-opt').forEach((b) => b.addEventListener('click', () => {
+      body.querySelectorAll('.err-opt').forEach((x) => {
+        x.disabled = true;
+        if (x.dataset.k === code) x.classList.add('right');
+      });
+      if (b.dataset.k !== code) b.classList.add('wrong');
+      finish(b.dataset.k === code);
+    }));
+  };
+  const bug = bugForError(code);
+  if (!bug) { quiz(); return card; }
+  body.innerHTML = '<p>' + esc(t('errrev.fix_line')) + '</p><div class="err-ed"></div><p class="row err-actions"></p><div class="out" aria-live="polite"></div>';
+  fetch(asset('course/' + S.lang + '/' + bug.file), FRESH).then((r) => (r.ok ? r.text() : Promise.reject(new Error('bug')))).then((src) => {
+    const [start, tests] = splitTests(src);
+    const out = $('.out', body);
+    const check = async () => {
+      if (over) return;
+      out.textContent = t('checking_defi');
+      try {
+        const mine = splitTests(ed.value())[0];
+        if (tamperReason(mine)) { out.textContent = t('site.server_tamper'); return; }
+        const r = await execute(mine + '\n' + tests, true);
+        if (testsPassed(r)) {
+          out.innerHTML = '';
+          $('.err-actions', body).remove();
+          finish(true);
+        } else {
+          out.innerHTML = runOutputHtml(r);
+        }
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    };
+    const ed = editor(start.replace(/^(\/\/[^\n]*\n)+\n?/, ''), check);
+    $('textarea', ed).setAttribute('aria-label', t('comm.code_label'));
+    $('.err-ed', body).appendChild(ed);
+    const go = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
+    const skip = h('<button class="btn" type="button">' + esc(t('errrev.give_up')) + '</button>');
+    go.onclick = check;
+    skip.onclick = () => { $('.err-actions', body).remove(); out.innerHTML = ''; finish(false); };
+    $('.err-actions', body).append(go, skip);
+  }).catch(quiz);
+  return card;
+}
+
 function pageReview() {
   if (S.mode !== 'static') return pageHome();
   const due = dueReviews();
-  const r = reviews();
-  const later = Object.values(r).map((x) => x.due).sort()[0];
+  const errs = errDue();
+  const later = [...Object.values(reviews()), ...Object.values(errReviews())].map((x) => x.due).filter(Boolean).sort()[0];
   app.innerHTML = '<div class="container page">' + pageHead(t('review.title'), esc(t('review.lead'))) +
-    (due.length ? '<div class="review-list" id="review-list"></div>'
-      : '<div class="well review-empty"><p class="lead">' + esc(t('review.none')) + '</p>' + (later ? '<p class="muted">' + esc(t('review.later', { date: later })) + '</p>' : '') +
+    (errs.length ? '<section class="err-review" aria-labelledby="er-h"><h2 id="er-h">' + esc(t('errrev.title')) + '</h2><p class="muted">' + esc(t('errrev.lead')) + '</p>' +
+      '<div class="err-review-list" id="err-review"></div></section>' : '') +
+    (due.length ? (errs.length ? '<h2 class="review-ex-h">' + esc(t('errrev.exercises')) + '</h2>' : '') + '<div class="review-list" id="review-list"></div>'
+      : errs.length ? '' : '<div class="well review-empty"><p class="lead">' + esc(t('review.none')) + '</p>' + (later ? '<p class="muted">' + esc(t('review.later', { date: later })) + '</p>' : '') +
         '<p><a class="btn primary" href="#/bug">' + esc(t('bug.home_cta')) + '</a></p></div>') + '</div>';
+  for (const code of errs) $('#err-review').appendChild(errCard(code));
   for (const e of due) {
     // on repart du code d'origine : le brouillon gardait la solution
     localStorage.removeItem('rouille.draft.' + (S.lang === 'fr' ? '' : S.lang + '.') + e.id);
@@ -3081,7 +3208,7 @@ async function pageBoss(id) {
 /** Le rappel de Ferris (accueil, Bug du jour) : les révisions du jour. */
 function reviewLineHtml() {
   if (S.mode !== 'static') return '';
-  const n = dueReviews().length;
+  const n = dueReviews().length + errDue().length;
   return n ? '<p class="review-line"><a href="#/revision">' + esc(t('review.due', { n })) + '</a></p>' : '';
 }
 
@@ -3216,6 +3343,11 @@ function capture(codes) {
   }
   if (!codes.length) return;
   local.set('carnet', c);
+  if (fresh.length) {
+    const r = errReviews();
+    fresh.forEach((k) => { if (!r[k]) r[k] = { step: 0, due: inDays(1) }; });
+    local.set('err_review', r);
+  }
   fresh.forEach((code, i) => {
     const e = S.errors[code];
     setTimeout(() => {
@@ -3765,6 +3897,8 @@ function pageDefis() {
   app.innerHTML = '<div class="container page">' + pageHead(t('defi.title'), esc(t('site.defis_lead'))) + staticBanner() + golf +
     '<a class="well golf-card comm-card" href="#/communaute"><span><b>' + esc(t('comm.title')) + '</b><small>' + esc(t('comm.card')) + '</small></span>' +
     '<span class="btn small">' + esc(t('comm.cta')) + '</span></a>' +
+    (accountEnabled() ? '<a class="well golf-card comm-card" href="#/duel"><span><b>' + esc(t('duel.title')) + '</b><small>' + esc(t('duel.card')) + '</small></span>' +
+      '<span class="btn small">' + esc(t('duel.card_cta')) + '</span></a>' : '') +
     '<ol class="menu defis">' + (S.course.defis || []).map((d) => {
       const best = defiBest(d.id);
       return '<li><a class="item" href="#/defi/' + esc(d.id) + '"><span class="num">' + fmtTime(d.time) + '</span>' +
@@ -4020,6 +4154,8 @@ async function pageCommunity(arg) {
   if (arg === 'proposer') return pagePropose();
   if (arg) return pageCommunityDefi(arg);
   app.innerHTML = '<div class="container page">' + pageHead(t('comm.title'), esc(t('comm.lead'))) +
+    '<div class="comm-sort" role="group" aria-label="' + esc(t('comm.sort_label')) + '"><button class="btn small" type="button" data-sort="new">' + esc(t('comm.sort_new')) + '</button>' +
+    '<button class="btn small" type="button" data-sort="top">' + esc(t('comm.sort_top')) + '</button></div>' +
     '<ol class="menu defis" id="comm-list"><li><p class="muted">' + esc(t('site.loading')) + '</p></li></ol>' +
     '<section class="well comm-propose" aria-labelledby="cp-h"><h2 id="cp-h">' + esc(t('comm.propose_title')) + '</h2>' +
     '<p class="muted">' + esc(t('comm.propose_lead')) + '</p><div id="comm-mine"></div></section></div>';
@@ -4036,7 +4172,9 @@ async function pageCommunity(arg) {
     Account.sb.rpc('my_proposals').then(({ data }) => {
       if (!Array.isArray(data) || !data.length || !$('#comm-mine')) return;
       mine.insertAdjacentHTML('beforeend', '<h3>' + esc(t('comm.mine')) + '</h3><ul class="comm-mine">' + data.map((p) =>
-        '<li><span>' + esc(p.title) + '</span><small class="comm-status ' + esc(p.status) + '">' + esc(t('comm.status.' + (['pending', 'approved', 'rejected'].includes(p.status) ? p.status : 'pending'))) + '</small></li>').join('') + '</ul>');
+        '<li><span>' + esc(p.title) + (p.status === 'approved' ? '<small class="muted comm-mine-stats">' + esc(t('comm.mine_stats', { s: p.solves || 0, v: p.votes || 0 })) + '</small>' : '') + '</span>' +
+        '<small class="comm-status ' + esc(p.status) + '">' + esc(t('comm.status.' + (['pending', 'approved', 'rejected'].includes(p.status) ? p.status : 'pending'))) + '</small></li>').join('') + '</ul>' +
+        (data.some((p) => p.status === 'approved') ? '<p class="muted">' + esc(t('comm.author_xp')) + '</p>' : ''));
     });
   } else {
     mine.innerHTML = '<p class="muted">' + esc(t('comm.login')) + '</p>';
@@ -4044,11 +4182,19 @@ async function pageCommunity(arg) {
   const list = await communityList();
   if (!$('#comm-list')) return;
   const done = communityDone();
-  box.innerHTML = !list ? '<li><p class="muted">' + esc(t('comm.error')) + '</p></li>'
-    : !list.length ? '<li><p class="muted">' + esc(t('comm.empty')) + '</p></li>'
-    : list.map((d) => '<li><a class="item" href="#/communaute/' + encodeURIComponent(d.id) + '"><span class="num">' + esc(t('comm.num', { n: d.id })) + '</span>' +
-      '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
-      '<span class="meta">' + esc(done[d.id] ? t('comm.solved') : d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</span></a></li>').join('');
+  const render = () => {
+    const sort = local.get('comm_sort', 'new') === 'top' ? 'top' : 'new';
+    document.querySelectorAll('.comm-sort [data-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === sort)));
+    const rows = !list ? [] : sort === 'top' ? list.slice().sort((x, y) => (y.votes || 0) - (x.votes || 0) || (y.solves || 0) - (x.solves || 0)) : list;
+    box.innerHTML = !list ? '<li><p class="muted">' + esc(t('comm.error')) + '</p></li>'
+      : !list.length ? '<li><p class="muted">' + esc(t('comm.empty')) + '</p></li>'
+      : rows.map((d) => '<li><a class="item" href="#/communaute/' + encodeURIComponent(d.id) + '"><span class="num">' + esc(t('comm.num', { n: d.id })) + '</span>' +
+        '<span class="t"><h3>' + esc(d.title) + '</h3><p>' + esc(d.description) + '</p></span>' +
+        '<span class="meta">' + esc(done[d.id] || d.solved ? t('comm.solved') : d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) +
+        '<small class="comm-counts">' + esc(t('comm.counts', { s: d.solves || 0, v: d.votes || 0 })) + '</small></span></a></li>').join('');
+  };
+  document.querySelectorAll('.comm-sort [data-sort]').forEach((b) => b.addEventListener('click', () => { local.set('comm_sort', b.dataset.sort); render(); }));
+  render();
 }
 
 async function pageCommunityDefi(id) {
@@ -4061,10 +4207,30 @@ async function pageCommunityDefi(id) {
   }
   app.innerHTML = '<div class="container page" id="comm"><p><a class="btn small" href="#/communaute">' + esc(t('comm.all')) + '</a></p>' +
     '<div class="page-head" style="margin-top:var(--space-xl)"><h1 class="h-page">' + esc(d.title) + '</h1><p class="lead">' + esc(d.description) + '</p>' +
-    '<p class="muted">' + esc(d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</p></div>' +
+    '<p class="muted">' + esc(d.auteur ? t('comm.by', { name: d.auteur }) : t('comm.by_anon')) + '</p><div class="comm-vote-row" id="cvote"></div></div>' +
     '<div class="defi-bar"><span class="row" id="cbar"></span></div><div class="split"><div id="ced"></div><div class="out" id="cout" aria-live="polite">' + esc(t('comm.help')) + '</div></div></div>';
   const out = $('#cout');
   const tests = String(d.tests || '');
+  // le vote : après avoir réussi le défi (vérifié par le serveur), jamais sur le sien
+  const renderVote = () => {
+    const row = $('#cvote');
+    if (!row) return;
+    const counts = '<small class="muted">' + esc(t('comm.counts', { s: d.solves || 0, v: d.votes || 0 })) + '</small>';
+    if (!Account.user) { row.innerHTML = counts; return; }
+    if (d.mine) { row.innerHTML = counts + '<small class="muted">' + esc(t('comm.vote_own')) + '</small>'; return; }
+    row.innerHTML = '<button class="btn small comm-vote" type="button" aria-pressed="' + (d.voted ? 'true' : 'false') + '"' + (d.solved ? '' : ' disabled') + '>' +
+      esc(t(d.voted ? 'comm.voted' : 'comm.vote')) + '</button>' + counts + (d.solved ? '' : '<small class="muted">' + esc(t('comm.vote_locked')) + '</small>');
+    const b = $('.comm-vote', row);
+    b.onclick = async () => {
+      b.disabled = true;
+      const { data, error } = await Account.sb.rpc('community_vote', { pid: d.id, up: !d.voted });
+      if (error) { toast(esc(t('comm.vote_error'))); b.disabled = false; return; }
+      d.voted = !d.voted;
+      d.votes = Number(data) || 0;
+      renderVote();
+    };
+  };
+  renderVote();
   const check = async () => {
     out.innerHTML = esc(t('checking_defi'));
     try {
@@ -4082,6 +4248,19 @@ async function pageCommunityDefi(id) {
           '<div class="defi-end-actions"><a class="btn primary" href="#/communaute">' + esc(t('comm.all')) + '</a></div></div>';
         if (first) confetti();
         sfx('win');
+        // compté par le serveur : le nombre de joueurs qui l'ont réussi, et le droit de voter
+        if (Account.user && !d.solved) {
+          verifyOnServer({ action: 'check', kind: 'community', id: String(d.id), code: ed.value() }).then((v) => {
+            if (v && v.valid) {
+              d.solved = true;
+              d.solves = (d.solves || 0) + 1;
+              renderVote();
+              out.insertAdjacentHTML('beforeend', '<p class="muted">' + esc(t(d.mine ? 'comm.counted_own' : 'comm.counted')) + '</p>');
+            } else if (v && v.reason) {
+              out.insertAdjacentHTML('beforeend', serverRefusedHtml(v.reason));
+            }
+          });
+        }
       } else {
         out.classList.remove('won');
         out.innerHTML = runOutputHtml(r);
@@ -4631,7 +4810,8 @@ function pageErrors() {
       const all = codes.filter((k) => rarityOf(k) === r);
       return '<li class="rarity-' + r + '"><b>' + esc(t('rarity.' + r + '.many')) + '</b> ' + all.filter((k) => c[k]).length + '/' + all.length + '</li>';
     }).join('') + '</ul>' +
-    '<label class="carnet-only"><input type="checkbox" id="only"> ' + esc(t('carnet.only')) + '</label></section>' +
+    '<label class="carnet-only"><input type="checkbox" id="only"> ' + esc(t('carnet.only')) + '</label>' +
+    (S.mode === 'static' && errDue().length ? '<p class="carnet-review"><a class="btn small primary" href="#/revision">' + esc(t('errrev.cta', { n: errDue().length })) + '</a></p>' : '') + '</section>' +
     '<input class="search" id="q" type="search" aria-label="' + esc(t('site.search_label')) + '" placeholder="' + esc(t('site.search')) + '"><ul class="errs" id="errs"></ul></div>';
   const render = () => {
     const q = $('#q').value.toLowerCase();
@@ -4650,6 +4830,158 @@ function pageErrors() {
   $('#q').addEventListener('input', render);
   $('#only').addEventListener('change', render);
   render();
+}
+
+// ------------------------------------------------------------------ duel en direct
+
+/**
+ * Duel (#/duel) : deux joueurs, le même défi officiel, au même moment. Le premier dont le code passe tous les tests
+ * gagne. C'est le serveur qui tranche (fonction « verify », kind duel) et qui donne l'heure de départ ; le site se
+ * contente de relire l'état du duel toutes les deux secondes (duel_state).
+ */
+async function pageDuel(code) {
+  app.innerHTML = '<div class="container page" id="duel"><p class="duel-back"><a class="btn small" href="#/defis">' + esc(t('site.all_defis')) + '</a></p>' +
+    pageHead(t('duel.title'), esc(t('duel.lead'))) + '<div id="duel-box"></div></div>';
+  const box = $('#duel-box');
+  if (!accountEnabled()) { box.innerHTML = '<p class="muted">' + esc(t('comm.offline')) + '</p>'; return; }
+  if (Account.ready) await Account.ready;
+  if (!$('#duel-box')) return;
+  if (!Account.user) {
+    box.innerHTML = '<div class="well duel-card"><p>' + esc(t('duel.login')) + '</p><button class="btn primary" type="button" data-login>' + esc(t('site.login')) + '</button></div>';
+    return;
+  }
+  const defis = (S.course.defis || []);
+  if (!code) {
+    box.innerHTML = '<div class="well duel-card"><div><h2>' + esc(t('duel.new_title')) + '</h2><p>' + esc(t('duel.new_line')) + '</p></div>' +
+      '<button class="btn primary" type="button" id="duel-new">' + esc(t('duel.create')) + '</button></div>';
+    $('#duel-new').onclick = async (ev) => {
+      const b = ev.currentTarget;
+      if (!defis.length) return;
+      b.disabled = true;
+      const d = defis[Math.floor(Math.random() * defis.length)];
+      const { data, error } = await Account.sb.rpc('duel_create', { lng: S.lang, d: d.id });
+      if (error || typeof data !== 'string') { b.disabled = false; toast(esc(t('duel.error'))); return; }
+      location.hash = '#/duel/' + data;
+    };
+    return;
+  }
+  if (!/^[a-f0-9]{6}$/.test(code)) { box.innerHTML = '<div class="well duel-card"><p>' + esc(t('duel.gone')) + '</p>' + newDuelBtn() + '</div>'; return; }
+
+  let st = null;
+  let phase = '';
+  let offset = 0; // heure du serveur moins heure du navigateur
+  let startAt = 0;
+  let ed = null;
+  let busy = false;
+  const opp = () => (st.role === 'host' ? st.guest_pseudo : st.host_pseudo) || '?';
+  const stop = () => { stopTimers(); };
+  const show = async (p) => {
+    if (p === phase) return;
+    phase = p;
+    if (p === 'gone' || p === 'full') {
+      stop();
+      box.innerHTML = '<div class="well duel-card"><p>' + esc(t('duel.' + p)) + '</p>' + newDuelBtn() + '</div>';
+    } else if (p === 'invite') {
+      box.innerHTML = '<div class="well duel-card"><div><h2>' + esc(t('duel.invited', { name: st.host_pseudo })) + '</h2><p>' + esc(t('duel.invited_line')) + '</p></div>' +
+        '<button class="btn primary" type="button" id="duel-join">' + esc(t('duel.accept')) + '</button></div>';
+      $('#duel-join').onclick = async (ev) => {
+        ev.currentTarget.disabled = true;
+        const { error } = await Account.sb.rpc('duel_join', { c: code });
+        if (error) { phase = ''; toast(esc(t('duel.error'))); }
+        tick();
+      };
+    } else if (p === 'wait') {
+      const url = location.href.split('#')[0] + '#/duel/' + code;
+      box.innerHTML = '<div class="well duel-card duel-wait"><div><h2>' + esc(t('duel.share')) + '</h2><p>' + esc(t('duel.share_line')) + '</p>' +
+        '<p class="duel-link"><input readonly aria-label="' + esc(t('duel.link_label')) + '" value="' + esc(url) + '"><button class="btn small" type="button" id="duel-copy">' + esc(t('duel.copy')) + '</button></p>' +
+        '<p class="muted">' + esc(t('duel.waiting')) + '</p></div></div>';
+      $('#duel-copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(url); toast(esc(t('duel.copied'))); } catch (_) { $('.duel-link input').select(); }
+      };
+    } else if (p === 'count') {
+      box.innerHTML = '<div class="well duel-card duel-count"><p>' + esc(t('duel.vs', { name: opp() })) + '</p><span class="figure" id="duel-n" role="timer"></span></div>';
+    } else if (p === 'play') {
+      await play();
+    } else if (p === 'over') {
+      stop();
+      const won = st.winner === st.role;
+      const time = Number.isFinite(st.winner_ms) ? fmtMs(st.winner_ms) : '';
+      box.innerHTML = '<div class="well duel-card duel-end' + (won ? ' won' : '') + '"><div><h2>' + esc(won ? t('duel.won') : t('duel.lost', { name: opp() })) + '</h2>' +
+        '<p>' + esc(won ? t('duel.won_line', { time }) : t('duel.lost_line', { time })) + '</p></div>' + newDuelBtn(true) + '</div>';
+      if (won) { confetti(); sfx('win'); } else sfx('ko');
+    }
+  };
+  const play = async () => {
+    const list = st.lang === S.lang ? defis : ((await getJSON(asset('course/' + st.lang + '/course.json')).catch(() => ({}))).defis || []);
+    const d = list.find((x) => x.id === st.defi);
+    let src = '';
+    try { src = d ? await (await fetch(asset('course/' + st.lang + '/' + d.file), FRESH)).text() : ''; } catch (_) { src = ''; }
+    if (!$('#duel-box')) return;
+    if (!d || !src) { box.innerHTML = '<div class="well duel-card"><p>' + esc(t('duel.error')) + '</p></div>'; return; }
+    const [start, tests] = splitTests(src);
+    box.innerHTML = '<div class="duel-play"><div class="page-head duel-head"><h2>' + esc(d.title) + '</h2><p class="lead">' + esc(d.description) + '</p></div>' +
+      '<div class="defi-bar"><span class="timer" id="timer" role="timer"></span><span class="duel-vs">' + esc(t('duel.vs', { name: opp() })) + '</span><span class="row" id="duel-bar"></span></div>' +
+      '<div class="split"><div id="duel-ed"></div><div class="out" id="duel-out" aria-live="polite">' + esc(t('duel.help')) + '</div></div></div>';
+    const out = $('#duel-out');
+    const check = async () => {
+      if (busy || phase !== 'play') return;
+      busy = true;
+      out.textContent = t('checking_defi');
+      try {
+        const mine = splitTests(ed.value())[0];
+        if (tamperReason(mine)) { out.textContent = t('site.server_tamper'); return; }
+        const r = await execute(mine + '\n' + tests, true);
+        if (!testsPassed(r)) { out.innerHTML = runOutputHtml(r); sfx('ko'); return; }
+        out.textContent = t('duel.judging');
+        const v = await verifyOnServer({ action: 'check', kind: 'duel', id: st.defi, duel: code, code: ed.value() });
+        if (v && v.valid) { st.winner = st.role; st.winner_ms = v.ms; show('over'); return; }
+        if (v && v.reason === 'over') { tick(); return; }
+        out.innerHTML = v ? serverRefusedHtml(v.reason) : '<div class="result warn">' + esc(t('duel.error')) + '</div>';
+      } catch (e) {
+        out.textContent = e.message;
+      } finally {
+        busy = false;
+      }
+    };
+    ed = editor(start, check);
+    $('textarea', ed).setAttribute('aria-label', t('comm.code_label'));
+    $('#duel-ed').appendChild(ed);
+    if (tests) $('#duel-ed').appendChild(h('<details class="tests-ro"><summary>' + esc(t('site.tests_locked')) + '</summary><pre class="code"><code>' + highlight(tests) + '</code></pre></details>'));
+    const b = h('<button class="btn primary" type="button">' + esc(t('site.check')) + '</button>');
+    b.onclick = check;
+    $('#duel-bar').append(b);
+    sfx('go');
+  };
+  const tick = async () => {
+    const { data, error } = await Account.sb.rpc('duel_state', { c: code });
+    if (!$('#duel-box') || error) return;
+    const s = Array.isArray(data) ? data[0] : null;
+    if (!s) return show('gone');
+    offset = Date.parse(s.server_now) - Date.now();
+    st = s;
+    if (s.winner) return show('over');
+    if (!s.role) return show(s.open ? 'invite' : 'full');
+    if (!s.started_at) return show(s.role === 'host' ? 'wait' : 'gone');
+    startAt = Date.parse(s.started_at) - offset;
+    return show(Date.now() < startAt ? 'count' : 'play');
+  };
+  // le compte à rebours et le chrono, à l'heure du serveur
+  timers.push(setInterval(() => {
+    if (phase === 'count') {
+      const left = Math.ceil((startAt - Date.now()) / 1000);
+      const n = $('#duel-n');
+      if (n) n.textContent = String(Math.max(left, 0));
+      if (left <= 0) show('play');
+    } else if (phase === 'play') {
+      const el = $('#timer');
+      if (el) el.textContent = fmtMs(Math.max(0, Date.now() - startAt));
+    }
+  }, 250));
+  timers.push(setInterval(tick, 2000));
+  tick();
+}
+function newDuelBtn(again) {
+  return '<a class="btn' + (again ? ' primary' : '') + '" href="#/duel">' + esc(t(again ? 'duel.again' : 'duel.create')) + '</a>';
 }
 
 // ------------------------------------------------------------------ admin

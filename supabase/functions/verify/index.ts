@@ -9,6 +9,7 @@
 // Déploiement : docs/COMPTES.md, « Classement vérifié ».
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
 
 // @ts-ignore Deno n'existe pas pendant les tests (site/test/verify.js)
 const env = (k: string): string | undefined => (typeof Deno !== 'undefined' ? Deno.env.get(k) : undefined);
@@ -376,6 +377,34 @@ export async function programFor(e: Exercise, lang: string, code: string): Promi
 
 // ------------------------------------------------------------------ requêtes
 
+/** La notification envoyée aux admins quand un défi attend la relecture. */
+export function adminMessage(lang: string, title: string): { title: string; body: string; url: string } {
+  const t = title.length > 60 ? title.slice(0, 59) + '…' : title;
+  return lang === 'en'
+    ? { title: 'New challenge to review', body: '“' + t + '” is waiting on the admin page.', url: SITE + '#/admin' }
+    : { title: 'Nouveau défi à relire', body: "« " + t + " » attend sur la page d'admin.", url: SITE + '#/admin' };
+}
+
+/** Prévient les admins sur leurs navigateurs abonnés aux notifications. Ne bloque jamais l'envoi du défi. */
+// deno-lint-ignore no-explicit-any
+async function notifyAdmins(db: any, title: string): Promise<void> {
+  const pub = env('VAPID_PUBLIC_KEY'), priv = env('VAPID_PRIVATE_KEY');
+  if (!pub || !priv) return;
+  try {
+    const { data: admins } = await db.from('admins').select('user_id');
+    const ids = (admins || []).map((a: { user_id: string }) => a.user_id);
+    if (!ids.length) return;
+    const { data: subs } = await db.from('push_subs').select('endpoint, p256dh, auth, lang').in('user_id', ids);
+    webpush.setVapidDetails(SITE, pub, priv);
+    for (const s of subs || []) {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(adminMessage(s.lang, title)), { TTL: 86400, urgency: 'normal' })
+        .catch((e: { statusCode?: number }) => console.log(JSON.stringify({ push: 'admin', code: e.statusCode })));
+    }
+  } catch (e) {
+    console.log(JSON.stringify({ push: 'admin', error: String(e) }));
+  }
+}
+
 function cors(origin: string | null): Record<string, string> {
   const h: Record<string, string> = {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -415,7 +444,7 @@ async function handle(req: Request): Promise<Response> {
   const id = String(body.id || '');
   const lang = String(body.lang || 'fr');
   const propose = action === 'propose' && kind === 'community';
-  if ((!propose && (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug', 'golf'].includes(String(kind)))) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
+  if ((!propose && (!['start', 'check'].includes(String(action)) || !['ex', 'defi', 'bug', 'golf', 'community', 'duel'].includes(String(kind)))) || !/^[a-z0-9_]{1,40}$/.test(id) || !LANGS.includes(lang)) {
     return json(400, { error: 'requête' });
   }
 
@@ -447,7 +476,23 @@ async function handle(req: Request): Promise<Response> {
     if ((mine || []).some((m: { title: string }) => m.title.trim().toLowerCase() === p.title.trim().toLowerCase())) return verdict('community', 'duplicate');
     const { error } = await db.from('community_defis').insert({ user_id: user.id, lang, ...p });
     if (error) return json(500, { error: 'enregistrement' });
+    await notifyAdmins(db, p.title);
     return verdict('community', 'ok');
+  }
+
+  if (kind === 'community') {
+    // un défi de la communauté réussi : compté (nombre de joueurs, droit de vote), sans XP
+    if (action !== 'check' || !/^[0-9]{1,12}$/.test(id)) return json(400, { error: 'requête' });
+    const what = 'comm:' + id;
+    const { data: d } = await db.from('community_defis').select('id, tests').eq('id', Number(id)).eq('status', 'approved').maybeSingle();
+    if (!d) return json(404, { error: 'défi inconnu' });
+    const code = body.code;
+    if (typeof code !== 'string' || code.length > MAX_CODE) return json(400, { error: 'code' });
+    const mine = splitTests(code)[0];
+    if (tamperReason(mine)) return verdict(what, 'tamper');
+    if (!(await passes(mine + '\n' + d.tests))) return verdict(what, 'tests');
+    await db.from('community_solves').upsert({ user_id: user.id, defi_id: d.id }, { onConflict: 'user_id,defi_id', ignoreDuplicates: true });
+    return verdict(what, 'ok');
   }
 
   const raw = await siteText('course/' + lang + '/course.json');
@@ -523,6 +568,42 @@ async function handle(req: Request): Promise<Response> {
     const xp = bugXp(ms);
     await db.from('validations').upsert({ user_id: user.id, item: 'bug:' + day, xp, ms }, { onConflict: 'user_id,item', ignoreDuplicates: true });
     return verdict(what, 'ok', { ms, xp });
+  }
+
+  if (kind === 'duel') {
+    // le premier des deux joueurs dont le code passe tous les tests gagne ; le temps est celui du serveur
+    const c = String(body.duel || '');
+    if (action !== 'check' || !/^[a-f0-9]{6}$/.test(c)) return json(400, { error: 'requête' });
+    const what = 'duel:' + c;
+    const { data: duel } = await db.from('duels').select('lang, defi, host, guest, started_at, winner').eq('code', c).maybeSingle();
+    if (!duel || (duel.host !== user.id && duel.guest !== user.id) || !duel.started_at) return json(404, { error: 'duel' });
+    if (duel.winner) return verdict(what, 'over');
+    const now = Date.now();
+    if (now < Date.parse(duel.started_at)) return verdict(what, 'early');
+    const dc: Course = duel.lang === lang ? course : JSON.parse((await siteText('course/' + duel.lang + '/course.json')) || '{}');
+    const d = (dc.defis || []).find((x) => x.id === duel.defi);
+    if (!d || d.id !== id) return json(400, { error: 'duel' });
+    const code = body.code;
+    if (typeof code !== 'string' || code.length > MAX_CODE) return json(400, { error: 'code' });
+    let program: string;
+    let hidden = '';
+    try {
+      const tests = splitTests(await defiSource(d.file, duel.lang))[1];
+      const mine = splitTests(code)[0];
+      if (!tests) return verdict(what, 'no_tests');
+      if (tamperReason(mine)) return verdict(what, 'tamper');
+      program = mine + '\n' + tests;
+      hidden = hiddenModules(d.id, duel.lang, splitTests(await source('solutions/' + d.file, duel.lang))[0]);
+    } catch (e) {
+      return json(502, { error: String(e) });
+    }
+    if (!(await passes(program))) return verdict(what, 'tests');
+    if (hidden && !(await passes(program + hidden))) return verdict(what, 'hidden');
+    const ms = Math.max(0, now - Date.parse(duel.started_at));
+    // une seule victoire, même si les deux codes arrivent en même temps
+    const { data: won } = await db.from('duels').update({ winner: user.id, winner_ms: ms }).eq('code', c).is('winner', null).select('code');
+    if (!won || !won.length) return verdict(what, 'over');
+    return verdict(what, 'ok', { ms });
   }
 
   if (kind === 'defi') {

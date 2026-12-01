@@ -113,7 +113,7 @@ create table if not exists public.validations (
 -- Le Bug du jour (bug:AAAA-MM-JJ) et le golf (golf:<semaine>) rapportent aussi de l'XP, une fois chacun.
 alter table public.validations drop constraint if exists validations_item_check;
 alter table public.validations add constraint validations_item_check
-  check (item ~ '^(ex|defi):[a-z0-9_]{1,40}$' or item ~ '^bug:[0-9]{4}-[0-9]{2}-[0-9]{2}$' or item ~ '^golf:[0-9]{1,5}$');
+  check (item ~ '^(ex|defi):[a-z0-9_]{1,40}$' or item ~ '^bug:[0-9]{4}-[0-9]{2}-[0-9]{2}$' or item ~ '^golf:[0-9]{1,5}$' or item ~ '^comm:[0-9]{1,12}$');
 alter table public.validations enable row level security;
 revoke all on public.validations from anon, authenticated;
 grant select on public.validations to authenticated;
@@ -360,18 +360,78 @@ create index if not exists community_defis_status on public.community_defis (sta
 alter table public.community_defis enable row level security;
 revoke all on public.community_defis from anon, authenticated;
 
--- Les défis approuvés d'une langue, du plus récent au plus ancien (sans la solution). L'auteur n'est nommé
--- que s'il est inscrit au classement.
+-- Réussites des défis de la communauté, vérifiées par « verify » (comme les autres) : elles ne rapportent pas d'XP,
+-- elles comptent les joueurs qui ont réussi chaque défi et ouvrent le vote.
+create table if not exists public.community_solves (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  defi_id bigint not null references public.community_defis (id) on delete cascade,
+  at      timestamptz not null default now(),
+  primary key (user_id, defi_id)
+);
+create index if not exists community_solves_defi on public.community_solves (defi_id);
+alter table public.community_solves enable row level security;
+revoke all on public.community_solves from anon, authenticated;
+
+-- Un pouce par joueur et par défi, seulement après l'avoir réussi (vérifié), et jamais sur le sien.
+create table if not exists public.community_votes (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  defi_id bigint not null references public.community_defis (id) on delete cascade,
+  at      timestamptz not null default now(),
+  primary key (user_id, defi_id)
+);
+create index if not exists community_votes_defi on public.community_votes (defi_id);
+alter table public.community_votes enable row level security;
+revoke all on public.community_votes from anon, authenticated;
+
+drop function if exists public.community_vote(bigint, boolean);
+create function public.community_vote(pid bigint, up boolean)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n bigint;
+begin
+  if auth.uid() is null then
+    raise exception 'non connecté';
+  end if;
+  if not exists (select 1 from public.community_solves s where s.user_id = auth.uid() and s.defi_id = pid) then
+    raise exception 'not_solved';
+  end if;
+  if exists (select 1 from public.community_defis c where c.id = pid and c.user_id = auth.uid()) then
+    raise exception 'own';
+  end if;
+  if up then
+    insert into public.community_votes (user_id, defi_id) values (auth.uid(), pid) on conflict do nothing;
+  else
+    delete from public.community_votes where user_id = auth.uid() and defi_id = pid;
+  end if;
+  select count(*) into n from public.community_votes v where v.defi_id = pid;
+  return n;
+end;
+$$;
+revoke all on function public.community_vote(bigint, boolean) from public, anon;
+grant execute on function public.community_vote(bigint, boolean) to authenticated;
+
+-- Les défis approuvés d'une langue (sans la solution), avec leurs votes et le nombre de joueurs qui les ont
+-- réussis. L'auteur n'est nommé que s'il est inscrit au classement.
 drop function if exists public.community_list(text);
 create function public.community_list(lng text)
-returns table (id bigint, title text, description text, starter text, tests text, auteur text, created_at timestamptz)
+returns table (id bigint, title text, description text, starter text, tests text, auteur text, created_at timestamptz,
+  votes bigint, solves bigint, voted boolean, solved boolean, mine boolean)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
   select c.id, c.title, c.description, c.starter, c.tests,
-    (select f.pseudo from public.profiles f where f.user_id = c.user_id and f.in_ranking), c.created_at
+    (select f.pseudo from public.profiles f where f.user_id = c.user_id and f.in_ranking), c.created_at,
+    (select count(*) from public.community_votes v where v.defi_id = c.id),
+    (select count(*) from public.community_solves s where s.defi_id = c.id),
+    exists (select 1 from public.community_votes v where v.defi_id = c.id and v.user_id = auth.uid()),
+    exists (select 1 from public.community_solves s where s.defi_id = c.id and s.user_id = auth.uid()),
+    c.user_id = auth.uid()
   from public.community_defis c
   where c.status = 'approved' and c.lang = lng
   order by c.created_at desc
@@ -380,22 +440,117 @@ $$;
 revoke all on function public.community_list(text) from public;
 grant execute on function public.community_list(text) to anon, authenticated;
 
--- Mes propositions et leur statut.
+-- Mes propositions, leur statut, et pour celles publiées : combien de joueurs les ont réussies et aimées.
 drop function if exists public.my_proposals();
 create function public.my_proposals()
-returns table (id bigint, title text, status text, created_at timestamptz)
+returns table (id bigint, title text, status text, created_at timestamptz, votes bigint, solves bigint)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select c.id, c.title, c.status, c.created_at from public.community_defis c
+  select c.id, c.title, c.status, c.created_at,
+    (select count(*) from public.community_votes v where v.defi_id = c.id),
+    (select count(*) from public.community_solves s where s.defi_id = c.id)
+  from public.community_defis c
   where c.user_id = auth.uid()
   order by c.created_at desc
   limit 20;
 $$;
 revoke all on function public.my_proposals() from public;
 grant execute on function public.my_proposals() to authenticated;
+
+-- ------------------------------------------------------------------ duels
+-- Deux joueurs, le même défi officiel, au même moment : le premier dont le code passe les tests (vérifiés par
+-- « verify », tests cachés compris) gagne. Pas d'XP : seulement la victoire. Un duel se rejoint par son code
+-- (6 caractères, dans le lien partagé) pendant une heure ; il démarre 5 secondes après l'arrivée du second.
+create table if not exists public.duels (
+  code       text primary key check (code ~ '^[a-f0-9]{6}$'),
+  lang       text not null check (lang in ('fr', 'en')),
+  defi       text not null check (defi ~ '^[a-z0-9_]{1,40}$'),
+  host       uuid not null references auth.users (id) on delete cascade,
+  guest      uuid references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  winner     uuid references auth.users (id) on delete set null,
+  winner_ms  integer check (winner_ms >= 0)
+);
+create index if not exists duels_host on public.duels (host);
+alter table public.duels enable row level security;
+revoke all on public.duels from anon, authenticated;
+
+drop function if exists public.duel_create(text, text);
+create function public.duel_create(lng text, d text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c text;
+begin
+  if auth.uid() is null then
+    raise exception 'non connecté';
+  end if;
+  -- un duel ouvert à la fois par joueur ; les vieux duels s'effacent
+  delete from public.duels where (host = auth.uid() and guest is null) or created_at < now() - interval '1 day';
+  if (select count(*) from public.duels where host = auth.uid() and created_at > now() - interval '1 hour') >= 20 then
+    raise exception 'trop de duels';
+  end if;
+  c := substr(md5(random()::text || clock_timestamp()::text), 1, 6);
+  insert into public.duels (code, lang, defi, host) values (c, lng, d, auth.uid());
+  return c;
+end;
+$$;
+
+drop function if exists public.duel_join(text);
+create function public.duel_join(c text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'non connecté';
+  end if;
+  update public.duels set guest = auth.uid(), started_at = now() + interval '5 seconds'
+  where code = c and guest is null and host <> auth.uid() and created_at > now() - interval '1 hour';
+  if not found and not exists (select 1 from public.duels where code = c and auth.uid() in (host, guest)) then
+    raise exception 'duel_gone';
+  end if;
+end;
+$$;
+
+-- L'état d'un duel pour ses deux joueurs (et pour celui qui s'apprête à le rejoindre) : l'heure du serveur sert à
+-- caler le compte à rebours, quelle que soit l'horloge du navigateur.
+drop function if exists public.duel_state(text);
+create function public.duel_state(c text)
+returns table (code text, lang text, defi text, host_pseudo text, guest_pseudo text, role text, started_at timestamptz,
+  server_now timestamptz, winner text, winner_ms integer, open boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select d.code, d.lang, d.defi,
+    coalesce((select f.pseudo from public.profiles f where f.user_id = d.host), '?'),
+    (select f.pseudo from public.profiles f where f.user_id = d.guest),
+    case when auth.uid() = d.host then 'host' when auth.uid() = d.guest then 'guest' else '' end,
+    d.started_at, now(),
+    case when d.winner is null then null when d.winner = d.host then 'host' else 'guest' end,
+    d.winner_ms,
+    d.guest is null and d.created_at > now() - interval '1 hour'
+  from public.duels d
+  where d.code = c;
+$$;
+
+revoke all on function public.duel_create(text, text) from public, anon;
+revoke all on function public.duel_join(text) from public, anon;
+revoke all on function public.duel_state(text) from public, anon;
+grant execute on function public.duel_create(text, text) to authenticated;
+grant execute on function public.duel_join(text) to authenticated;
+grant execute on function public.duel_state(text) to authenticated;
 
 -- ------------------------------------------------------------------ administration
 -- Une seule page d'admin sur le site (#/admin). Le navigateur n'y voit rien par lui-même : chaque fonction ci-dessous
@@ -570,18 +725,32 @@ begin
   perform public.admin_check();
   if act in ('approved', 'rejected', 'pending') then
     update public.community_defis set status = act where id = pid;
+    -- l'auteur gagne 50 XP tant que son défi est publié
+    if act = 'approved' then
+      insert into public.validations (user_id, item, xp)
+      select c.user_id, 'comm:' || c.id, 50 from public.community_defis c where c.id = pid
+      on conflict (user_id, item) do nothing;
+    else
+      delete from public.validations where item = 'comm:' || pid;
+    end if;
   elsif act = 'edit' then
     update public.community_defis set
       title = coalesce(new_title, title), description = coalesce(new_description, description),
       starter = coalesce(new_starter, starter), tests = coalesce(new_tests, tests), solution = coalesce(new_solution, solution)
     where id = pid;
   elsif act = 'delete' then
+    delete from public.validations where item = 'comm:' || pid;
     delete from public.community_defis where id = pid;
   else
     raise exception 'action inconnue';
   end if;
 end;
 $$;
+
+-- Les défis déjà publiés avant cette règle rapportent aussi leurs 50 XP à leur auteur.
+insert into public.validations (user_id, item, xp)
+select c.user_id, 'comm:' || c.id, 50 from public.community_defis c where c.status = 'approved'
+on conflict (user_id, item) do nothing;
 
 revoke all on function public.admin_overview() from public, anon;
 revoke all on function public.admin_accounts(text, integer) from public, anon;

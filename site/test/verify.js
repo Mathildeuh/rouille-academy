@@ -10,7 +10,8 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/verify/index.ts'), 'utf8')
-  .replace(/^import \{ createClient \} from 'npm:@supabase\/supabase-js@2';$/m, 'const createClient = () => { throw new Error("hors test"); };');
+  .replace(/^import \{ createClient \} from 'npm:@supabase\/supabase-js@2';$/m, 'const createClient = () => { throw new Error("hors test"); };')
+  .replace(/^import webpush from 'npm:web-push@[\d.]+';$/m, 'const webpush = {};');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'verify-')), 'index.ts');
 fs.writeFileSync(tmp, src);
 
@@ -161,6 +162,14 @@ async function main() {
     assert.equal(v.bugXp(60000), 30);
     assert.equal(v.bugXp(200000), 20);
     assert.equal(v.GOLF_XP, 15);
+  });
+
+  await test("notification de l'admin : courte, dans sa langue, vers la page d'admin", () => {
+    const fr = v.adminMessage('fr', 'Somme des carrés');
+    assert.match(fr.body, /Somme des carrés/);
+    assert.ok(fr.url.endsWith('#/admin'));
+    assert.match(v.adminMessage('en', 'x').title, /review/);
+    assert.ok(v.adminMessage('fr', 'a'.repeat(200)).body.length < 120);
   });
 
   console.log(n + ' tests de la fonction verify OK');
